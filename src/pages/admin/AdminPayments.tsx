@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CreditCard, IndianRupee, CheckCircle, Clock } from "lucide-react";
+import { CreditCard, IndianRupee, CheckCircle, Clock, Settings } from "lucide-react";
 
 const AdminPayments = () => {
   const { profile } = useAuth();
@@ -26,7 +28,15 @@ const AdminPayments = () => {
   return (
     <DashboardLayout role="admin" userName={profile?.full_name || "Admin"}>
       <div className="space-y-6">
-        <h1 className="text-2xl font-display font-bold">Payments Management</h1>
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <h1 className="text-2xl font-display font-bold">Payments Management</h1>
+          <Button asChild>
+            <Link to="/admin/payments/settings">
+              <Settings className="w-4 h-4 mr-2" />
+              Payment Settings
+            </Link>
+          </Button>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card className="bg-gradient-to-br from-green-500/10 to-green-600/5 border-green-500/20">

@@ -18,7 +18,9 @@ import {
   ClipboardList,
   UserCircle,
   BarChart3,
-  Calendar
+  Calendar,
+  TrendingUp,
+  Layers
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +45,7 @@ const navigationItems = {
   teacher: [
     { icon: LayoutDashboard, label: "Dashboard", href: "/teacher" },
     { icon: BookOpen, label: "My Courses", href: "/teacher/courses" },
+    { icon: Layers, label: "Modules", href: "/teacher/modules" },
     { icon: ClipboardList, label: "Exams", href: "/teacher/exams" },
     { icon: Award, label: "Certificates", href: "/teacher/certificates" },
     { icon: Users, label: "Students", href: "/teacher/students" },
@@ -51,6 +54,7 @@ const navigationItems = {
   student: [
     { icon: LayoutDashboard, label: "Dashboard", href: "/student" },
     { icon: BookOpen, label: "My Courses", href: "/student/courses" },
+    { icon: TrendingUp, label: "Progress", href: "/student/progress" },
     { icon: ClipboardList, label: "Exams", href: "/student/exams" },
     { icon: BarChart3, label: "Results", href: "/student/results" },
     { icon: Award, label: "Certificates", href: "/student/certificates" },
