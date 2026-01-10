@@ -1,11 +1,10 @@
-import { forwardRef } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Sparkles } from "lucide-react";
 
-const CTASection = forwardRef<HTMLElement>((_, ref) => {
+const CTASection = () => {
   return (
-    <section ref={ref} className="py-24">
+    <section className="py-24">
       <div className="container mx-auto px-4">
         <div className="relative overflow-hidden rounded-3xl bg-gradient-hero p-12 lg:p-16">
           {/* Background Pattern */}
@@ -58,8 +57,6 @@ const CTASection = forwardRef<HTMLElement>((_, ref) => {
       </div>
     </section>
   );
-});
-
-CTASection.displayName = "CTASection";
+};
 
 export default CTASection;
