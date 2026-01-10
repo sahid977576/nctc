@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,37 +12,141 @@ import {
   CreditCard,
   Play,
   Trophy,
-  IndianRupee
+  IndianRupee,
+  Loader2
 } from "lucide-react";
-import { useState } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
-const availableCourses = [
-  { id: "fullstack", name: "Full Stack Development", price: 45000, duration: "12 months" },
-  { id: "dca", name: "DCA", price: 15000, duration: "6 months" },
-  { id: "adca", name: "ADCA", price: 25000, duration: "12 months" },
-  { id: "webdesign", name: "Web Design", price: 28000, duration: "8 months" },
-];
+interface Course {
+  id: string;
+  title: string;
+  price: number;
+  duration_months: number;
+}
+
+interface Enrollment {
+  id: string;
+  status: string;
+  course: Course;
+}
 
 const StudentDashboard = () => {
+  const { profile, role, isLoading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [selectedCourse, setSelectedCourse] = useState("");
-  const isEnrolled = false; // This will come from database
+  const [isLoading, setIsLoading] = useState(true);
 
-  const selectedCourseData = availableCourses.find(c => c.id === selectedCourse);
+  useEffect(() => {
+    if (!authLoading && !profile) {
+      navigate("/login");
+      return;
+    }
+
+    if (profile) {
+      fetchData();
+    }
+  }, [profile, authLoading, navigate]);
+
+  const fetchData = async () => {
+    try {
+      // Fetch available courses
+      const { data: coursesData } = await supabase
+        .from("courses")
+        .select("id, title, price, duration_months")
+        .eq("is_active", true);
+
+      if (coursesData) {
+        setCourses(coursesData);
+      }
+
+      // Fetch student's enrollments
+      if (profile?.id) {
+        const { data: enrollmentsData } = await supabase
+          .from("enrollments")
+          .select(`
+            id,
+            status,
+            course:courses(id, title, price, duration_months)
+          `)
+          .eq("student_id", profile.id);
+
+        if (enrollmentsData) {
+          // Transform the data to match our interface
+          const formattedEnrollments = enrollmentsData.map((e: any) => ({
+            id: e.id,
+            status: e.status,
+            course: e.course
+          }));
+          setEnrollments(formattedEnrollments);
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching data:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleEnroll = async () => {
+    if (!selectedCourse || !profile?.id) return;
+
+    try {
+      const { error } = await supabase.from("enrollments").insert({
+        student_id: profile.id,
+        course_id: selectedCourse,
+        status: "pending_payment",
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Enrollment Successful!",
+        description: "Please complete the payment to activate your course.",
+      });
+
+      fetchData();
+      setSelectedCourse("");
+    } catch (error: any) {
+      toast({
+        title: "Enrollment Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const selectedCourseData = courses.find(c => c.id === selectedCourse);
+  const activeEnrollment = enrollments.find(e => e.status === "active");
+  const pendingEnrollment = enrollments.find(e => e.status === "pending_payment");
+
+  if (authLoading || isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <DashboardLayout 
       role="student" 
-      userName="Rahul Kumar" 
-      userSubtitle="NCTC-2025-042"
+      userName={profile?.full_name || "Student"} 
+      userSubtitle={profile?.roll_number || ""}
     >
       <div className="space-y-6">
         {/* Welcome Header */}
         <div className="p-6 rounded-2xl bg-gradient-student text-primary-foreground">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <h1 className="font-display text-2xl font-bold">Welcome back, Rahul! 👋</h1>
+              <h1 className="font-display text-2xl font-bold">Welcome back, {profile?.full_name?.split(" ")[0]}! 👋</h1>
               <p className="text-primary-foreground/80 mt-1">
-                Roll No: <span className="font-mono font-semibold">NCTC-2025-042</span>
+                Roll No: <span className="font-mono font-semibold">{profile?.roll_number}</span>
               </p>
             </div>
             <Badge className="bg-white/20 text-primary-foreground hover:bg-white/30 w-fit">
@@ -50,7 +156,7 @@ const StudentDashboard = () => {
           </div>
         </div>
 
-        {isEnrolled ? (
+        {activeEnrollment ? (
           // Enrolled Student View
           <div className="grid lg:grid-cols-3 gap-6">
             {/* Course Progress Card */}
@@ -58,7 +164,7 @@ const StudentDashboard = () => {
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div>
-                    <CardTitle className="font-display text-xl">Full Stack Development</CardTitle>
+                    <CardTitle className="font-display text-xl">{activeEnrollment.course.title}</CardTitle>
                     <CardDescription>Your current course progress</CardDescription>
                   </div>
                   <Badge variant="secondary" className="bg-success/10 text-success">
@@ -71,10 +177,10 @@ const StudentDashboard = () => {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">Overall Progress</span>
-                    <span className="font-semibold">68%</span>
+                    <span className="font-semibold">0%</span>
                   </div>
                   <div className="h-3 rounded-full bg-secondary overflow-hidden">
-                    <div className="h-full w-[68%] rounded-full bg-gradient-student transition-all duration-500" />
+                    <div className="h-full w-0 rounded-full bg-gradient-student transition-all duration-500" />
                   </div>
                 </div>
 
@@ -86,7 +192,7 @@ const StudentDashboard = () => {
                         <BookOpen className="w-5 h-5 text-student-primary" />
                       </div>
                       <div>
-                        <p className="text-2xl font-bold font-display">12</p>
+                        <p className="text-2xl font-bold font-display">0</p>
                         <p className="text-xs text-muted-foreground">Modules Done</p>
                       </div>
                     </div>
@@ -97,7 +203,7 @@ const StudentDashboard = () => {
                         <Clock className="w-5 h-5 text-warning" />
                       </div>
                       <div>
-                        <p className="text-2xl font-bold font-display">156</p>
+                        <p className="text-2xl font-bold font-display">0</p>
                         <p className="text-xs text-muted-foreground">Hours Learned</p>
                       </div>
                     </div>
@@ -108,7 +214,7 @@ const StudentDashboard = () => {
                         <Trophy className="w-5 h-5 text-success" />
                       </div>
                       <div>
-                        <p className="text-2xl font-bold font-display">85%</p>
+                        <p className="text-2xl font-bold font-display">-</p>
                         <p className="text-xs text-muted-foreground">Avg. Score</p>
                       </div>
                     </div>
@@ -118,7 +224,7 @@ const StudentDashboard = () => {
                 {/* Continue Learning Button */}
                 <Button variant="student" size="lg" className="w-full">
                   <Play className="w-5 h-5 mr-2" />
-                  Continue Learning
+                  Start Learning
                 </Button>
               </CardContent>
             </Card>
@@ -143,11 +249,11 @@ const StudentDashboard = () => {
                 <div className="space-y-3">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Course Fee</span>
-                    <span className="font-medium">₹45,000</span>
+                    <span className="font-medium">₹{activeEnrollment.course.price.toLocaleString()}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Paid</span>
-                    <span className="font-medium text-success">₹45,000</span>
+                    <span className="font-medium text-success">₹{activeEnrollment.course.price.toLocaleString()}</span>
                   </div>
                   <div className="border-t border-border pt-3 flex justify-between">
                     <span className="font-medium">Due Amount</span>
@@ -157,6 +263,49 @@ const StudentDashboard = () => {
               </CardContent>
             </Card>
           </div>
+        ) : pendingEnrollment ? (
+          // Pending Payment View
+          <Card className="border-border/50 max-w-2xl">
+            <CardHeader>
+              <CardTitle className="font-display text-xl">Complete Your Payment</CardTitle>
+              <CardDescription>
+                Your enrollment is pending payment
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="p-6 rounded-xl bg-gradient-to-r from-warning/10 to-warning/5 border border-warning/20">
+                <div className="flex items-start justify-between mb-4">
+                  <div>
+                    <h3 className="font-display font-bold text-lg">{pendingEnrollment.course.title}</h3>
+                    <p className="text-sm text-muted-foreground">Duration: {pendingEnrollment.course.duration_months} months</p>
+                  </div>
+                  <Badge className="bg-warning/20 text-warning">Pending Payment</Badge>
+                </div>
+
+                <div className="space-y-3 mb-6">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Course Fee</span>
+                    <span className="font-medium">₹{pendingEnrollment.course.price.toLocaleString()}</span>
+                  </div>
+                  <div className="border-t border-border pt-3 flex justify-between">
+                    <span className="font-medium">Total Payable</span>
+                    <span className="font-display font-bold text-xl text-student-primary">
+                      ₹{pendingEnrollment.course.price.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+
+                <Button variant="success" size="lg" className="w-full">
+                  <CreditCard className="w-5 h-5 mr-2" />
+                  Pay Now via Razorpay
+                </Button>
+
+                <p className="text-xs text-center text-muted-foreground mt-4">
+                  <IndianRupee className="w-3 h-3 inline" /> Secure payment powered by Razorpay
+                </p>
+              </div>
+            </CardContent>
+          </Card>
         ) : (
           // Not Enrolled View - Course Selection
           <Card className="border-border/50 max-w-2xl">
@@ -175,10 +324,10 @@ const StudentDashboard = () => {
                     <SelectValue placeholder="Choose a course to enroll" />
                   </SelectTrigger>
                   <SelectContent>
-                    {availableCourses.map(course => (
+                    {courses.map(course => (
                       <SelectItem key={course.id} value={course.id}>
                         <div className="flex items-center justify-between w-full">
-                          <span>{course.name}</span>
+                          <span>{course.title}</span>
                           <span className="text-muted-foreground ml-4">
                             ₹{course.price.toLocaleString()}
                           </span>
@@ -194,8 +343,8 @@ const StudentDashboard = () => {
                 <div className="p-6 rounded-xl bg-gradient-to-r from-student-primary/10 to-student-accent/10 border border-student-primary/20">
                   <div className="flex items-start justify-between mb-4">
                     <div>
-                      <h3 className="font-display font-bold text-lg">{selectedCourseData.name}</h3>
-                      <p className="text-sm text-muted-foreground">Duration: {selectedCourseData.duration}</p>
+                      <h3 className="font-display font-bold text-lg">{selectedCourseData.title}</h3>
+                      <p className="text-sm text-muted-foreground">Duration: {selectedCourseData.duration_months} months</p>
                     </div>
                     <div className="w-12 h-12 rounded-xl bg-gradient-student flex items-center justify-center">
                       <BookOpen className="w-6 h-6 text-primary-foreground" />
@@ -219,9 +368,9 @@ const StudentDashboard = () => {
                     </div>
                   </div>
 
-                  <Button variant="success" size="lg" className="w-full">
+                  <Button variant="success" size="lg" className="w-full" onClick={handleEnroll}>
                     <CreditCard className="w-5 h-5 mr-2" />
-                    Pay & Enroll via Razorpay
+                    Enroll Now
                   </Button>
 
                   <p className="text-xs text-center text-muted-foreground mt-4">
