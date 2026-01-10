@@ -8,7 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { BookOpen, Clock, CheckCircle, PlayCircle, Award, Calendar, Loader2 } from "lucide-react";
+import { BookOpen, Clock, CheckCircle, PlayCircle, Award, Calendar, Loader2, CreditCard, Percent } from "lucide-react";
+
+declare global {
+  interface Window {
+    Razorpay: any;
+  }
+}
+
 interface Enrollment {
   id: string;
   status: string;
@@ -19,6 +26,7 @@ interface Enrollment {
     description: string;
     duration_months: number;
     price: number;
+    offer_price: number | null;
   };
 }
 
@@ -28,6 +36,7 @@ interface Course {
   description: string;
   duration_months: number;
   price: number;
+  offer_price: number | null;
 }
 
 const StudentCourses = () => {
@@ -37,6 +46,20 @@ const StudentCourses = () => {
   const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [enrollingCourseId, setEnrollingCourseId] = useState<string | null>(null);
+  const [razorpayLoaded, setRazorpayLoaded] = useState(false);
+
+  useEffect(() => {
+    // Load Razorpay script
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => setRazorpayLoaded(true);
+    document.body.appendChild(script);
+
+    return () => {
+      document.body.removeChild(script);
+    };
+  }, []);
 
   useEffect(() => {
     if (profile?.id) {
@@ -53,7 +76,7 @@ const StudentCourses = () => {
           id,
           status,
           enrollment_date,
-          course:courses (id, title, description, duration_months, price)
+          course:courses (id, title, description, duration_months, price, offer_price)
         `)
         .eq("student_id", profile!.id);
 
@@ -77,44 +100,144 @@ const StudentCourses = () => {
     }
   };
 
+  const getEffectivePrice = (course: Course) => {
+    return course.offer_price !== null ? course.offer_price : course.price;
+  };
+
+  const getDiscountPercentage = (price: number, offerPrice: number | null) => {
+    if (offerPrice === null || offerPrice >= price) return null;
+    return Math.round(((price - offerPrice) / price) * 100);
+  };
+
   const handleEnroll = async (course: Course) => {
     if (!profile?.id) return;
     
+    const effectivePrice = getEffectivePrice(course);
+    
     setEnrollingCourseId(course.id);
+    
     try {
       const enrollmentDate = new Date().toISOString();
       
-      // Create enrollment
-      const { data: enrollment, error } = await supabase
+      // Create enrollment with pending status
+      const { data: enrollment, error: enrollmentError } = await supabase
         .from("enrollments")
         .insert({
           student_id: profile.id,
           course_id: course.id,
-          status: "active",
+          status: effectivePrice === 0 ? "active" : "pending_payment",
           enrollment_date: enrollmentDate,
         })
         .select()
         .single();
 
-      if (error) throw error;
+      if (enrollmentError) throw enrollmentError;
 
-      // Send confirmation email
-      await supabase.functions.invoke('send-enrollment-email', {
+      // If course is free, activate immediately
+      if (effectivePrice === 0) {
+        // Send confirmation email
+        await supabase.functions.invoke('send-enrollment-email', {
+          body: {
+            studentName: profile.full_name,
+            studentEmail: profile.email,
+            courseName: course.title,
+            enrollmentDate,
+          },
+        });
+
+        toast({
+          title: "Enrollment successful!",
+          description: `You have been enrolled in ${course.title} for FREE!`,
+        });
+
+        fetchData();
+        return;
+      }
+
+      // Create payment record
+      const { error: paymentError } = await supabase
+        .from("payments")
+        .insert({
+          enrollment_id: enrollment.id,
+          amount: effectivePrice,
+          status: "pending",
+        });
+
+      if (paymentError) throw paymentError;
+
+      // Create Razorpay order
+      const { data: orderData, error: orderError } = await supabase.functions.invoke('create-razorpay-order', {
         body: {
-          studentName: profile.full_name,
-          studentEmail: profile.email,
-          courseName: course.title,
-          enrollmentDate,
+          amount: effectivePrice,
+          enrollmentId: enrollment.id,
         },
       });
 
-      toast({
-        title: "Enrollment successful!",
-        description: `You have been enrolled in ${course.title}. A confirmation email has been sent.`,
-      });
+      if (orderError) throw orderError;
 
-      // Refresh data
-      fetchData();
+      if (!razorpayLoaded) {
+        throw new Error("Payment gateway is loading. Please try again.");
+      }
+
+      // Open Razorpay checkout
+      const options = {
+        key: orderData.keyId,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: "NCTC",
+        description: `Enrollment for ${course.title}`,
+        order_id: orderData.orderId,
+        handler: async (response: any) => {
+          try {
+            // Verify payment
+            const { data: verifyData, error: verifyError } = await supabase.functions.invoke('verify-razorpay-payment', {
+              body: {
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                enrollment_id: enrollment.id,
+              },
+            });
+
+            if (verifyError) throw verifyError;
+
+            toast({
+              title: "Payment successful!",
+              description: `You have been enrolled in ${course.title}. A confirmation email has been sent.`,
+            });
+
+            fetchData();
+          } catch (error: any) {
+            console.error("Payment verification failed:", error);
+            toast({
+              title: "Payment verification failed",
+              description: error.message,
+              variant: "destructive",
+            });
+          }
+        },
+        prefill: {
+          name: profile.full_name,
+          email: profile.email,
+          contact: profile.phone || "",
+        },
+        theme: {
+          color: "#1e3a5f",
+        },
+        modal: {
+          ondismiss: () => {
+            setEnrollingCourseId(null);
+            toast({
+              title: "Payment cancelled",
+              description: "You can complete the payment later from your pending enrollments.",
+              variant: "destructive",
+            });
+          },
+        },
+      };
+
+      const razorpay = new window.Razorpay(options);
+      razorpay.open();
     } catch (error: any) {
       console.error("Error enrolling:", error);
       toast({
@@ -160,6 +283,7 @@ const StudentCourses = () => {
 
   const activeCourses = enrollments.filter(e => e.status === "active");
   const completedCourses = enrollments.filter(e => e.status === "completed");
+  const pendingCourses = enrollments.filter(e => e.status === "pending_payment");
 
   return (
     <DashboardLayout role="student" userName={profile?.full_name || "Student"} userSubtitle={profile?.roll_number || ""}>
@@ -228,6 +352,23 @@ const StudentCourses = () => {
           </Card>
         </div>
 
+        {/* Pending Payments Alert */}
+        {pendingCourses.length > 0 && (
+          <Card className="border-yellow-500/50 bg-yellow-500/5">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-4">
+                <CreditCard className="w-8 h-8 text-yellow-600" />
+                <div className="flex-1">
+                  <h3 className="font-semibold">Pending Payments</h3>
+                  <p className="text-sm text-muted-foreground">
+                    You have {pendingCourses.length} course(s) with pending payment. Complete payment to start learning.
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Courses Tabs */}
         <Tabs defaultValue="enrolled" className="space-y-4">
           <TabsList className="grid w-full grid-cols-3 lg:w-auto lg:inline-grid">
@@ -237,7 +378,7 @@ const StudentCourses = () => {
           </TabsList>
 
           <TabsContent value="enrolled" className="space-y-4">
-            {activeCourses.length === 0 ? (
+            {activeCourses.length === 0 && pendingCourses.length === 0 ? (
               <Card>
                 <CardContent className="pt-6 text-center">
                   <BookOpen className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
@@ -248,7 +389,7 @@ const StudentCourses = () => {
               </Card>
             ) : (
               <div className="grid gap-4">
-                {activeCourses.map((enrollment) => (
+                {[...activeCourses, ...pendingCourses].map((enrollment) => (
                   <Card key={enrollment.id} className="overflow-hidden">
                     <CardContent className="p-6">
                       <div className="flex flex-col lg:flex-row lg:items-center gap-4">
@@ -273,17 +414,42 @@ const StudentCourses = () => {
                               Started: {new Date(enrollment.enrollment_date).toLocaleDateString()}
                             </span>
                           </div>
-                          <div className="space-y-1">
-                            <div className="flex justify-between text-sm">
-                              <span>Progress</span>
-                              <span>{getProgressPercentage(enrollment.enrollment_date, enrollment.course.duration_months)}%</span>
+                          {enrollment.status === "active" && (
+                            <div className="space-y-1">
+                              <div className="flex justify-between text-sm">
+                                <span>Progress</span>
+                                <span>{getProgressPercentage(enrollment.enrollment_date, enrollment.course.duration_months)}%</span>
+                              </div>
+                              <Progress value={getProgressPercentage(enrollment.enrollment_date, enrollment.course.duration_months)} className="h-2" />
                             </div>
-                            <Progress value={getProgressPercentage(enrollment.enrollment_date, enrollment.course.duration_months)} className="h-2" />
-                          </div>
+                          )}
                         </div>
                         <div className="flex gap-2 lg:flex-col">
-                          <Button size="sm" className="flex-1">Continue Learning</Button>
-                          <Button size="sm" variant="outline" className="flex-1">View Details</Button>
+                          {enrollment.status === "active" ? (
+                            <>
+                              <Button size="sm" className="flex-1">Continue Learning</Button>
+                              <Button size="sm" variant="outline" className="flex-1">View Details</Button>
+                            </>
+                          ) : (
+                            <Button 
+                              size="sm" 
+                              className="flex-1"
+                              onClick={() => handleEnroll(enrollment.course as Course)}
+                              disabled={enrollingCourseId === enrollment.course.id}
+                            >
+                              {enrollingCourseId === enrollment.course.id ? (
+                                <>
+                                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                  Processing...
+                                </>
+                              ) : (
+                                <>
+                                  <CreditCard className="w-4 h-4 mr-2" />
+                                  Complete Payment
+                                </>
+                              )}
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </CardContent>
@@ -331,8 +497,17 @@ const StudentCourses = () => {
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
               {availableCourses.map((course) => {
                 const isEnrolled = enrollments.some(e => e.course.id === course.id);
+                const discount = getDiscountPercentage(course.price, course.offer_price);
+                const effectivePrice = getEffectivePrice(course);
+                
                 return (
-                  <Card key={course.id} className="overflow-hidden hover:shadow-lg transition-shadow">
+                  <Card key={course.id} className="overflow-hidden hover:shadow-lg transition-shadow relative">
+                    {discount && (
+                      <Badge className="absolute top-2 right-2 z-10 bg-green-500 text-white">
+                        <Percent className="w-3 h-3 mr-1" />
+                        {discount}% OFF
+                      </Badge>
+                    )}
                     <div className="h-32 bg-gradient-to-br from-primary/20 via-primary/10 to-transparent flex items-center justify-center">
                       <BookOpen className="w-12 h-12 text-primary/60" />
                     </div>
@@ -346,7 +521,18 @@ const StudentCourses = () => {
                           <Clock className="w-4 h-4" />
                           {course.duration_months} months
                         </span>
-                        <span className="font-semibold text-foreground">₹{course.price.toLocaleString()}</span>
+                        <div className="text-right">
+                          {course.offer_price !== null && course.offer_price < course.price ? (
+                            <>
+                              <span className="text-muted-foreground line-through text-xs">₹{course.price.toLocaleString()}</span>
+                              <span className="font-bold text-foreground ml-2">
+                                {effectivePrice === 0 ? "FREE" : `₹${effectivePrice.toLocaleString()}`}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="font-bold text-foreground">₹{course.price.toLocaleString()}</span>
+                          )}
+                        </div>
                       </div>
                       <Button 
                         className="w-full" 
@@ -356,12 +542,17 @@ const StudentCourses = () => {
                         {enrollingCourseId === course.id ? (
                           <>
                             <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                            Enrolling...
+                            Processing...
                           </>
                         ) : isEnrolled ? (
                           "Already Enrolled"
+                        ) : effectivePrice === 0 ? (
+                          "Enroll for FREE"
                         ) : (
-                          "Enroll Now"
+                          <>
+                            <CreditCard className="w-4 h-4 mr-2" />
+                            Pay & Enroll
+                          </>
                         )}
                       </Button>
                     </CardContent>
