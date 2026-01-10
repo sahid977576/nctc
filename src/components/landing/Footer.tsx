@@ -45,6 +45,11 @@ const Footer = () => {
                   </a>
                 </li>
               ))}
+              <li>
+                <Link to="/verify-certificate" className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
+                  Verify Certificate
+                </Link>
+              </li>
             </ul>
           </div>
 
