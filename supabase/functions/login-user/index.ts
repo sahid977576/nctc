@@ -24,8 +24,9 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     
-    // Get the anon key from the request headers for client-side auth
-    const anonKey = req.headers.get("apikey") || "";
+    // Use the anon key from environment or extract from Authorization header
+    const authHeader = req.headers.get("authorization") || "";
+    const anonKey = authHeader.replace("Bearer ", "");
     
     const supabase = createClient(supabaseUrl, supabaseServiceKey, {
       auth: {
