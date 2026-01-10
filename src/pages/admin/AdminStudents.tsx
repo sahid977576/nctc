@@ -5,15 +5,34 @@ import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Users, Search, Plus, Eye, Edit, Trash2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+import { Users, Search, Eye, Edit, Trash2 } from "lucide-react";
+
+interface Student {
+  id: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  roll_number: string | null;
+  user_id: string;
+}
 
 const AdminStudents = () => {
   const { profile } = useAuth();
-  const [students, setStudents] = useState<any[]>([]);
+  const { toast } = useToast();
+  const [students, setStudents] = useState<Student[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [isViewOpen, setIsViewOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [editForm, setEditForm] = useState({ full_name: "", email: "", phone: "" });
 
   useEffect(() => {
     fetchStudents();
@@ -25,9 +44,72 @@ const AdminStudents = () => {
     setIsLoading(false);
   };
 
+  const handleView = (student: Student) => {
+    setSelectedStudent(student);
+    setIsViewOpen(true);
+  };
+
+  const handleEditOpen = (student: Student) => {
+    setSelectedStudent(student);
+    setEditForm({
+      full_name: student.full_name,
+      email: student.email || "",
+      phone: student.phone || "",
+    });
+    setIsEditOpen(true);
+  };
+
+  const handleEditSave = async () => {
+    if (!selectedStudent) return;
+    
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          full_name: editForm.full_name,
+          email: editForm.email || null,
+          phone: editForm.phone || null,
+        })
+        .eq("id", selectedStudent.id);
+
+      if (error) throw error;
+      
+      toast({ title: "Student updated successfully!" });
+      setIsEditOpen(false);
+      fetchStudents();
+    } catch (error: any) {
+      toast({ title: "Error updating student", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handleDeleteOpen = (student: Student) => {
+    setSelectedStudent(student);
+    setIsDeleteOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!selectedStudent) return;
+    
+    try {
+      // Delete user role first
+      await supabase.from("user_roles").delete().eq("user_id", selectedStudent.user_id);
+      
+      // Delete profile
+      const { error } = await supabase.from("profiles").delete().eq("id", selectedStudent.id);
+      if (error) throw error;
+      
+      toast({ title: "Student deleted successfully!" });
+      setIsDeleteOpen(false);
+      fetchStudents();
+    } catch (error: any) {
+      toast({ title: "Error deleting student", description: error.message, variant: "destructive" });
+    }
+  };
+
   const filteredStudents = students.filter(s => 
     s.full_name?.toLowerCase().includes(search.toLowerCase()) || 
-    s.roll_number?.toLowerCase().includes(search.toLowerCase())
+    s.roll_number?.toLowerCase().includes(search.toLowerCase()) ||
+    s.email?.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
@@ -38,13 +120,12 @@ const AdminStudents = () => {
             <h1 className="text-2xl font-display font-bold">Students Management</h1>
             <p className="text-muted-foreground">Manage all registered students</p>
           </div>
-          <Button><Plus className="w-4 h-4 mr-2" />Add Student</Button>
         </div>
 
         <div className="flex gap-4">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input placeholder="Search students..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+            <Input placeholder="Search by name, roll number, or email..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
           </div>
         </div>
 
@@ -53,6 +134,8 @@ const AdminStudents = () => {
           <CardContent>
             {isLoading ? (
               <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>
+            ) : filteredStudents.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">No students found</div>
             ) : (
               <Table>
                 <TableHeader>
@@ -74,9 +157,9 @@ const AdminStudents = () => {
                       <TableCell>{student.phone || "N/A"}</TableCell>
                       <TableCell><Badge className="bg-green-500/10 text-green-600">Active</Badge></TableCell>
                       <TableCell className="text-right space-x-1">
-                        <Button variant="ghost" size="sm"><Eye className="w-4 h-4" /></Button>
-                        <Button variant="ghost" size="sm"><Edit className="w-4 h-4" /></Button>
-                        <Button variant="ghost" size="sm"><Trash2 className="w-4 h-4" /></Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleView(student)}><Eye className="w-4 h-4" /></Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleEditOpen(student)}><Edit className="w-4 h-4" /></Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleDeleteOpen(student)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -85,6 +168,78 @@ const AdminStudents = () => {
             )}
           </CardContent>
         </Card>
+
+        {/* View Dialog */}
+        <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Student Details</DialogTitle>
+            </DialogHeader>
+            {selectedStudent && (
+              <div className="space-y-4">
+                <div className="flex items-center gap-4">
+                  <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-2xl font-bold text-primary">
+                    {selectedStudent.full_name.charAt(0)}
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-lg">{selectedStudent.full_name}</h3>
+                    <p className="text-sm text-muted-foreground font-mono">{selectedStudent.roll_number || "No roll number"}</p>
+                  </div>
+                </div>
+                <div className="grid gap-3 pt-4 border-t">
+                  <div className="flex justify-between"><span className="text-muted-foreground">Email</span><span>{selectedStudent.email || "N/A"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Phone</span><span>{selectedStudent.phone || "N/A"}</span></div>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Edit Dialog */}
+        <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Student</DialogTitle>
+              <DialogDescription>Update student information</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>Full Name</Label>
+                <Input value={editForm.full_name} onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Email</Label>
+                <Input type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Phone</Label>
+                <Input value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsEditOpen(false)}>Cancel</Button>
+              <Button onClick={handleEditSave}>Save Changes</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Confirmation */}
+        <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Student?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will permanently delete {selectedStudent?.full_name}'s profile. This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDeleteConfirm} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </DashboardLayout>
   );
