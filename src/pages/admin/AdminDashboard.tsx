@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -121,6 +121,7 @@ const AdminDashboard = () => {
       trend: "up",
       icon: Users,
       color: "bg-primary/10 text-primary",
+      link: "/admin/students",
     },
     {
       title: "Active Courses",
@@ -129,6 +130,7 @@ const AdminDashboard = () => {
       trend: "up",
       icon: BookOpen,
       color: "bg-teacher-primary/10 text-teacher-primary",
+      link: "/admin/courses",
     },
     {
       title: "Total Revenue",
@@ -137,6 +139,7 @@ const AdminDashboard = () => {
       trend: "up",
       icon: IndianRupee,
       color: "bg-success/10 text-success",
+      link: "/admin/payments",
     },
     {
       title: "This Month",
@@ -145,6 +148,7 @@ const AdminDashboard = () => {
       trend: "up",
       icon: TrendingUp,
       color: "bg-warning/10 text-warning",
+      link: "/admin/payments",
     },
   ];
 
@@ -158,11 +162,11 @@ const AdminDashboard = () => {
             <p className="text-muted-foreground">Here's what's happening at NCTC today.</p>
           </div>
           <div className="flex gap-3">
-            <Button variant="outline">
+            <Button variant="outline" onClick={() => navigate("/admin/teachers")}>
               <Plus className="w-4 h-4 mr-2" />
               Add Teacher
             </Button>
-            <Button variant="admin">
+            <Button variant="admin" onClick={() => navigate("/admin/courses")}>
               <Plus className="w-4 h-4 mr-2" />
               Add Course
             </Button>
@@ -172,7 +176,11 @@ const AdminDashboard = () => {
         {/* Stats Grid */}
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {statsCards.map((stat, index) => (
-            <Card key={index} className="border-border/50 hover:shadow-md transition-shadow">
+            <Card 
+              key={index} 
+              className="border-border/50 hover:shadow-md transition-shadow cursor-pointer"
+              onClick={() => navigate(stat.link)}
+            >
               <CardContent className="p-6">
                 <div className="flex items-center justify-between mb-4">
                   <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${stat.color}`}>
@@ -199,7 +207,7 @@ const AdminDashboard = () => {
                 <CardTitle className="font-display">Recent Enrollments</CardTitle>
                 <CardDescription>Latest student registrations</CardDescription>
               </div>
-              <Button variant="outline" size="sm">
+              <Button variant="outline" size="sm" onClick={() => navigate("/admin/students")}>
                 View All
               </Button>
             </CardHeader>
@@ -248,21 +256,21 @@ const AdminDashboard = () => {
               <CardDescription>Common administrative tasks</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              <Button variant="outline" className="w-full justify-start h-12">
+              <Button variant="outline" className="w-full justify-start h-12" onClick={() => navigate("/admin/students")}>
                 <Users className="w-5 h-5 mr-3 text-primary" />
-                Add New Student
+                Manage Students
               </Button>
-              <Button variant="outline" className="w-full justify-start h-12">
+              <Button variant="outline" className="w-full justify-start h-12" onClick={() => navigate("/admin/courses")}>
                 <BookOpen className="w-5 h-5 mr-3 text-teacher-primary" />
-                Create Course
+                Manage Courses
               </Button>
-              <Button variant="outline" className="w-full justify-start h-12">
+              <Button variant="outline" className="w-full justify-start h-12" onClick={() => navigate("/admin/payments")}>
                 <IndianRupee className="w-5 h-5 mr-3 text-success" />
                 View Payments
               </Button>
-              <Button variant="outline" className="w-full justify-start h-12">
+              <Button variant="outline" className="w-full justify-start h-12" onClick={() => navigate("/admin/certificates")}>
                 <TrendingUp className="w-5 h-5 mr-3 text-student-primary" />
-                Generate Report
+                Manage Certificates
               </Button>
             </CardContent>
           </Card>

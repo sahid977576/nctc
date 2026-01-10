@@ -5,23 +5,146 @@ import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { BookOpen, Search, Plus, Eye, Edit, Trash2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+import { BookOpen, Plus, Eye, Edit, Trash2 } from "lucide-react";
+
+interface Course {
+  id: string;
+  title: string;
+  description: string | null;
+  duration_months: number;
+  price: number;
+  is_active: boolean;
+  teacher_id: string | null;
+}
 
 const AdminCourses = () => {
   const { profile } = useAuth();
-  const [courses, setCourses] = useState<any[]>([]);
+  const { toast } = useToast();
+  const [courses, setCourses] = useState<Course[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isViewOpen, setIsViewOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    duration_months: 6,
+    price: 0,
+    is_active: true,
+  });
 
   useEffect(() => {
-    const fetchCourses = async () => {
-      const { data } = await supabase.from("courses").select("*");
-      if (data) setCourses(data);
-      setIsLoading(false);
-    };
     fetchCourses();
   }, []);
+
+  const fetchCourses = async () => {
+    const { data } = await supabase.from("courses").select("*").order("created_at", { ascending: false });
+    if (data) setCourses(data);
+    setIsLoading(false);
+  };
+
+  const resetForm = () => {
+    setForm({ title: "", description: "", duration_months: 6, price: 0, is_active: true });
+  };
+
+  const handleCreate = async () => {
+    if (!form.title) {
+      toast({ title: "Title is required", variant: "destructive" });
+      return;
+    }
+    
+    try {
+      const { error } = await supabase.from("courses").insert({
+        title: form.title,
+        description: form.description || null,
+        duration_months: form.duration_months,
+        price: form.price,
+        is_active: form.is_active,
+      });
+      
+      if (error) throw error;
+      
+      toast({ title: "Course created successfully!" });
+      setIsCreateOpen(false);
+      resetForm();
+      fetchCourses();
+    } catch (error: any) {
+      toast({ title: "Error creating course", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handleView = (course: Course) => {
+    setSelectedCourse(course);
+    setIsViewOpen(true);
+  };
+
+  const handleEditOpen = (course: Course) => {
+    setSelectedCourse(course);
+    setForm({
+      title: course.title,
+      description: course.description || "",
+      duration_months: course.duration_months,
+      price: course.price,
+      is_active: course.is_active,
+    });
+    setIsEditOpen(true);
+  };
+
+  const handleEditSave = async () => {
+    if (!selectedCourse) return;
+    
+    try {
+      const { error } = await supabase
+        .from("courses")
+        .update({
+          title: form.title,
+          description: form.description || null,
+          duration_months: form.duration_months,
+          price: form.price,
+          is_active: form.is_active,
+        })
+        .eq("id", selectedCourse.id);
+
+      if (error) throw error;
+      
+      toast({ title: "Course updated successfully!" });
+      setIsEditOpen(false);
+      resetForm();
+      fetchCourses();
+    } catch (error: any) {
+      toast({ title: "Error updating course", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handleDeleteOpen = (course: Course) => {
+    setSelectedCourse(course);
+    setIsDeleteOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!selectedCourse) return;
+    
+    try {
+      const { error } = await supabase.from("courses").delete().eq("id", selectedCourse.id);
+      if (error) throw error;
+      
+      toast({ title: "Course deleted successfully!" });
+      setIsDeleteOpen(false);
+      fetchCourses();
+    } catch (error: any) {
+      toast({ title: "Error deleting course", description: error.message, variant: "destructive" });
+    }
+  };
 
   return (
     <DashboardLayout role="admin" userName={profile?.full_name || "Admin"}>
@@ -31,7 +154,45 @@ const AdminCourses = () => {
             <h1 className="text-2xl font-display font-bold">Courses Management</h1>
             <p className="text-muted-foreground">Manage all courses</p>
           </div>
-          <Button><Plus className="w-4 h-4 mr-2" />Add Course</Button>
+          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={resetForm}><Plus className="w-4 h-4 mr-2" />Add Course</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Create New Course</DialogTitle>
+                <DialogDescription>Add a new course to the system</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label>Title *</Label>
+                  <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g., Full Stack Development" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Description</Label>
+                  <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Course description..." />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Duration (months)</Label>
+                    <Input type="number" min={1} value={form.duration_months} onChange={(e) => setForm({ ...form, duration_months: parseInt(e.target.value) || 1 })} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Price (₹)</Label>
+                    <Input type="number" min={0} value={form.price} onChange={(e) => setForm({ ...form, price: parseFloat(e.target.value) || 0 })} />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between">
+                  <Label>Active</Label>
+                  <Switch checked={form.is_active} onCheckedChange={(checked) => setForm({ ...form, is_active: checked })} />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
+                <Button onClick={handleCreate}>Create Course</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
 
         <Card>
@@ -39,6 +200,8 @@ const AdminCourses = () => {
           <CardContent>
             {isLoading ? (
               <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>
+            ) : courses.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">No courses found. Create your first course!</div>
             ) : (
               <Table>
                 <TableHeader>
@@ -56,11 +219,15 @@ const AdminCourses = () => {
                       <TableCell className="font-medium">{course.title}</TableCell>
                       <TableCell>{course.duration_months} months</TableCell>
                       <TableCell>₹{course.price?.toLocaleString()}</TableCell>
-                      <TableCell><Badge className={course.is_active ? "bg-green-500/10 text-green-600" : "bg-red-500/10 text-red-600"}>{course.is_active ? "Active" : "Inactive"}</Badge></TableCell>
+                      <TableCell>
+                        <Badge className={course.is_active ? "bg-green-500/10 text-green-600" : "bg-red-500/10 text-red-600"}>
+                          {course.is_active ? "Active" : "Inactive"}
+                        </Badge>
+                      </TableCell>
                       <TableCell className="text-right space-x-1">
-                        <Button variant="ghost" size="sm"><Eye className="w-4 h-4" /></Button>
-                        <Button variant="ghost" size="sm"><Edit className="w-4 h-4" /></Button>
-                        <Button variant="ghost" size="sm"><Trash2 className="w-4 h-4" /></Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleView(course)}><Eye className="w-4 h-4" /></Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleEditOpen(course)}><Edit className="w-4 h-4" /></Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleDeleteOpen(course)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -69,6 +236,93 @@ const AdminCourses = () => {
             )}
           </CardContent>
         </Card>
+
+        {/* View Dialog */}
+        <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Course Details</DialogTitle>
+            </DialogHeader>
+            {selectedCourse && (
+              <div className="space-y-4">
+                <div className="flex items-center gap-4">
+                  <div className="w-16 h-16 rounded-xl bg-primary/10 flex items-center justify-center">
+                    <BookOpen className="w-8 h-8 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-lg">{selectedCourse.title}</h3>
+                    <Badge className={selectedCourse.is_active ? "bg-green-500/10 text-green-600" : "bg-red-500/10 text-red-600"}>
+                      {selectedCourse.is_active ? "Active" : "Inactive"}
+                    </Badge>
+                  </div>
+                </div>
+                {selectedCourse.description && (
+                  <p className="text-muted-foreground">{selectedCourse.description}</p>
+                )}
+                <div className="grid gap-3 pt-4 border-t">
+                  <div className="flex justify-between"><span className="text-muted-foreground">Duration</span><span>{selectedCourse.duration_months} months</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Price</span><span>₹{selectedCourse.price?.toLocaleString()}</span></div>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Edit Dialog */}
+        <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Course</DialogTitle>
+              <DialogDescription>Update course information</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>Title *</Label>
+                <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Description</Label>
+                <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Duration (months)</Label>
+                  <Input type="number" min={1} value={form.duration_months} onChange={(e) => setForm({ ...form, duration_months: parseInt(e.target.value) || 1 })} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Price (₹)</Label>
+                  <Input type="number" min={0} value={form.price} onChange={(e) => setForm({ ...form, price: parseFloat(e.target.value) || 0 })} />
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <Label>Active</Label>
+                <Switch checked={form.is_active} onCheckedChange={(checked) => setForm({ ...form, is_active: checked })} />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsEditOpen(false)}>Cancel</Button>
+              <Button onClick={handleEditSave}>Save Changes</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Confirmation */}
+        <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Course?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will permanently delete "{selectedCourse?.title}". Students enrolled in this course may be affected.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDeleteConfirm} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </DashboardLayout>
   );
