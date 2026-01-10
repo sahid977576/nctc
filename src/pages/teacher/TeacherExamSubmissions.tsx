@@ -74,9 +74,38 @@ const TeacherExamSubmissions = () => {
     enabled: !!examId,
   });
 
+  // Send exam result email
+  const sendExamResultEmail = async (submission: any, score: number, feedback: string, passed: boolean, percentage: number) => {
+    try {
+      const grade = percentage >= 90 ? 'A+' : 
+                   percentage >= 80 ? 'A' : 
+                   percentage >= 70 ? 'B+' : 
+                   percentage >= 60 ? 'B' : 
+                   percentage >= 50 ? 'C' : 
+                   percentage >= 40 ? 'D' : 'F';
+
+      await supabase.functions.invoke('send-exam-result-email', {
+        body: {
+          studentName: submission.profiles?.full_name,
+          studentEmail: submission.profiles?.email,
+          examTitle: exam?.title,
+          courseName: exam?.courses?.title,
+          score,
+          totalMarks: exam?.total_marks,
+          percentage,
+          passed,
+          grade,
+          feedback,
+        },
+      });
+    } catch (error) {
+      console.error('Failed to send exam result email:', error);
+    }
+  };
+
   // Grade submission mutation
   const gradeSubmission = useMutation({
-    mutationFn: async (data: { id: string; score: number; feedback: string }) => {
+    mutationFn: async (data: { id: string; score: number; feedback: string; submission: any }) => {
       const percentage = (data.score / (exam?.total_marks || 100)) * 100;
       const passed = data.score >= (exam?.passing_marks || 40);
       
@@ -91,12 +120,15 @@ const TeacherExamSubmissions = () => {
         graded_by: profile?.id,
       }).eq("id", data.id);
       if (error) throw error;
+
+      // Send email notification
+      await sendExamResultEmail(data.submission, data.score, data.feedback, passed, percentage);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["exam-submissions"] });
       setGradingSubmission(null);
       setGradeData({ score: 0, feedback: "" });
-      toast({ title: "Submission graded successfully!" });
+      toast({ title: "Submission graded and email sent!" });
     },
     onError: (error: any) => {
       toast({ title: "Error grading submission", description: error.message, variant: "destructive" });
@@ -118,6 +150,7 @@ const TeacherExamSubmissions = () => {
         id: gradingSubmission.id,
         score: gradeData.score,
         feedback: gradeData.feedback,
+        submission: gradingSubmission,
       });
     }
   };
