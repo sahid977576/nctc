@@ -29,6 +29,7 @@ interface TemplateSettings {
   show_score: boolean;
   background_style: string;
   logo_url: string | null;
+  signature_image_url: string | null;
 }
 
 const defaultTemplate: TemplateSettings = {
@@ -45,6 +46,7 @@ const defaultTemplate: TemplateSettings = {
   show_score: true,
   background_style: "classic",
   logo_url: null,
+  signature_image_url: null,
 };
 
 // Convert hex color to RGB array
@@ -82,6 +84,7 @@ const getTemplateSettings = async (): Promise<TemplateSettings> => {
       show_score: data.show_score ?? true,
       background_style: data.background_style || "classic",
       logo_url: data.logo_url || null,
+      signature_image_url: data.signature_image_url || null,
     };
   } catch (err) {
     console.error("Failed to fetch template settings:", err);
@@ -151,6 +154,22 @@ export const generateCertificatePDF = async (data: CertificateData) => {
       });
     } catch (err) {
       console.error("Failed to load logo:", err);
+    }
+  }
+
+  // Load signature image if URL exists
+  let signatureDataUrl = "";
+  if (template.signature_image_url) {
+    try {
+      const response = await fetch(template.signature_image_url);
+      const blob = await response.blob();
+      signatureDataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.readAsDataURL(blob);
+      });
+    } catch (err) {
+      console.error("Failed to load signature:", err);
     }
   }
 
@@ -291,7 +310,19 @@ export const generateCertificatePDF = async (data: CertificateData) => {
   doc.setDrawColor(150, 150, 150);
   doc.setLineWidth(0.3);
   
-  // Left signature
+  // Left signature with optional signature image
+  if (signatureDataUrl) {
+    // Add signature image above the line
+    const sigWidth = 40;
+    const sigHeight = 15;
+    const sigX = 80 - sigWidth / 2;
+    const sigY = footerY - sigHeight - 2;
+    try {
+      doc.addImage(signatureDataUrl, "PNG", sigX, sigY, sigWidth, sigHeight);
+    } catch (err) {
+      console.error("Failed to add signature to PDF:", err);
+    }
+  }
   doc.line(50, footerY, 110, footerY);
   doc.setFontSize(10);
   doc.text(template.signature_title, 80, footerY + 6, { align: "center" });

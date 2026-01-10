@@ -33,6 +33,7 @@ interface CertificateTemplate {
   show_grade: boolean;
   show_score: boolean;
   logo_url: string | null;
+  signature_image_url: string | null;
   background_style: string;
 }
 
@@ -50,6 +51,7 @@ const defaultTemplateValues: Omit<CertificateTemplate, "id" | "is_default"> = {
   show_grade: true,
   show_score: true,
   logo_url: null,
+  signature_image_url: null,
   background_style: "classic",
 };
 
@@ -72,10 +74,12 @@ const AdminCertificateTemplates = () => {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("appearance");
   const [uploading, setUploading] = useState(false);
+  const [uploadingSignature, setUploadingSignature] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newTemplateName, setNewTemplateName] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const signatureInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch all templates
   const { data: templates = [], isLoading } = useQuery({
@@ -303,6 +307,70 @@ const AdminCertificateTemplates = () => {
     }
     handleChange("logo_url", null);
     toast({ title: "Logo removed" });
+  };
+
+  const handleSignatureUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "Invalid file type", description: "Please upload an image file", variant: "destructive" });
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      toast({ title: "File too large", description: "Please upload an image under 2MB", variant: "destructive" });
+      return;
+    }
+
+    setUploadingSignature(true);
+    try {
+      const fileExt = file.name.split(".").pop();
+      const fileName = `signature-${selectedTemplateId}-${Date.now()}.${fileExt}`;
+      const filePath = `signatures/${fileName}`;
+
+      if (selectedTemplate?.signature_image_url) {
+        const oldPath = selectedTemplate.signature_image_url.split("/").pop();
+        if (oldPath) {
+          await supabase.storage.from("certificate-assets").remove([`signatures/${oldPath}`]);
+        }
+      }
+
+      const { error: uploadError } = await supabase.storage
+        .from("certificate-assets")
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from("certificate-assets")
+        .getPublicUrl(filePath);
+
+      handleChange("signature_image_url", urlData.publicUrl);
+      toast({ title: "Signature uploaded!" });
+    } catch (error: any) {
+      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+    } finally {
+      setUploadingSignature(false);
+      if (signatureInputRef.current) {
+        signatureInputRef.current.value = "";
+      }
+    }
+  };
+
+  const handleRemoveSignature = async () => {
+    if (selectedTemplate?.signature_image_url) {
+      try {
+        const fileName = selectedTemplate.signature_image_url.split("/").pop();
+        if (fileName) {
+          await supabase.storage.from("certificate-assets").remove([`signatures/${fileName}`]);
+        }
+      } catch (error) {
+        console.error("Failed to delete old signature:", error);
+      }
+    }
+    handleChange("signature_image_url", null);
+    toast({ title: "Signature removed" });
   };
 
   const hasChanges = Object.keys(formData).length > 0;
@@ -617,6 +685,7 @@ const AdminCertificateTemplates = () => {
                     </TabsContent>
 
                     <TabsContent value="logo" className="space-y-6">
+                      {/* Organization Logo Section */}
                       <div className="space-y-4">
                         <div>
                           <Label>Organization Logo</Label>
@@ -691,6 +760,88 @@ const AdminCertificateTemplates = () => {
                                 <>
                                   <Upload className="w-4 h-4 mr-2" />
                                   Replace Logo
+                                </>
+                              )}
+                            </Button>
+                          </>
+                        )}
+                      </div>
+
+                      {/* Signature Image Section */}
+                      <div className="space-y-4 pt-6 border-t">
+                        <div>
+                          <Label>Director Signature</Label>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            Upload a signature image. Recommended: transparent PNG. Max 2MB.
+                          </p>
+                        </div>
+
+                        {currentValues.signature_image_url ? (
+                          <div className="flex items-start gap-4 p-4 rounded-lg border bg-muted/50">
+                            <div className="w-32 h-16 rounded-lg border bg-background flex items-center justify-center overflow-hidden">
+                              <img
+                                src={currentValues.signature_image_url}
+                                alt="Signature"
+                                className="max-w-full max-h-full object-contain"
+                              />
+                            </div>
+                            <div className="flex-1">
+                              <p className="font-medium text-sm">Current Signature</p>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                className="mt-3"
+                                onClick={handleRemoveSignature}
+                              >
+                                <X className="w-4 h-4 mr-1" />
+                                Remove
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center p-8 rounded-lg border-2 border-dashed bg-muted/30">
+                            <Type className="w-12 h-12 text-muted-foreground mb-3" />
+                            <p className="text-sm text-muted-foreground mb-4">No signature uploaded</p>
+                            <input
+                              ref={signatureInputRef}
+                              type="file"
+                              accept="image/*"
+                              onChange={handleSignatureUpload}
+                              className="hidden"
+                            />
+                            <Button
+                              variant="outline"
+                              onClick={() => signatureInputRef.current?.click()}
+                              disabled={uploadingSignature}
+                            >
+                              {uploadingSignature ? "Uploading..." : (
+                                <>
+                                  <Upload className="w-4 h-4 mr-2" />
+                                  Upload Signature
+                                </>
+                              )}
+                            </Button>
+                          </div>
+                        )}
+
+                        {currentValues.signature_image_url && (
+                          <>
+                            <input
+                              ref={signatureInputRef}
+                              type="file"
+                              accept="image/*"
+                              onChange={handleSignatureUpload}
+                              className="hidden"
+                            />
+                            <Button
+                              variant="outline"
+                              onClick={() => signatureInputRef.current?.click()}
+                              disabled={uploadingSignature}
+                            >
+                              {uploadingSignature ? "Uploading..." : (
+                                <>
+                                  <Upload className="w-4 h-4 mr-2" />
+                                  Replace Signature
                                 </>
                               )}
                             </Button>

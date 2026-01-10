@@ -32,6 +32,7 @@ export type Database = {
           show_grade: boolean
           show_qr_code: boolean
           show_score: boolean
+          signature_image_url: string | null
           signature_title: string
           subheader_text: string
           updated_at: string
@@ -53,6 +54,7 @@ export type Database = {
           show_grade?: boolean
           show_qr_code?: boolean
           show_score?: boolean
+          signature_image_url?: string | null
           signature_title?: string
           subheader_text?: string
           updated_at?: string
@@ -74,6 +76,7 @@ export type Database = {
           show_grade?: boolean
           show_qr_code?: boolean
           show_score?: boolean
+          signature_image_url?: string | null
           signature_title?: string
           subheader_text?: string
           updated_at?: string
