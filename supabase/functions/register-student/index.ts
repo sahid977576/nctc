@@ -70,17 +70,17 @@ Deno.serve(async (req) => {
 
     const rollNumber = rollData;
 
-    // 3. Create profile
-    const { error: profileError } = await supabase.from("profiles").insert({
+    // 3. Create profile and get the profile id
+    const { data: profileData, error: profileError } = await supabase.from("profiles").insert({
       user_id: userId,
       username: rollNumber,
       full_name: fullName,
       email,
       phone,
       roll_number: rollNumber,
-    });
+    }).select("id").single();
 
-    if (profileError) {
+    if (profileError || !profileData) {
       console.error("Profile creation error:", profileError);
       await supabase.auth.admin.deleteUser(userId);
       return new Response(
@@ -88,6 +88,8 @@ Deno.serve(async (req) => {
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+
+    const profileId = profileData.id;
 
     // 4. Assign student role
     const { error: roleError } = await supabase.from("user_roles").insert({
@@ -99,7 +101,7 @@ Deno.serve(async (req) => {
       console.error("Role assignment error:", roleError);
     }
 
-    // 5. Create enrollment
+    // 5. Create enrollment using profile id (not auth user id)
     const { data: courseData } = await supabase
       .from("courses")
       .select("id")
@@ -108,9 +110,9 @@ Deno.serve(async (req) => {
 
     if (courseData) {
       const { error: enrollError } = await supabase.from("enrollments").insert({
-        student_id: userId,
+        student_id: profileId,
         course_id: courseId,
-        status: "pending",
+        status: "pending_payment",
       });
 
       if (enrollError) {
