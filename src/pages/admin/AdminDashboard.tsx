@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,54 +10,146 @@ import {
   TrendingUp,
   Plus,
   ArrowUpRight,
-  ArrowDownRight
+  Loader2
 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 
-const stats = [
-  {
-    title: "Total Students",
-    value: "1,248",
-    change: "+12%",
-    trend: "up",
-    icon: Users,
-    color: "bg-primary/10 text-primary",
-  },
-  {
-    title: "Active Courses",
-    value: "25",
-    change: "+3",
-    trend: "up",
-    icon: BookOpen,
-    color: "bg-teacher-primary/10 text-teacher-primary",
-  },
-  {
-    title: "Total Revenue",
-    value: "₹24,85,000",
-    change: "+8%",
-    trend: "up",
-    icon: IndianRupee,
-    color: "bg-success/10 text-success",
-  },
-  {
-    title: "This Month",
-    value: "₹4,25,000",
-    change: "-2%",
-    trend: "down",
-    icon: TrendingUp,
-    color: "bg-warning/10 text-warning",
-  },
-];
-
-const recentStudents = [
-  { name: "Rahul Kumar", rollNo: "NCTC-2025-042", course: "Full Stack Dev", status: "Active" },
-  { name: "Priya Singh", rollNo: "NCTC-2025-041", course: "DCA", status: "Pending Payment" },
-  { name: "Amit Sharma", rollNo: "NCTC-2025-040", course: "Web Design", status: "Active" },
-  { name: "Sneha Patel", rollNo: "NCTC-2025-039", course: "ADCA", status: "Active" },
-];
+interface StudentWithEnrollment {
+  id: string;
+  full_name: string;
+  roll_number: string | null;
+  enrollments: {
+    status: string;
+    course: {
+      title: string;
+    };
+  }[];
+}
 
 const AdminDashboard = () => {
+  const { profile, role, isLoading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  
+  const [stats, setStats] = useState({
+    totalStudents: 0,
+    activeCourses: 0,
+    totalRevenue: 0,
+    monthlyRevenue: 0,
+  });
+  const [recentStudents, setRecentStudents] = useState<StudentWithEnrollment[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    if (!authLoading && (!profile || role !== "admin")) {
+      navigate("/login");
+      return;
+    }
+
+    if (profile && role === "admin") {
+      fetchData();
+    }
+  }, [profile, role, authLoading, navigate]);
+
+  const fetchData = async () => {
+    try {
+      // Fetch total students (profiles with student role)
+      const { count: studentCount } = await supabase
+        .from("user_roles")
+        .select("*", { count: "exact", head: true })
+        .eq("role", "student");
+
+      // Fetch active courses
+      const { count: courseCount } = await supabase
+        .from("courses")
+        .select("*", { count: "exact", head: true })
+        .eq("is_active", true);
+
+      // Fetch total revenue from successful payments
+      const { data: payments } = await supabase
+        .from("payments")
+        .select("amount")
+        .eq("status", "success");
+
+      const totalRevenue = payments?.reduce((sum, p) => sum + Number(p.amount), 0) || 0;
+
+      // Fetch recent students with enrollments
+      const { data: studentsData } = await supabase
+        .from("profiles")
+        .select(`
+          id,
+          full_name,
+          roll_number,
+          enrollments(
+            status,
+            course:courses(title)
+          )
+        `)
+        .order("created_at", { ascending: false })
+        .limit(5);
+
+      setStats({
+        totalStudents: studentCount || 0,
+        activeCourses: courseCount || 0,
+        totalRevenue,
+        monthlyRevenue: 0,
+      });
+
+      if (studentsData) {
+        setRecentStudents(studentsData as unknown as StudentWithEnrollment[]);
+      }
+    } catch (error) {
+      console.error("Error fetching admin data:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  if (authLoading || isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  const statsCards = [
+    {
+      title: "Total Students",
+      value: stats.totalStudents.toString(),
+      change: "+12%",
+      trend: "up",
+      icon: Users,
+      color: "bg-primary/10 text-primary",
+    },
+    {
+      title: "Active Courses",
+      value: stats.activeCourses.toString(),
+      change: "+3",
+      trend: "up",
+      icon: BookOpen,
+      color: "bg-teacher-primary/10 text-teacher-primary",
+    },
+    {
+      title: "Total Revenue",
+      value: `₹${stats.totalRevenue.toLocaleString()}`,
+      change: "+8%",
+      trend: "up",
+      icon: IndianRupee,
+      color: "bg-success/10 text-success",
+    },
+    {
+      title: "This Month",
+      value: `₹${stats.monthlyRevenue.toLocaleString()}`,
+      change: "0%",
+      trend: "up",
+      icon: TrendingUp,
+      color: "bg-warning/10 text-warning",
+    },
+  ];
+
   return (
-    <DashboardLayout role="admin" userName="Super Admin" userSubtitle="Sahid293570@">
+    <DashboardLayout role="admin" userName={profile?.full_name || "Super Admin"} userSubtitle={profile?.username || ""}>
       <div className="space-y-6">
         {/* Welcome Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -77,22 +171,16 @@ const AdminDashboard = () => {
 
         {/* Stats Grid */}
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((stat, index) => (
+          {statsCards.map((stat, index) => (
             <Card key={index} className="border-border/50 hover:shadow-md transition-shadow">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between mb-4">
                   <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${stat.color}`}>
                     <stat.icon className="w-6 h-6" />
                   </div>
-                  <div className={`flex items-center gap-1 text-sm font-medium ${
-                    stat.trend === "up" ? "text-success" : "text-destructive"
-                  }`}>
+                  <div className="flex items-center gap-1 text-sm font-medium text-success">
                     {stat.change}
-                    {stat.trend === "up" ? (
-                      <ArrowUpRight className="w-4 h-4" />
-                    ) : (
-                      <ArrowDownRight className="w-4 h-4" />
-                    )}
+                    <ArrowUpRight className="w-4 h-4" />
                   </div>
                 </div>
                 <p className="text-2xl font-bold font-display">{stat.value}</p>
@@ -117,32 +205,38 @@ const AdminDashboard = () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {recentStudents.map((student, index) => (
-                  <div 
-                    key={index} 
-                    className="flex items-center justify-between p-4 rounded-xl bg-muted/50 hover:bg-muted transition-colors"
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-full bg-gradient-admin flex items-center justify-center text-primary-foreground font-bold">
-                        {student.name.charAt(0)}
+                {recentStudents.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-8">No students yet</p>
+                ) : (
+                  recentStudents.map((student, index) => (
+                    <div 
+                      key={index} 
+                      className="flex items-center justify-between p-4 rounded-xl bg-muted/50 hover:bg-muted transition-colors"
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className="w-10 h-10 rounded-full bg-gradient-admin flex items-center justify-center text-primary-foreground font-bold">
+                          {student.full_name.charAt(0)}
+                        </div>
+                        <div>
+                          <p className="font-medium">{student.full_name}</p>
+                          <p className="text-sm text-muted-foreground font-mono">{student.roll_number || "N/A"}</p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-medium">{student.name}</p>
-                        <p className="text-sm text-muted-foreground font-mono">{student.rollNo}</p>
+                      <div className="text-right">
+                        <p className="text-sm font-medium">
+                          {student.enrollments?.[0]?.course?.title || "No course"}
+                        </p>
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${
+                          student.enrollments?.[0]?.status === "active" 
+                            ? "bg-success/10 text-success" 
+                            : "bg-warning/10 text-warning"
+                        }`}>
+                          {student.enrollments?.[0]?.status || "Not enrolled"}
+                        </span>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm font-medium">{student.course}</p>
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${
-                        student.status === "Active" 
-                          ? "bg-success/10 text-success" 
-                          : "bg-warning/10 text-warning"
-                      }`}>
-                        {student.status}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </CardContent>
           </Card>
