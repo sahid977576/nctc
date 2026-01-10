@@ -30,6 +30,7 @@ import TeacherProfile from "./pages/teacher/TeacherProfile";
 import TeacherExams from "./pages/teacher/TeacherExams";
 import TeacherExamQuestions from "./pages/teacher/TeacherExamQuestions";
 import TeacherExamSubmissions from "./pages/teacher/TeacherExamSubmissions";
+import TeacherCertificates from "./pages/teacher/TeacherCertificates";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -68,6 +69,7 @@ const App = () => (
             <Route path="/teacher/exams" element={<TeacherExams />} />
             <Route path="/teacher/exams/:examId/questions" element={<TeacherExamQuestions />} />
             <Route path="/teacher/exams/:examId/submissions" element={<TeacherExamSubmissions />} />
+            <Route path="/teacher/certificates" element={<TeacherCertificates />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

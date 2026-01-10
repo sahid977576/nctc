@@ -1,91 +1,222 @@
 import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { 
-  FileText, 
-  Clock, 
-  Calendar, 
-  CheckCircle, 
-  AlertCircle, 
-  PlayCircle,
-  Trophy,
-  Target,
-  BookOpen
-} from "lucide-react";
-
-// Mock data for exams (would come from database)
-const mockUpcomingExams = [
-  {
-    id: "1",
-    title: "Web Development Fundamentals",
-    course: "Full Stack Web Development",
-    date: "2024-02-15",
-    time: "10:00 AM",
-    duration: 120,
-    totalMarks: 100,
-    status: "upcoming",
-  },
-  {
-    id: "2",
-    title: "JavaScript Advanced Concepts",
-    course: "Full Stack Web Development",
-    date: "2024-02-20",
-    time: "02:00 PM",
-    duration: 90,
-    totalMarks: 100,
-    status: "upcoming",
-  },
-];
-
-const mockCompletedExams = [
-  {
-    id: "3",
-    title: "HTML & CSS Basics",
-    course: "Full Stack Web Development",
-    date: "2024-01-15",
-    score: 85,
-    totalMarks: 100,
-    status: "passed",
-  },
-  {
-    id: "4",
-    title: "Introduction to Programming",
-    course: "Full Stack Web Development",
-    date: "2024-01-10",
-    score: 92,
-    totalMarks: 100,
-    status: "passed",
-  },
-];
+import { useToast } from "@/hooks/use-toast";
+import { Clock, FileText, BookOpen, CheckCircle, Play, Target, Trophy, Calendar } from "lucide-react";
 
 const StudentExams = () => {
-  const { profile, isLoading: authLoading } = useAuth();
+  const { profile } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [activeExam, setActiveExam] = useState<any>(null);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [timeLeft, setTimeLeft] = useState(0);
+  const [submissionId, setSubmissionId] = useState<string | null>(null);
 
-  if (authLoading) {
-    return (
-      <DashboardLayout role="student" userName={profile?.full_name || "Student"}>
-        <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-        </div>
-      </DashboardLayout>
-    );
-  }
+  // Fetch enrolled courses
+  const { data: enrollments = [] } = useQuery({
+    queryKey: ["student-enrollments", profile?.id],
+    queryFn: async () => {
+      if (!profile?.id) return [];
+      const { data, error } = await supabase
+        .from("enrollments")
+        .select("course_id")
+        .eq("student_id", profile.id)
+        .eq("status", "active");
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!profile?.id,
+  });
 
-  const averageScore = mockCompletedExams.length > 0
-    ? Math.round(mockCompletedExams.reduce((sum, e) => sum + e.score, 0) / mockCompletedExams.length)
+  // Fetch available exams
+  const { data: exams = [], isLoading } = useQuery({
+    queryKey: ["student-exams", profile?.id, enrollments],
+    queryFn: async () => {
+      if (!profile?.id || enrollments.length === 0) return [];
+      const courseIds = enrollments.map((e: any) => e.course_id);
+      
+      const { data, error } = await supabase
+        .from("exams")
+        .select(`
+          *,
+          courses (title)
+        `)
+        .in("course_id", courseIds)
+        .eq("status", "published")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!profile?.id && enrollments.length > 0,
+  });
+
+  // Check existing submissions
+  const { data: mySubmissions = [] } = useQuery({
+    queryKey: ["my-submissions", profile?.id],
+    queryFn: async () => {
+      if (!profile?.id) return [];
+      const { data, error } = await supabase
+        .from("exam_submissions")
+        .select("exam_id, status, score, total_marks")
+        .eq("student_id", profile.id);
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!profile?.id,
+  });
+
+  // Fetch questions for active exam
+  const { data: questions = [] } = useQuery({
+    queryKey: ["exam-questions-student", activeExam?.id],
+    queryFn: async () => {
+      if (!activeExam?.id) return [];
+      const { data, error } = await supabase
+        .from("exam_questions")
+        .select("id, question_text, question_type, options, marks, question_order")
+        .eq("exam_id", activeExam.id)
+        .order("question_order", { ascending: true });
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!activeExam?.id,
+  });
+
+  // Start exam mutation
+  const startExam = useMutation({
+    mutationFn: async (examId: string) => {
+      // Check if submission already exists
+      const { data: existing } = await supabase
+        .from("exam_submissions")
+        .select("id, answers")
+        .eq("exam_id", examId)
+        .eq("student_id", profile?.id)
+        .eq("status", "in_progress")
+        .single();
+
+      if (existing) {
+        return { ...existing, isExisting: true };
+      }
+
+      const { data, error } = await supabase
+        .from("exam_submissions")
+        .insert({
+          exam_id: examId,
+          student_id: profile?.id,
+          status: "in_progress",
+          started_at: new Date().toISOString(),
+        })
+        .select()
+        .single();
+      if (error) throw error;
+      return { ...data, isExisting: false };
+    },
+    onSuccess: (data, examId) => {
+      setSubmissionId(data.id);
+      const exam = exams.find((e: any) => e.id === examId);
+      setActiveExam(exam);
+      setTimeLeft(exam.duration_minutes * 60);
+      setCurrentQuestionIndex(0);
+      if (data.isExisting && data.answers) {
+        setAnswers(data.answers as Record<string, string>);
+      } else {
+        setAnswers({});
+      }
+      queryClient.invalidateQueries({ queryKey: ["my-submissions"] });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error starting exam", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Submit exam mutation
+  const submitExam = useMutation({
+    mutationFn: async () => {
+      if (!submissionId) throw new Error("No submission ID");
+      
+      const { error } = await supabase
+        .from("exam_submissions")
+        .update({
+          answers,
+          status: "submitted",
+          submitted_at: new Date().toISOString(),
+        })
+        .eq("id", submissionId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast({ title: "Exam submitted successfully!", description: "Your answers have been recorded." });
+      setActiveExam(null);
+      setSubmissionId(null);
+      setAnswers({});
+      setTimeLeft(0);
+      queryClient.invalidateQueries({ queryKey: ["my-submissions"] });
+      queryClient.invalidateQueries({ queryKey: ["student-exams"] });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error submitting exam", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Timer effect
+  useEffect(() => {
+    if (!activeExam || timeLeft <= 0) return;
+    
+    const timer = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          submitExam.mutate();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [activeExam, timeLeft]);
+
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  const getSubmissionStatus = (examId: string) => {
+    return mySubmissions.find((s: any) => s.exam_id === examId);
+  };
+
+  const handleAnswer = (questionId: string, answer: string) => {
+    setAnswers((prev) => ({ ...prev, [questionId]: answer }));
+  };
+
+  const currentQuestion = questions[currentQuestionIndex];
+  const progress = questions.length > 0 ? ((currentQuestionIndex + 1) / questions.length) * 100 : 0;
+  const answeredCount = Object.keys(answers).length;
+
+  // Stats
+  const completedExams = mySubmissions.filter((s: any) => s.status === "submitted" || s.status === "graded");
+  const averageScore = completedExams.length > 0 && completedExams.some((s: any) => s.score !== null)
+    ? Math.round(completedExams.filter((s: any) => s.score !== null).reduce((sum: number, s: any) => sum + (s.score / s.total_marks) * 100, 0) / completedExams.filter((s: any) => s.score !== null).length)
     : 0;
 
   return (
     <DashboardLayout role="student" userName={profile?.full_name || "Student"} userSubtitle={profile?.roll_number || ""}>
       <div className="space-y-6">
+        {/* Header */}
         <div>
-          <h1 className="text-2xl font-display font-bold">Examinations</h1>
-          <p className="text-muted-foreground">View and manage your examinations</p>
+          <h1 className="text-2xl font-bold text-foreground">My Exams</h1>
+          <p className="text-muted-foreground">Take exams for your enrolled courses</p>
         </div>
 
         {/* Stats Cards */}
@@ -97,8 +228,8 @@ const StudentExams = () => {
                   <Calendar className="w-6 h-6 text-blue-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{mockUpcomingExams.length}</p>
-                  <p className="text-sm text-muted-foreground">Upcoming Exams</p>
+                  <p className="text-2xl font-bold">{exams.length}</p>
+                  <p className="text-sm text-muted-foreground">Available Exams</p>
                 </div>
               </div>
             </CardContent>
@@ -111,7 +242,7 @@ const StudentExams = () => {
                   <CheckCircle className="w-6 h-6 text-green-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{mockCompletedExams.length}</p>
+                  <p className="text-2xl font-bold">{completedExams.length}</p>
                   <p className="text-sm text-muted-foreground">Completed</p>
                 </div>
               </div>
@@ -139,7 +270,9 @@ const StudentExams = () => {
                   <Trophy className="w-6 h-6 text-orange-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{mockCompletedExams.filter(e => e.status === "passed").length}</p>
+                  <p className="text-2xl font-bold">
+                    {mySubmissions.filter((s: any) => s.status === "graded" && s.score >= 40).length}
+                  </p>
                   <p className="text-sm text-muted-foreground">Passed</p>
                 </div>
               </div>
@@ -147,147 +280,241 @@ const StudentExams = () => {
           </Card>
         </div>
 
-        {/* Exams Tabs */}
-        <Tabs defaultValue="upcoming" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-2 lg:w-auto lg:inline-grid">
-            <TabsTrigger value="upcoming">Upcoming Exams</TabsTrigger>
-            <TabsTrigger value="completed">Completed Exams</TabsTrigger>
-          </TabsList>
+        {/* Exam Taking Dialog */}
+        <Dialog open={!!activeExam} onOpenChange={(open) => {
+          if (!open && activeExam) {
+            if (confirm("Are you sure you want to leave? Your progress will be saved.")) {
+              setActiveExam(null);
+              setSubmissionId(null);
+            }
+          }
+        }}>
+          <DialogContent className="max-w-4xl max-h-[95vh] overflow-hidden flex flex-col">
+            <DialogHeader className="flex-shrink-0">
+              <div className="flex items-center justify-between">
+                <div>
+                  <DialogTitle>{activeExam?.title}</DialogTitle>
+                  <DialogDescription>{activeExam?.courses?.title}</DialogDescription>
+                </div>
+                <div className={`flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-lg ${
+                  timeLeft < 300 ? "bg-red-500/10 text-red-500" : "bg-primary/10 text-primary"
+                }`}>
+                  <Clock className="w-5 h-5" />
+                  {formatTime(timeLeft)}
+                </div>
+              </div>
+              <Progress value={progress} className="mt-4" />
+              <p className="text-sm text-muted-foreground">
+                Question {currentQuestionIndex + 1} of {questions.length} • {answeredCount} answered
+              </p>
+            </DialogHeader>
 
-          <TabsContent value="upcoming" className="space-y-4">
-            {mockUpcomingExams.length === 0 ? (
-              <Card>
-                <CardContent className="pt-6 text-center">
-                  <Calendar className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="font-semibold mb-2">No Upcoming Exams</h3>
-                  <p className="text-muted-foreground">You don't have any scheduled exams.</p>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid gap-4">
-                {mockUpcomingExams.map((exam) => (
-                  <Card key={exam.id} className="overflow-hidden hover:shadow-lg transition-shadow">
-                    <CardContent className="p-6">
-                      <div className="flex flex-col lg:flex-row lg:items-center gap-4">
-                        <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-blue-500/20 to-blue-600/10 flex items-center justify-center shrink-0">
-                          <FileText className="w-8 h-8 text-blue-600" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-4 mb-2">
-                            <div>
-                              <h3 className="font-semibold text-lg">{exam.title}</h3>
-                              <p className="text-sm text-muted-foreground flex items-center gap-1">
-                                <BookOpen className="w-4 h-4" />
-                                {exam.course}
-                              </p>
-                            </div>
-                            <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20">
-                              Upcoming
-                            </Badge>
+            <div className="flex-1 overflow-y-auto py-4">
+              {currentQuestion && (
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-start justify-between">
+                      <CardTitle className="text-lg">
+                        Q{currentQuestionIndex + 1}. {currentQuestion.question_text}
+                      </CardTitle>
+                      <Badge variant="outline">{currentQuestion.marks} marks</Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {currentQuestion.question_type === "multiple_choice" && (
+                      <RadioGroup
+                        value={answers[currentQuestion.id] || ""}
+                        onValueChange={(v) => handleAnswer(currentQuestion.id, v)}
+                        className="space-y-3"
+                      >
+                        {(currentQuestion.options as string[] || []).map((option: string, idx: number) => (
+                          <div
+                            key={idx}
+                            className={`flex items-center space-x-3 p-4 rounded-lg border transition-colors cursor-pointer ${
+                              answers[currentQuestion.id] === option
+                                ? "bg-primary/10 border-primary"
+                                : "hover:bg-muted"
+                            }`}
+                            onClick={() => handleAnswer(currentQuestion.id, option)}
+                          >
+                            <RadioGroupItem value={option} id={`option-${idx}`} />
+                            <Label htmlFor={`option-${idx}`} className="flex-1 cursor-pointer">
+                              <span className="font-medium mr-2">{String.fromCharCode(65 + idx)}.</span>
+                              {option}
+                            </Label>
                           </div>
-                          <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                            <span className="flex items-center gap-1">
-                              <Calendar className="w-4 h-4" />
-                              {new Date(exam.date).toLocaleDateString()}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Clock className="w-4 h-4" />
-                              {exam.time}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <AlertCircle className="w-4 h-4" />
-                              {exam.duration} minutes
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Target className="w-4 h-4" />
-                              Total Marks: {exam.totalMarks}
-                            </span>
+                        ))}
+                      </RadioGroup>
+                    )}
+
+                    {currentQuestion.question_type === "true_false" && (
+                      <RadioGroup
+                        value={answers[currentQuestion.id] || ""}
+                        onValueChange={(v) => handleAnswer(currentQuestion.id, v)}
+                        className="space-y-3"
+                      >
+                        {["True", "False"].map((option) => (
+                          <div
+                            key={option}
+                            className={`flex items-center space-x-3 p-4 rounded-lg border transition-colors cursor-pointer ${
+                              answers[currentQuestion.id] === option
+                                ? "bg-primary/10 border-primary"
+                                : "hover:bg-muted"
+                            }`}
+                            onClick={() => handleAnswer(currentQuestion.id, option)}
+                          >
+                            <RadioGroupItem value={option} id={option} />
+                            <Label htmlFor={option} className="flex-1 cursor-pointer">{option}</Label>
                           </div>
-                        </div>
-                        <div className="flex gap-2">
-                          <Button variant="outline">View Syllabus</Button>
-                          <Button disabled>
-                            <PlayCircle className="w-4 h-4 mr-2" />
-                            Start Exam
-                          </Button>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
+                        ))}
+                      </RadioGroup>
+                    )}
+
+                    {currentQuestion.question_type === "short_answer" && (
+                      <Input
+                        value={answers[currentQuestion.id] || ""}
+                        onChange={(e) => handleAnswer(currentQuestion.id, e.target.value)}
+                        placeholder="Type your answer here..."
+                        className="text-lg p-4"
+                      />
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+
+            {/* Question Navigation */}
+            <div className="flex-shrink-0 border-t pt-4 space-y-4">
+              <div className="flex flex-wrap gap-2">
+                {questions.map((q: any, idx: number) => (
+                  <Button
+                    key={q.id}
+                    variant={currentQuestionIndex === idx ? "default" : answers[q.id] ? "secondary" : "outline"}
+                    size="sm"
+                    className="w-10 h-10"
+                    onClick={() => setCurrentQuestionIndex(idx)}
+                  >
+                    {idx + 1}
+                  </Button>
                 ))}
               </div>
-            )}
-          </TabsContent>
+              <div className="flex justify-between">
+                <Button
+                  variant="outline"
+                  onClick={() => setCurrentQuestionIndex((prev) => Math.max(0, prev - 1))}
+                  disabled={currentQuestionIndex === 0}
+                >
+                  Previous
+                </Button>
+                <div className="flex gap-2">
+                  {currentQuestionIndex === questions.length - 1 ? (
+                    <Button
+                      onClick={() => {
+                        if (confirm(`Submit exam with ${answeredCount}/${questions.length} questions answered?`)) {
+                          submitExam.mutate();
+                        }
+                      }}
+                      disabled={submitExam.isPending}
+                      className="bg-green-600 hover:bg-green-700"
+                    >
+                      <CheckCircle className="w-4 h-4 mr-2" />
+                      Submit Exam
+                    </Button>
+                  ) : (
+                    <Button onClick={() => setCurrentQuestionIndex((prev) => Math.min(questions.length - 1, prev + 1))}>
+                      Next
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
 
-          <TabsContent value="completed" className="space-y-4">
-            {mockCompletedExams.length === 0 ? (
-              <Card>
-                <CardContent className="pt-6 text-center">
-                  <CheckCircle className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="font-semibold mb-2">No Completed Exams</h3>
-                  <p className="text-muted-foreground">Your completed exams will appear here.</p>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid gap-4">
-                {mockCompletedExams.map((exam) => (
-                  <Card key={exam.id} className="overflow-hidden">
-                    <CardContent className="p-6">
-                      <div className="flex flex-col lg:flex-row lg:items-center gap-4">
-                        <div className={`w-16 h-16 rounded-xl flex items-center justify-center shrink-0 ${
-                          exam.status === "passed" 
-                            ? "bg-green-500/20" 
-                            : "bg-red-500/20"
-                        }`}>
-                          {exam.status === "passed" ? (
-                            <CheckCircle className="w-8 h-8 text-green-600" />
-                          ) : (
-                            <AlertCircle className="w-8 h-8 text-red-600" />
+        {/* Exams List */}
+        {isLoading ? (
+          <div className="flex justify-center py-12">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+          </div>
+        ) : exams.length === 0 ? (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <FileText className="w-12 h-12 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-semibold mb-2">No Exams Available</h3>
+              <p className="text-muted-foreground text-center">
+                There are no published exams for your enrolled courses yet
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4">
+            {exams.map((exam: any) => {
+              const submission = getSubmissionStatus(exam.id);
+              const canTake = !submission || submission.status === "in_progress";
+              const isCompleted = submission?.status === "submitted" || submission?.status === "graded";
+              
+              return (
+                <Card key={exam.id} className="hover:shadow-md transition-shadow">
+                  <CardContent className="pt-6">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                          <h3 className="text-lg font-semibold">{exam.title}</h3>
+                          {isCompleted && (
+                            <Badge className="bg-green-500/10 text-green-500 border-green-500/20">
+                              <CheckCircle className="w-3 h-3 mr-1" /> Completed
+                            </Badge>
+                          )}
+                          {submission?.status === "in_progress" && (
+                            <Badge className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20">
+                              In Progress
+                            </Badge>
                           )}
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-4 mb-2">
-                            <div>
-                              <h3 className="font-semibold text-lg">{exam.title}</h3>
-                              <p className="text-sm text-muted-foreground">{exam.course}</p>
-                            </div>
-                            <Badge className={
-                              exam.status === "passed"
-                                ? "bg-green-500/10 text-green-600 border-green-500/20"
-                                : "bg-red-500/10 text-red-600 border-red-500/20"
-                            }>
-                              {exam.status === "passed" ? "Passed" : "Failed"}
-                            </Badge>
-                          </div>
-                          <div className="flex items-center gap-4 text-sm text-muted-foreground mb-3">
-                            <span className="flex items-center gap-1">
-                              <Calendar className="w-4 h-4" />
-                              {new Date(exam.date).toLocaleDateString()}
-                            </span>
-                          </div>
-                          <div className="space-y-1">
-                            <div className="flex justify-between text-sm">
-                              <span>Score</span>
-                              <span className="font-semibold">{exam.score}/{exam.totalMarks}</span>
-                            </div>
-                            <Progress 
-                              value={(exam.score / exam.totalMarks) * 100} 
-                              className={`h-2 ${exam.score >= 40 ? "[&>div]:bg-green-500" : "[&>div]:bg-red-500"}`}
-                            />
-                          </div>
+                        <p className="text-sm text-muted-foreground mb-2">
+                          <BookOpen className="w-4 h-4 inline mr-1" />
+                          {exam.courses?.title}
+                        </p>
+                        <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Clock className="w-4 h-4" />
+                            {exam.duration_minutes} mins
+                          </span>
+                          <span>Total: {exam.total_marks} marks</span>
+                          <span>Pass: {exam.passing_marks} marks</span>
                         </div>
-                        <div className="flex gap-2">
-                          <Button variant="outline">View Details</Button>
-                          <Button variant="outline">Download Result</Button>
-                        </div>
+                        {exam.description && (
+                          <p className="text-sm text-muted-foreground mt-2">{exam.description}</p>
+                        )}
                       </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </TabsContent>
-        </Tabs>
+                      <div className="flex items-center gap-4">
+                        {submission?.status === "graded" && submission.score !== null && (
+                          <div className="text-right">
+                            <p className="text-2xl font-bold">{submission.score}/{submission.total_marks}</p>
+                            <p className="text-xs text-muted-foreground">Score</p>
+                          </div>
+                        )}
+                        {canTake && !isCompleted && (
+                          <Button
+                            onClick={() => startExam.mutate(exam.id)}
+                            disabled={startExam.isPending}
+                            className="gap-2"
+                          >
+                            <Play className="w-4 h-4" />
+                            {submission?.status === "in_progress" ? "Continue" : "Start Exam"}
+                          </Button>
+                        )}
+                        {isCompleted && !submission?.score && (
+                          <Badge variant="outline">Awaiting Results</Badge>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </div>
     </DashboardLayout>
   );
