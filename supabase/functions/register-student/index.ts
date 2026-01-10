@@ -8,9 +8,12 @@ const corsHeaders = {
 interface RegisterRequest {
   email: string;
   password: string;
-  fullName: string;
-  phone: string;
-  courseId: string;
+  full_name?: string;
+  fullName?: string;
+  phone?: string;
+  courseId?: string;
+  username?: string;
+  role?: 'student' | 'teacher';
 }
 
 Deno.serve(async (req) => {
@@ -29,11 +32,26 @@ Deno.serve(async (req) => {
       },
     });
 
-    const { email, password, fullName, phone, courseId }: RegisterRequest = await req.json();
+    const body: RegisterRequest = await req.json();
+    const email = body.email;
+    const password = body.password;
+    const fullName = body.full_name || body.fullName;
+    const phone = body.phone;
+    const courseId = body.courseId;
+    const username = body.username;
+    const role = body.role || 'student';
 
-    if (!email || !password || !fullName || !phone || !courseId) {
+    if (!email || !password || !fullName) {
       return new Response(
-        JSON.stringify({ error: "Missing required fields" }),
+        JSON.stringify({ error: "Missing required fields: email, password, and full_name are required" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // For student registration, courseId is required
+    if (role === 'student' && !courseId) {
+      return new Response(
+        JSON.stringify({ error: "Course ID is required for student registration" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -55,28 +73,33 @@ Deno.serve(async (req) => {
 
     const userId = authData.user.id;
 
-    // 2. Generate roll number using database function
-    const { data: rollData, error: rollError } = await supabase.rpc("generate_roll_number");
+    // 2. Generate roll number for students, use username for teachers
+    let rollNumber = null;
+    let profileUsername = username || email.split('@')[0];
     
-    if (rollError) {
-      console.error("Roll number generation error:", rollError);
-      // Clean up user if roll number fails
-      await supabase.auth.admin.deleteUser(userId);
-      return new Response(
-        JSON.stringify({ error: "Failed to generate roll number" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+    if (role === 'student') {
+      const { data: rollData, error: rollError } = await supabase.rpc("generate_roll_number");
+      
+      if (rollError) {
+        console.error("Roll number generation error:", rollError);
+        await supabase.auth.admin.deleteUser(userId);
+        return new Response(
+          JSON.stringify({ error: "Failed to generate roll number" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      
+      rollNumber = rollData;
+      profileUsername = rollNumber;
     }
-
-    const rollNumber = rollData;
 
     // 3. Create profile and get the profile id
     const { data: profileData, error: profileError } = await supabase.from("profiles").insert({
       user_id: userId,
-      username: rollNumber,
+      username: profileUsername,
       full_name: fullName,
       email,
-      phone,
+      phone: phone || null,
       roll_number: rollNumber,
     }).select("id").single();
 
@@ -91,40 +114,48 @@ Deno.serve(async (req) => {
 
     const profileId = profileData.id;
 
-    // 4. Assign student role
+    // 4. Assign role
     const { error: roleError } = await supabase.from("user_roles").insert({
       user_id: userId,
-      role: "student",
+      role: role,
     });
 
     if (roleError) {
       console.error("Role assignment error:", roleError);
     }
 
-    // 5. Create enrollment using profile id (not auth user id)
-    const { data: courseData } = await supabase
-      .from("courses")
-      .select("id")
-      .eq("id", courseId)
-      .maybeSingle();
+    // 5. Create enrollment for students only
+    if (role === 'student' && courseId) {
+      const { data: courseData } = await supabase
+        .from("courses")
+        .select("id")
+        .eq("id", courseId)
+        .maybeSingle();
 
-    if (courseData) {
-      const { error: enrollError } = await supabase.from("enrollments").insert({
-        student_id: profileId,
-        course_id: courseId,
-        status: "pending_payment",
-      });
+      if (courseData) {
+        const { error: enrollError } = await supabase.from("enrollments").insert({
+          student_id: profileId,
+          course_id: courseId,
+          status: "pending_payment",
+        });
 
-      if (enrollError) {
-        console.error("Enrollment error:", enrollError);
+        if (enrollError) {
+          console.error("Enrollment error:", enrollError);
+        }
       }
     }
+
+    const responseMessage = role === 'student' 
+      ? `Registration successful! Your Roll Number is ${rollNumber}`
+      : `Teacher account created successfully for ${fullName}`;
 
     return new Response(
       JSON.stringify({ 
         success: true, 
         rollNumber,
-        message: `Registration successful! Your Roll Number is ${rollNumber}` 
+        profileId,
+        role,
+        message: responseMessage
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
