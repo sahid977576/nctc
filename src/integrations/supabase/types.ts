@@ -14,6 +14,76 @@ export type Database = {
   }
   public: {
     Tables: {
+      certificates: {
+        Row: {
+          certificate_number: string
+          course_id: string
+          created_at: string
+          final_score: number | null
+          grade: string | null
+          id: string
+          issue_date: string
+          issued_by: string | null
+          revoked_at: string | null
+          revoked_reason: string | null
+          status: Database["public"]["Enums"]["certificate_status"]
+          student_id: string
+          updated_at: string
+        }
+        Insert: {
+          certificate_number: string
+          course_id: string
+          created_at?: string
+          final_score?: number | null
+          grade?: string | null
+          id?: string
+          issue_date?: string
+          issued_by?: string | null
+          revoked_at?: string | null
+          revoked_reason?: string | null
+          status?: Database["public"]["Enums"]["certificate_status"]
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          certificate_number?: string
+          course_id?: string
+          created_at?: string
+          final_score?: number | null
+          grade?: string | null
+          id?: string
+          issue_date?: string
+          issued_by?: string | null
+          revoked_at?: string | null
+          revoked_reason?: string | null
+          status?: Database["public"]["Enums"]["certificate_status"]
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificates_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "certificates_issued_by_fkey"
+            columns: ["issued_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "certificates_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       courses: {
         Row: {
           created_at: string
@@ -118,6 +188,195 @@ export type Database = {
           {
             foreignKeyName: "fk_enrollments_student_id"
             columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exam_questions: {
+        Row: {
+          correct_answer: string
+          created_at: string
+          exam_id: string
+          id: string
+          marks: number
+          options: Json | null
+          question_order: number
+          question_text: string
+          question_type: string
+          updated_at: string
+        }
+        Insert: {
+          correct_answer: string
+          created_at?: string
+          exam_id: string
+          id?: string
+          marks?: number
+          options?: Json | null
+          question_order?: number
+          question_text: string
+          question_type?: string
+          updated_at?: string
+        }
+        Update: {
+          correct_answer?: string
+          created_at?: string
+          exam_id?: string
+          id?: string
+          marks?: number
+          options?: Json | null
+          question_order?: number
+          question_text?: string
+          question_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_questions_exam_id_fkey"
+            columns: ["exam_id"]
+            isOneToOne: false
+            referencedRelation: "exams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exam_submissions: {
+        Row: {
+          answers: Json | null
+          created_at: string
+          exam_id: string
+          feedback: string | null
+          graded_at: string | null
+          graded_by: string | null
+          id: string
+          passed: boolean | null
+          percentage: number | null
+          score: number | null
+          started_at: string
+          status: Database["public"]["Enums"]["submission_status"]
+          student_id: string
+          submitted_at: string | null
+          total_marks: number | null
+          updated_at: string
+        }
+        Insert: {
+          answers?: Json | null
+          created_at?: string
+          exam_id: string
+          feedback?: string | null
+          graded_at?: string | null
+          graded_by?: string | null
+          id?: string
+          passed?: boolean | null
+          percentage?: number | null
+          score?: number | null
+          started_at?: string
+          status?: Database["public"]["Enums"]["submission_status"]
+          student_id: string
+          submitted_at?: string | null
+          total_marks?: number | null
+          updated_at?: string
+        }
+        Update: {
+          answers?: Json | null
+          created_at?: string
+          exam_id?: string
+          feedback?: string | null
+          graded_at?: string | null
+          graded_by?: string | null
+          id?: string
+          passed?: boolean | null
+          percentage?: number | null
+          score?: number | null
+          started_at?: string
+          status?: Database["public"]["Enums"]["submission_status"]
+          student_id?: string
+          submitted_at?: string | null
+          total_marks?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_submissions_exam_id_fkey"
+            columns: ["exam_id"]
+            isOneToOne: false
+            referencedRelation: "exams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_submissions_graded_by_fkey"
+            columns: ["graded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_submissions_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exams: {
+        Row: {
+          course_id: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          duration_minutes: number
+          end_date: string | null
+          id: string
+          passing_marks: number
+          start_date: string | null
+          status: Database["public"]["Enums"]["exam_status"]
+          title: string
+          total_marks: number
+          updated_at: string
+        }
+        Insert: {
+          course_id: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          duration_minutes?: number
+          end_date?: string | null
+          id?: string
+          passing_marks?: number
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["exam_status"]
+          title: string
+          total_marks?: number
+          updated_at?: string
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          duration_minutes?: number
+          end_date?: string | null
+          id?: string
+          passing_marks?: number
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["exam_status"]
+          title?: string
+          total_marks?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exams_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exams_created_by_fkey"
+            columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -237,6 +496,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      generate_certificate_number: { Args: never; Returns: string }
       generate_roll_number: { Args: never; Returns: string }
       has_role: {
         Args: {
@@ -248,8 +508,11 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "teacher" | "student"
+      certificate_status: "pending" | "issued" | "revoked"
       enrollment_status: "pending_payment" | "active" | "completed" | "dropped"
+      exam_status: "draft" | "published" | "closed"
       payment_status: "pending" | "success" | "failed"
+      submission_status: "in_progress" | "submitted" | "graded"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -378,8 +641,11 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "teacher", "student"],
+      certificate_status: ["pending", "issued", "revoked"],
       enrollment_status: ["pending_payment", "active", "completed", "dropped"],
+      exam_status: ["draft", "published", "closed"],
       payment_status: ["pending", "success", "failed"],
+      submission_status: ["in_progress", "submitted", "graded"],
     },
   },
 } as const
