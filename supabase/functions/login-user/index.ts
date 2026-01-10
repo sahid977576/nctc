@@ -23,10 +23,7 @@ Deno.serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    
-    // Use the anon key from environment or extract from Authorization header
-    const authHeader = req.headers.get("authorization") || "";
-    const anonKey = authHeader.replace("Bearer ", "");
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     
     const supabase = createClient(supabaseUrl, supabaseServiceKey, {
       auth: {
@@ -146,7 +143,7 @@ Deno.serve(async (req) => {
     }
 
     // Create a client with anon key for password verification and session creation
-    const authClient = createClient(supabaseUrl, anonKey, {
+    const authClient = createClient(supabaseUrl, supabaseAnonKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
