@@ -14,8 +14,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { Award, Plus, Search, User, BookOpen, Calendar, CheckCircle, XCircle, Download, Trash2, Ban } from "lucide-react";
+import { Award, Plus, Search, User, BookOpen, Calendar, CheckCircle, XCircle, Download, Trash2, Ban, Users, Mail } from "lucide-react";
 import { format } from "date-fns";
 import { generateCertificatePDF } from "@/lib/generateCertificatePDF";
 
@@ -24,6 +25,7 @@ const AdminCertificates = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isIssueOpen, setIsIssueOpen] = useState(false);
+  const [isBulkOpen, setIsBulkOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState("");
   const [selectedStudent, setSelectedStudent] = useState("");
   const [grade, setGrade] = useState("");
@@ -31,6 +33,8 @@ const AdminCertificates = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [revokeReason, setRevokeReason] = useState("");
   const [selectedTab, setSelectedTab] = useState("issued");
+  const [bulkGrade, setBulkGrade] = useState("");
+  const [sendEmail, setSendEmail] = useState(true);
 
   // Fetch all courses
   const { data: courses = [] } = useQuery({
@@ -84,7 +88,7 @@ const AdminCertificates = () => {
         .from("certificates")
         .select(`
           *,
-          courses (title, profiles:teacher_id (full_name)),
+          courses (title, duration_months, profiles:teacher_id (full_name)),
           profiles:student_id (full_name, email, roll_number),
           issuer:issued_by (full_name)
         `)
@@ -94,11 +98,35 @@ const AdminCertificates = () => {
     },
   });
 
+  // Send email notification
+  const sendCertificateEmail = async (certData: {
+    studentName: string;
+    studentEmail: string;
+    courseName: string;
+    certificateNumber: string;
+    grade?: string;
+    finalScore?: number;
+    issueDate: string;
+  }) => {
+    if (!certData.studentEmail) return;
+    
+    try {
+      await supabase.functions.invoke("send-certificate-email", {
+        body: certData,
+      });
+    } catch (error) {
+      console.error("Failed to send email:", error);
+    }
+  };
+
   // Issue certificate mutation
   const issueCertificate = useMutation({
     mutationFn: async () => {
       const { data: certNum, error: numError } = await supabase.rpc("generate_certificate_number");
       if (numError) throw numError;
+
+      const student = eligibleStudents.find((s: any) => s.id === selectedStudent);
+      const course = courses.find((c: any) => c.id === selectedCourse);
 
       const { error } = await supabase.from("certificates").insert({
         student_id: selectedStudent,
@@ -111,16 +139,92 @@ const AdminCertificates = () => {
         issue_date: new Date().toISOString(),
       });
       if (error) throw error;
+
+      // Send email notification
+      if (sendEmail && student?.email) {
+        await sendCertificateEmail({
+          studentName: student.full_name,
+          studentEmail: student.email,
+          courseName: course?.title || "",
+          certificateNumber: certNum,
+          grade: grade || undefined,
+          finalScore: finalScore ? parseFloat(finalScore) : undefined,
+          issueDate: format(new Date(), "MMMM d, yyyy"),
+        });
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-certificates"] });
       queryClient.invalidateQueries({ queryKey: ["eligible-students-admin"] });
       setIsIssueOpen(false);
       resetForm();
-      toast({ title: "Certificate issued successfully!" });
+      toast({ title: "Certificate issued successfully!", description: sendEmail ? "Email notification sent." : undefined });
     },
     onError: (error: any) => {
       toast({ title: "Error issuing certificate", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Bulk issue certificates mutation
+  const bulkIssueCertificates = useMutation({
+    mutationFn: async () => {
+      if (!selectedCourse || eligibleStudents.length === 0) {
+        throw new Error("No eligible students to certify");
+      }
+
+      const course = courses.find((c: any) => c.id === selectedCourse);
+      let successCount = 0;
+
+      for (const student of eligibleStudents) {
+        try {
+          const { data: certNum, error: numError } = await supabase.rpc("generate_certificate_number");
+          if (numError) continue;
+
+          const { error } = await supabase.from("certificates").insert({
+            student_id: student.id,
+            course_id: selectedCourse,
+            certificate_number: certNum,
+            grade: bulkGrade || null,
+            status: "issued",
+            issued_by: profile?.id,
+            issue_date: new Date().toISOString(),
+          });
+
+          if (!error) {
+            successCount++;
+            
+            // Send email notification
+            if (sendEmail && student.email) {
+              await sendCertificateEmail({
+                studentName: student.full_name,
+                studentEmail: student.email,
+                courseName: course?.title || "",
+                certificateNumber: certNum,
+                grade: bulkGrade || undefined,
+                issueDate: format(new Date(), "MMMM d, yyyy"),
+              });
+            }
+          }
+        } catch (err) {
+          console.error("Error issuing certificate for student:", student.id, err);
+        }
+      }
+
+      return successCount;
+    },
+    onSuccess: (count) => {
+      queryClient.invalidateQueries({ queryKey: ["admin-certificates"] });
+      queryClient.invalidateQueries({ queryKey: ["eligible-students-admin"] });
+      setIsBulkOpen(false);
+      setSelectedCourse("");
+      setBulkGrade("");
+      toast({ 
+        title: "Bulk certificates issued!", 
+        description: `Successfully issued ${count} certificate${count !== 1 ? "s" : ""}.${sendEmail ? " Email notifications sent." : ""}` 
+      });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error issuing certificates", description: error.message, variant: "destructive" });
     },
   });
 
@@ -221,68 +325,60 @@ const AdminCertificates = () => {
             <h1 className="text-2xl font-bold text-foreground">Certificate Management</h1>
             <p className="text-muted-foreground">Issue, manage, and revoke certificates across all courses</p>
           </div>
-          <Dialog open={isIssueOpen} onOpenChange={setIsIssueOpen}>
-            <DialogTrigger asChild>
-              <Button className="gap-2">
-                <Plus className="w-4 h-4" />
-                Issue Certificate
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Issue New Certificate</DialogTitle>
-                <DialogDescription>
-                  Select a student and course to issue a completion certificate
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 pt-4">
-                <div className="space-y-2">
-                  <Label>Course *</Label>
-                  <Select value={selectedCourse} onValueChange={(v) => {
-                    setSelectedCourse(v);
-                    setSelectedStudent("");
-                  }}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select course" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {courses.map((course: any) => (
-                        <SelectItem key={course.id} value={course.id}>
-                          {course.title} {course.profiles?.full_name && `(${course.profiles.full_name})`}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Student *</Label>
-                  <Select value={selectedStudent} onValueChange={setSelectedStudent} disabled={!selectedCourse}>
-                    <SelectTrigger>
-                      <SelectValue placeholder={selectedCourse ? "Select student" : "Select course first"} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {eligibleStudents.length === 0 ? (
-                        <div className="p-2 text-sm text-muted-foreground text-center">
-                          No eligible students found
-                        </div>
-                      ) : (
-                        eligibleStudents.map((student: any) => (
-                          <SelectItem key={student.id} value={student.id}>
-                            {student.full_name} ({student.roll_number || student.email})
-                          </SelectItem>
-                        ))
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
+          <div className="flex gap-2">
+            {/* Bulk Issue Dialog */}
+            <Dialog open={isBulkOpen} onOpenChange={setIsBulkOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline" className="gap-2">
+                  <Users className="w-4 h-4" />
+                  Bulk Issue
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Bulk Issue Certificates</DialogTitle>
+                  <DialogDescription>
+                    Issue certificates to all eligible students in a course at once
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 pt-4">
                   <div className="space-y-2">
-                    <Label>Grade</Label>
-                    <Select value={grade} onValueChange={setGrade}>
+                    <Label>Course *</Label>
+                    <Select value={selectedCourse} onValueChange={setSelectedCourse}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select grade" />
+                        <SelectValue placeholder="Select course" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {courses.map((course: any) => (
+                          <SelectItem key={course.id} value={course.id}>
+                            {course.title} {course.profiles?.full_name && `(${course.profiles.full_name})`}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {selectedCourse && (
+                    <div className="p-4 rounded-lg bg-muted">
+                      <div className="flex items-center gap-2 text-sm">
+                        <Users className="w-4 h-4 text-primary" />
+                        <span className="font-medium">{eligibleStudents.length}</span>
+                        <span className="text-muted-foreground">eligible student{eligibleStudents.length !== 1 ? "s" : ""} found</span>
+                      </div>
+                      {eligibleStudents.length > 0 && (
+                        <div className="mt-2 text-xs text-muted-foreground">
+                          {eligibleStudents.slice(0, 3).map((s: any) => s.full_name).join(", ")}
+                          {eligibleStudents.length > 3 && ` and ${eligibleStudents.length - 3} more...`}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <Label>Grade (applied to all)</Label>
+                    <Select value={bulkGrade} onValueChange={setBulkGrade}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select grade (optional)" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="A+">A+</SelectItem>
@@ -294,37 +390,166 @@ const AdminCertificates = () => {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2">
-                    <Label>Final Score (%)</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={finalScore}
-                      onChange={(e) => setFinalScore(e.target.value)}
-                      placeholder="e.g., 85.5"
+
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="bulk-email"
+                      checked={sendEmail}
+                      onCheckedChange={(checked) => setSendEmail(checked as boolean)}
                     />
+                    <Label htmlFor="bulk-email" className="cursor-pointer flex items-center gap-2">
+                      <Mail className="w-4 h-4" />
+                      Send email notifications to students
+                    </Label>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-4">
+                    <Button variant="outline" onClick={() => {
+                      setIsBulkOpen(false);
+                      setSelectedCourse("");
+                      setBulkGrade("");
+                    }}>
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={() => bulkIssueCertificates.mutate()}
+                      disabled={!selectedCourse || eligibleStudents.length === 0 || bulkIssueCertificates.isPending}
+                    >
+                      {bulkIssueCertificates.isPending ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
+                          Issuing...
+                        </>
+                      ) : (
+                        <>
+                          <Award className="w-4 h-4 mr-2" />
+                          Issue {eligibleStudents.length} Certificate{eligibleStudents.length !== 1 ? "s" : ""}
+                        </>
+                      )}
+                    </Button>
                   </div>
                 </div>
+              </DialogContent>
+            </Dialog>
 
-                <div className="flex justify-end gap-2 pt-4">
-                  <Button variant="outline" onClick={() => {
-                    setIsIssueOpen(false);
-                    resetForm();
-                  }}>
-                    Cancel
-                  </Button>
-                  <Button
-                    onClick={() => issueCertificate.mutate()}
-                    disabled={!selectedCourse || !selectedStudent || issueCertificate.isPending}
-                  >
-                    <Award className="w-4 h-4 mr-2" />
-                    Issue Certificate
-                  </Button>
+            {/* Single Issue Dialog */}
+            <Dialog open={isIssueOpen} onOpenChange={setIsIssueOpen}>
+              <DialogTrigger asChild>
+                <Button className="gap-2">
+                  <Plus className="w-4 h-4" />
+                  Issue Certificate
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Issue New Certificate</DialogTitle>
+                  <DialogDescription>
+                    Select a student and course to issue a completion certificate
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 pt-4">
+                  <div className="space-y-2">
+                    <Label>Course *</Label>
+                    <Select value={selectedCourse} onValueChange={(v) => {
+                      setSelectedCourse(v);
+                      setSelectedStudent("");
+                    }}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select course" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {courses.map((course: any) => (
+                          <SelectItem key={course.id} value={course.id}>
+                            {course.title} {course.profiles?.full_name && `(${course.profiles.full_name})`}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Student *</Label>
+                    <Select value={selectedStudent} onValueChange={setSelectedStudent} disabled={!selectedCourse}>
+                      <SelectTrigger>
+                        <SelectValue placeholder={selectedCourse ? "Select student" : "Select course first"} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {eligibleStudents.length === 0 ? (
+                          <div className="p-2 text-sm text-muted-foreground text-center">
+                            No eligible students found
+                          </div>
+                        ) : (
+                          eligibleStudents.map((student: any) => (
+                            <SelectItem key={student.id} value={student.id}>
+                              {student.full_name} ({student.roll_number || student.email})
+                            </SelectItem>
+                          ))
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Grade</Label>
+                      <Select value={grade} onValueChange={setGrade}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select grade" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="A+">A+</SelectItem>
+                          <SelectItem value="A">A</SelectItem>
+                          <SelectItem value="B+">B+</SelectItem>
+                          <SelectItem value="B">B</SelectItem>
+                          <SelectItem value="C">C</SelectItem>
+                          <SelectItem value="D">D</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Final Score (%)</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={finalScore}
+                        onChange={(e) => setFinalScore(e.target.value)}
+                        placeholder="e.g., 85.5"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="send-email"
+                      checked={sendEmail}
+                      onCheckedChange={(checked) => setSendEmail(checked as boolean)}
+                    />
+                    <Label htmlFor="send-email" className="cursor-pointer flex items-center gap-2">
+                      <Mail className="w-4 h-4" />
+                      Send email notification to student
+                    </Label>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-4">
+                    <Button variant="outline" onClick={() => {
+                      setIsIssueOpen(false);
+                      resetForm();
+                    }}>
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={() => issueCertificate.mutate()}
+                      disabled={!selectedCourse || !selectedStudent || issueCertificate.isPending}
+                    >
+                      <Award className="w-4 h-4 mr-2" />
+                      Issue Certificate
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            </DialogContent>
-          </Dialog>
+              </DialogContent>
+            </Dialog>
+          </div>
         </div>
 
         {/* Stats */}
@@ -383,17 +608,15 @@ const AdminCertificates = () => {
           </Card>
         </div>
 
-        {/* Search and Tabs */}
-        <div className="flex flex-col sm:flex-row gap-4">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by student name, certificate number, or course..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-            />
-          </div>
+        {/* Search */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by student name, certificate number, or course..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-10"
+          />
         </div>
 
         {/* Certificates Table with Tabs */}
