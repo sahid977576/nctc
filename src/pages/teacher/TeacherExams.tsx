@@ -208,9 +208,15 @@ const TeacherExams = () => {
               <SelectValue placeholder="Select course" />
             </SelectTrigger>
             <SelectContent>
-              {courses.map((course: any) => (
-                <SelectItem key={course.id} value={course.id}>{course.title}</SelectItem>
-              ))}
+              {courses.length === 0 ? (
+                <div className="p-2 text-sm text-muted-foreground text-center">
+                  No courses assigned to you. Contact admin.
+                </div>
+              ) : (
+                courses.map((course: any) => (
+                  <SelectItem key={course.id} value={course.id}>{course.title}</SelectItem>
+                ))
+              )}
             </SelectContent>
           </Select>
         </div>
