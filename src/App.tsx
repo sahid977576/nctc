@@ -26,6 +26,8 @@ import StudentExams from "./pages/student/StudentExams";
 import StudentResults from "./pages/student/StudentResults";
 import StudentCertificates from "./pages/student/StudentCertificates";
 import StudentProgress from "./pages/student/StudentProgress";
+import StudentLessonViewer from "./pages/student/StudentLessonViewer";
+import StudentPaymentHistory from "./pages/student/StudentPaymentHistory";
 // Teacher pages
 import TeacherDashboard from "./pages/teacher/TeacherDashboard";
 import TeacherCourses from "./pages/teacher/TeacherCourses";
@@ -72,6 +74,9 @@ const App = () => (
             <Route path="/student/results" element={<StudentResults />} />
             <Route path="/student/certificates" element={<StudentCertificates />} />
             <Route path="/student/progress" element={<StudentProgress />} />
+            <Route path="/student/courses/:courseId/lessons/:lessonId" element={<StudentLessonViewer />} />
+            <Route path="/student/courses/:courseId/lessons" element={<StudentLessonViewer />} />
+            <Route path="/student/payment-history" element={<StudentPaymentHistory />} />
             {/* Teacher Routes */}
             <Route path="/teacher" element={<TeacherDashboard />} />
             <Route path="/teacher/courses" element={<TeacherCourses />} />
