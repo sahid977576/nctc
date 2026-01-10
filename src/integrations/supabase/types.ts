@@ -152,6 +152,7 @@ export type Database = {
           full_name: string
           id: string
           phone: string | null
+          roll_number: string | null
           updated_at: string
           user_id: string
           username: string
@@ -163,6 +164,7 @@ export type Database = {
           full_name: string
           id?: string
           phone?: string | null
+          roll_number?: string | null
           updated_at?: string
           user_id: string
           username: string
@@ -174,6 +176,7 @@ export type Database = {
           full_name?: string
           id?: string
           phone?: string | null
+          roll_number?: string | null
           updated_at?: string
           user_id?: string
           username?: string
