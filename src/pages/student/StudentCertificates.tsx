@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Award, Download, Calendar, BookOpen, Medal, Trophy, CheckCircle, Shield } from "lucide-react";
 import { format } from "date-fns";
+import { generateCertificatePDF } from "@/lib/generateCertificatePDF";
 
 const StudentCertificates = () => {
   const { profile } = useAuth();
@@ -179,7 +180,21 @@ const StudentCertificates = () => {
                       {cert.final_score && (
                         <Badge variant="secondary">{cert.final_score.toFixed(1)}%</Badge>
                       )}
-                      <Button variant="outline" size="sm" className="gap-2">
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="gap-2"
+                        onClick={() => generateCertificatePDF({
+                          studentName: profile?.full_name || "Student",
+                          courseName: cert.courses?.title || "Course",
+                          courseDuration: cert.courses?.duration_months,
+                          certificateNumber: cert.certificate_number,
+                          issueDate: cert.issue_date,
+                          grade: cert.grade,
+                          finalScore: cert.final_score,
+                          rollNumber: profile?.roll_number || undefined,
+                        })}
+                      >
                         <Download className="w-4 h-4" />
                         Download
                       </Button>

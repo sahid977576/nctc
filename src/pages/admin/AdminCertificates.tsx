@@ -1,0 +1,566 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { Award, Plus, Search, User, BookOpen, Calendar, CheckCircle, XCircle, Download, Trash2, Ban } from "lucide-react";
+import { format } from "date-fns";
+import { generateCertificatePDF } from "@/lib/generateCertificatePDF";
+
+const AdminCertificates = () => {
+  const { profile } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [isIssueOpen, setIsIssueOpen] = useState(false);
+  const [selectedCourse, setSelectedCourse] = useState("");
+  const [selectedStudent, setSelectedStudent] = useState("");
+  const [grade, setGrade] = useState("");
+  const [finalScore, setFinalScore] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [revokeReason, setRevokeReason] = useState("");
+  const [selectedTab, setSelectedTab] = useState("issued");
+
+  // Fetch all courses
+  const { data: courses = [] } = useQuery({
+    queryKey: ["all-courses"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("courses")
+        .select("*, profiles:teacher_id (full_name)")
+        .eq("is_active", true);
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  // Fetch eligible students for selected course
+  const { data: eligibleStudents = [] } = useQuery({
+    queryKey: ["eligible-students-admin", selectedCourse],
+    queryFn: async () => {
+      if (!selectedCourse) return [];
+      
+      const { data: enrollments, error } = await supabase
+        .from("enrollments")
+        .select(`
+          student_id,
+          profiles:student_id (id, full_name, email, roll_number)
+        `)
+        .eq("course_id", selectedCourse)
+        .eq("status", "active");
+      if (error) throw error;
+
+      const { data: existingCerts } = await supabase
+        .from("certificates")
+        .select("student_id")
+        .eq("course_id", selectedCourse)
+        .eq("status", "issued");
+
+      const certifiedStudentIds = new Set(existingCerts?.map(c => c.student_id) || []);
+
+      return enrollments
+        .filter((e: any) => !certifiedStudentIds.has(e.student_id))
+        .map((e: any) => e.profiles);
+    },
+    enabled: !!selectedCourse,
+  });
+
+  // Fetch all certificates
+  const { data: certificates = [], isLoading } = useQuery({
+    queryKey: ["admin-certificates"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("certificates")
+        .select(`
+          *,
+          courses (title, profiles:teacher_id (full_name)),
+          profiles:student_id (full_name, email, roll_number),
+          issuer:issued_by (full_name)
+        `)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  // Issue certificate mutation
+  const issueCertificate = useMutation({
+    mutationFn: async () => {
+      const { data: certNum, error: numError } = await supabase.rpc("generate_certificate_number");
+      if (numError) throw numError;
+
+      const { error } = await supabase.from("certificates").insert({
+        student_id: selectedStudent,
+        course_id: selectedCourse,
+        certificate_number: certNum,
+        grade: grade || null,
+        final_score: finalScore ? parseFloat(finalScore) : null,
+        status: "issued",
+        issued_by: profile?.id,
+        issue_date: new Date().toISOString(),
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-certificates"] });
+      queryClient.invalidateQueries({ queryKey: ["eligible-students-admin"] });
+      setIsIssueOpen(false);
+      resetForm();
+      toast({ title: "Certificate issued successfully!" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error issuing certificate", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Revoke certificate mutation
+  const revokeCertificate = useMutation({
+    mutationFn: async ({ certId, reason }: { certId: string; reason: string }) => {
+      const { error } = await supabase
+        .from("certificates")
+        .update({
+          status: "revoked",
+          revoked_at: new Date().toISOString(),
+          revoked_reason: reason,
+        })
+        .eq("id", certId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-certificates"] });
+      setRevokeReason("");
+      toast({ title: "Certificate revoked" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error revoking certificate", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Delete certificate mutation
+  const deleteCertificate = useMutation({
+    mutationFn: async (certId: string) => {
+      const { error } = await supabase.from("certificates").delete().eq("id", certId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-certificates"] });
+      toast({ title: "Certificate deleted" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error deleting certificate", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const resetForm = () => {
+    setSelectedCourse("");
+    setSelectedStudent("");
+    setGrade("");
+    setFinalScore("");
+  };
+
+  const handleDownload = (cert: any) => {
+    generateCertificatePDF({
+      studentName: cert.profiles?.full_name || "Student",
+      courseName: cert.courses?.title || "Course",
+      courseDuration: cert.courses?.duration_months,
+      certificateNumber: cert.certificate_number,
+      issueDate: cert.issue_date,
+      grade: cert.grade,
+      finalScore: cert.final_score,
+      rollNumber: cert.profiles?.roll_number,
+    });
+  };
+
+  const filteredCertificates = certificates.filter((cert: any) => {
+    const matchesSearch =
+      cert.profiles?.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      cert.certificate_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      cert.courses?.title?.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    if (selectedTab === "issued") return matchesSearch && cert.status === "issued";
+    if (selectedTab === "revoked") return matchesSearch && cert.status === "revoked";
+    if (selectedTab === "pending") return matchesSearch && cert.status === "pending";
+    return matchesSearch;
+  });
+
+  const stats = {
+    total: certificates.length,
+    issued: certificates.filter((c: any) => c.status === "issued").length,
+    revoked: certificates.filter((c: any) => c.status === "revoked").length,
+    pending: certificates.filter((c: any) => c.status === "pending").length,
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "issued":
+        return <Badge className="bg-green-500/10 text-green-600 border-green-500/20"><CheckCircle className="w-3 h-3 mr-1" />Issued</Badge>;
+      case "revoked":
+        return <Badge className="bg-red-500/10 text-red-600 border-red-500/20"><XCircle className="w-3 h-3 mr-1" />Revoked</Badge>;
+      default:
+        return <Badge variant="secondary">Pending</Badge>;
+    }
+  };
+
+  return (
+    <DashboardLayout role="admin" userName={profile?.full_name || "Admin"} userSubtitle="Administrator">
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Certificate Management</h1>
+            <p className="text-muted-foreground">Issue, manage, and revoke certificates across all courses</p>
+          </div>
+          <Dialog open={isIssueOpen} onOpenChange={setIsIssueOpen}>
+            <DialogTrigger asChild>
+              <Button className="gap-2">
+                <Plus className="w-4 h-4" />
+                Issue Certificate
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Issue New Certificate</DialogTitle>
+                <DialogDescription>
+                  Select a student and course to issue a completion certificate
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 pt-4">
+                <div className="space-y-2">
+                  <Label>Course *</Label>
+                  <Select value={selectedCourse} onValueChange={(v) => {
+                    setSelectedCourse(v);
+                    setSelectedStudent("");
+                  }}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select course" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {courses.map((course: any) => (
+                        <SelectItem key={course.id} value={course.id}>
+                          {course.title} {course.profiles?.full_name && `(${course.profiles.full_name})`}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Student *</Label>
+                  <Select value={selectedStudent} onValueChange={setSelectedStudent} disabled={!selectedCourse}>
+                    <SelectTrigger>
+                      <SelectValue placeholder={selectedCourse ? "Select student" : "Select course first"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {eligibleStudents.length === 0 ? (
+                        <div className="p-2 text-sm text-muted-foreground text-center">
+                          No eligible students found
+                        </div>
+                      ) : (
+                        eligibleStudents.map((student: any) => (
+                          <SelectItem key={student.id} value={student.id}>
+                            {student.full_name} ({student.roll_number || student.email})
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Grade</Label>
+                    <Select value={grade} onValueChange={setGrade}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select grade" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="A+">A+</SelectItem>
+                        <SelectItem value="A">A</SelectItem>
+                        <SelectItem value="B+">B+</SelectItem>
+                        <SelectItem value="B">B</SelectItem>
+                        <SelectItem value="C">C</SelectItem>
+                        <SelectItem value="D">D</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Final Score (%)</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={finalScore}
+                      onChange={(e) => setFinalScore(e.target.value)}
+                      placeholder="e.g., 85.5"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-4">
+                  <Button variant="outline" onClick={() => {
+                    setIsIssueOpen(false);
+                    resetForm();
+                  }}>
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={() => issueCertificate.mutate()}
+                    disabled={!selectedCourse || !selectedStudent || issueCertificate.isPending}
+                  >
+                    <Award className="w-4 h-4 mr-2" />
+                    Issue Certificate
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-primary/10">
+                  <Award className="w-6 h-6 text-primary" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{stats.total}</p>
+                  <p className="text-sm text-muted-foreground">Total Certificates</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-green-500/10">
+                  <CheckCircle className="w-6 h-6 text-green-500" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{stats.issued}</p>
+                  <p className="text-sm text-muted-foreground">Active</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-red-500/10">
+                  <XCircle className="w-6 h-6 text-red-500" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{stats.revoked}</p>
+                  <p className="text-sm text-muted-foreground">Revoked</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-yellow-500/10">
+                  <BookOpen className="w-6 h-6 text-yellow-500" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{courses.length}</p>
+                  <p className="text-sm text-muted-foreground">Courses</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Search and Tabs */}
+        <div className="flex flex-col sm:flex-row gap-4">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by student name, certificate number, or course..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+        </div>
+
+        {/* Certificates Table with Tabs */}
+        <Tabs value={selectedTab} onValueChange={setSelectedTab}>
+          <TabsList>
+            <TabsTrigger value="issued">Issued ({stats.issued})</TabsTrigger>
+            <TabsTrigger value="revoked">Revoked ({stats.revoked})</TabsTrigger>
+            <TabsTrigger value="all">All ({stats.total})</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value={selectedTab} className="mt-4">
+            {isLoading ? (
+              <div className="flex justify-center py-12">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+              </div>
+            ) : filteredCertificates.length === 0 ? (
+              <Card>
+                <CardContent className="flex flex-col items-center justify-center py-12">
+                  <Award className="w-12 h-12 text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No Certificates Found</h3>
+                  <p className="text-muted-foreground text-center mb-4">
+                    {selectedTab === "issued" 
+                      ? "No issued certificates yet. Start by issuing one!"
+                      : selectedTab === "revoked"
+                      ? "No revoked certificates."
+                      : "No certificates found matching your search."}
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Certificates</CardTitle>
+                  <CardDescription>
+                    {filteredCertificates.length} certificate{filteredCertificates.length !== 1 ? "s" : ""} found
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Certificate #</TableHead>
+                        <TableHead>Student</TableHead>
+                        <TableHead>Course</TableHead>
+                        <TableHead>Grade</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Issue Date</TableHead>
+                        <TableHead>Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredCertificates.map((cert: any) => (
+                        <TableRow key={cert.id}>
+                          <TableCell className="font-mono text-sm">{cert.certificate_number}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                                <User className="w-4 h-4 text-primary" />
+                              </div>
+                              <div>
+                                <p className="font-medium">{cert.profiles?.full_name}</p>
+                                <p className="text-xs text-muted-foreground">{cert.profiles?.roll_number}</p>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>{cert.courses?.title}</TableCell>
+                          <TableCell>
+                            {cert.grade ? (
+                              <Badge variant="outline">{cert.grade}</Badge>
+                            ) : (
+                              "-"
+                            )}
+                          </TableCell>
+                          <TableCell>{getStatusBadge(cert.status)}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                              <Calendar className="w-3 h-3" />
+                              {format(new Date(cert.issue_date), "PP")}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1">
+                              {cert.status === "issued" && (
+                                <>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleDownload(cert)}
+                                    title="Download PDF"
+                                  >
+                                    <Download className="w-4 h-4" />
+                                  </Button>
+                                  <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                      <Button variant="ghost" size="icon" className="text-orange-500" title="Revoke">
+                                        <Ban className="w-4 h-4" />
+                                      </Button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent>
+                                      <AlertDialogHeader>
+                                        <AlertDialogTitle>Revoke Certificate?</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                          This will revoke the certificate for {cert.profiles?.full_name}.
+                                          Please provide a reason for revocation.
+                                        </AlertDialogDescription>
+                                      </AlertDialogHeader>
+                                      <div className="py-4">
+                                        <Label>Reason for revocation</Label>
+                                        <Textarea
+                                          value={revokeReason}
+                                          onChange={(e) => setRevokeReason(e.target.value)}
+                                          placeholder="Enter reason..."
+                                          className="mt-2"
+                                        />
+                                      </div>
+                                      <AlertDialogFooter>
+                                        <AlertDialogCancel onClick={() => setRevokeReason("")}>Cancel</AlertDialogCancel>
+                                        <AlertDialogAction
+                                          className="bg-orange-500 hover:bg-orange-600"
+                                          onClick={() => revokeCertificate.mutate({ certId: cert.id, reason: revokeReason })}
+                                          disabled={!revokeReason.trim()}
+                                        >
+                                          Revoke Certificate
+                                        </AlertDialogAction>
+                                      </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                  </AlertDialog>
+                                </>
+                              )}
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="text-destructive" title="Delete">
+                                    <Trash2 className="w-4 h-4" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Delete Certificate?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      This will permanently delete this certificate. This action cannot be undone.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction
+                                      className="bg-destructive hover:bg-destructive/90"
+                                      onClick={() => deleteCertificate.mutate(cert.id)}
+                                    >
+                                      Delete
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+        </Tabs>
+      </div>
+    </DashboardLayout>
+  );
+};
+
+export default AdminCertificates;

@@ -35,6 +35,7 @@ const navigationItems = {
     { icon: Users, label: "Students", href: "/admin/students" },
     { icon: BookOpen, label: "Courses", href: "/admin/courses" },
     { icon: UserCircle, label: "Teachers", href: "/admin/teachers" },
+    { icon: Award, label: "Certificates", href: "/admin/certificates" },
     { icon: CreditCard, label: "Payments", href: "/admin/payments" },
     { icon: Settings, label: "Settings", href: "/admin/settings" },
   ],
