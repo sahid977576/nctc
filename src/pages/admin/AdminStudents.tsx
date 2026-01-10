@@ -39,8 +39,27 @@ const AdminStudents = () => {
   }, []);
 
   const fetchStudents = async () => {
-    const { data } = await supabase.from("profiles").select("*, user_roles!inner(role)").eq("user_roles.role", "student");
-    if (data) setStudents(data);
+    // First get student user_ids from user_roles
+    const { data: roleData } = await supabase
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "student");
+    
+    if (!roleData || roleData.length === 0) {
+      setStudents([]);
+      setIsLoading(false);
+      return;
+    }
+    
+    const studentUserIds = roleData.map(r => r.user_id);
+    
+    // Then get profiles for these user_ids
+    const { data: profileData } = await supabase
+      .from("profiles")
+      .select("*")
+      .in("user_id", studentUserIds);
+    
+    if (profileData) setStudents(profileData);
     setIsLoading(false);
   };
 

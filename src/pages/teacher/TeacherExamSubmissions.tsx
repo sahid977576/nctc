@@ -137,10 +137,32 @@ const TeacherExamSubmissions = () => {
 
   const handleGrade = (submission: any) => {
     setGradingSubmission(submission);
+    
+    // Auto-calculate score based on correct answers
+    const answers = submission.answers as Record<string, string> || {};
+    let autoScore = 0;
+    questions.forEach((question: any) => {
+      if (answers[question.id] === question.correct_answer) {
+        autoScore += question.marks;
+      }
+    });
+    
     setGradeData({
-      score: submission.score || 0,
+      score: submission.score || autoScore,
       feedback: submission.feedback || "",
     });
+  };
+
+  const calculateAutoScore = () => {
+    if (!gradingSubmission) return 0;
+    const answers = gradingSubmission.answers as Record<string, string> || {};
+    let autoScore = 0;
+    questions.forEach((question: any) => {
+      if (answers[question.id] === question.correct_answer) {
+        autoScore += question.marks;
+      }
+    });
+    return autoScore;
   };
 
   const handleGradeSubmit = (e: React.FormEvent) => {
@@ -383,18 +405,29 @@ const TeacherExamSubmissions = () => {
 
             {/* Grading Form */}
             <form onSubmit={handleGradeSubmit} className="space-y-4 border-t pt-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="score">Score *</Label>
-                  <Input
-                    id="score"
-                    type="number"
-                    min={0}
-                    max={exam?.total_marks}
-                    value={gradeData.score}
-                    onChange={(e) => setGradeData({ ...gradeData, score: parseInt(e.target.value) || 0 })}
-                    required
-                  />
+                  <div className="flex gap-2">
+                    <Input
+                      id="score"
+                      type="number"
+                      min={0}
+                      max={exam?.total_marks}
+                      value={gradeData.score}
+                      onChange={(e) => setGradeData({ ...gradeData, score: parseInt(e.target.value) || 0 })}
+                      required
+                    />
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => setGradeData({ ...gradeData, score: calculateAutoScore() })}
+                      title="Auto-calculate based on correct answers"
+                    >
+                      Auto
+                    </Button>
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     Out of {exam?.total_marks} marks (Pass: {exam?.passing_marks})
                   </p>
@@ -409,6 +442,13 @@ const TeacherExamSubmissions = () => {
                     }`}>
                       {gradeData.score >= (exam?.passing_marks || 40) ? "PASS" : "FAIL"}
                     </p>
+                  </div>
+                </div>
+                <div className="flex items-center justify-center">
+                  <div className="text-center p-3 rounded-lg bg-muted/50">
+                    <p className="text-xs text-muted-foreground mb-1">Auto-calculated Score</p>
+                    <p className="text-xl font-bold text-primary">{calculateAutoScore()}/{exam?.total_marks}</p>
+                    <p className="text-xs text-muted-foreground">Based on correct answers</p>
                   </div>
                 </div>
               </div>
