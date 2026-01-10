@@ -1,0 +1,179 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { GraduationCap, Eye, EyeOff, ArrowRight, User, Lock } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+
+const Login = () => {
+  const [userId, setUserId] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    // Simulate login - will be replaced with Supabase auth
+    setTimeout(() => {
+      toast({
+        title: "Backend Required",
+        description: "Please enable Lovable Cloud to activate authentication.",
+      });
+      setIsLoading(false);
+    }, 1000);
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-primary/5 p-4">
+      {/* Background Elements */}
+      <div className="absolute top-1/4 -right-1/4 w-[500px] h-[500px] rounded-full bg-gradient-to-br from-primary/10 to-student-accent/10 blur-3xl" />
+      <div className="absolute bottom-1/4 -left-1/4 w-[400px] h-[400px] rounded-full bg-gradient-to-br from-teacher-primary/10 to-primary/5 blur-3xl" />
+
+      <div className="w-full max-w-md relative z-10">
+        {/* Logo */}
+        <div className="text-center mb-8">
+          <Link to="/" className="inline-flex items-center gap-3 group">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-hero flex items-center justify-center shadow-lg group-hover:shadow-glow transition-shadow duration-300">
+              <GraduationCap className="w-8 h-8 text-primary-foreground" />
+            </div>
+            <div className="text-left">
+              <span className="font-display font-bold text-2xl text-foreground">
+                NCTC
+              </span>
+              <p className="text-xs text-muted-foreground">
+                National Computer Training Centre
+              </p>
+            </div>
+          </Link>
+        </div>
+
+        {/* Login Card */}
+        <Card className="border-border/50 shadow-xl">
+          <CardHeader className="text-center pb-2">
+            <CardTitle className="font-display text-2xl">Welcome Back</CardTitle>
+            <CardDescription>
+              Enter your credentials to access your dashboard
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-6">
+            <form onSubmit={handleLogin} className="space-y-5">
+              <div className="space-y-2">
+                <Label htmlFor="userId">User ID / Roll Number</Label>
+                <div className="relative">
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                  <Input
+                    id="userId"
+                    type="text"
+                    placeholder="Enter your User ID or Roll Number"
+                    value={userId}
+                    onChange={(e) => setUserId(e.target.value)}
+                    className="pl-10 h-12"
+                    required
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Admin: Use your Admin ID | Student: Use your Roll Number (e.g., NCTC-2025-001)
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password">Password</Label>
+                  <a href="#" className="text-xs text-primary hover:underline">
+                    Forgot password?
+                  </a>
+                </div>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Enter your password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="pl-10 pr-10 h-12"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-5 h-5" />
+                    ) : (
+                      <Eye className="w-5 h-5" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                variant="hero"
+                size="lg"
+                className="w-full"
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <div className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
+                ) : (
+                  <>
+                    Sign In
+                    <ArrowRight className="w-5 h-5" />
+                  </>
+                )}
+              </Button>
+            </form>
+          </CardContent>
+          <CardFooter className="flex flex-col gap-4 pt-4">
+            <div className="relative w-full">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-border" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2 text-muted-foreground">
+                  New Student?
+                </span>
+              </div>
+            </div>
+            <Button variant="outline" className="w-full" asChild>
+              <Link to="/register">
+                Create an Account
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </Button>
+          </CardFooter>
+        </Card>
+
+        {/* Demo Credentials */}
+        <div className="mt-6 p-4 rounded-xl bg-muted/50 border border-border/50">
+          <p className="text-sm font-medium text-center mb-2">Demo Credentials</p>
+          <div className="grid grid-cols-2 gap-4 text-xs">
+            <div className="space-y-1">
+              <p className="text-muted-foreground">Admin Login:</p>
+              <p className="font-mono bg-background px-2 py-1 rounded">Sahid293570@</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-muted-foreground">Student Login:</p>
+              <p className="font-mono bg-background px-2 py-1 rounded">NCTC-2025-001</p>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-center text-sm text-muted-foreground mt-6">
+          <Link to="/" className="hover:text-primary transition-colors">
+            ← Back to Home
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+};
+
+export default Login;
