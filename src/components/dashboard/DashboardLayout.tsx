@@ -12,7 +12,13 @@ import {
   Menu,
   X,
   ChevronDown,
-  Bell
+  Bell,
+  FileText,
+  Award,
+  ClipboardList,
+  UserCircle,
+  BarChart3,
+  Calendar
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +34,7 @@ const navigationItems = {
     { icon: LayoutDashboard, label: "Dashboard", href: "/admin" },
     { icon: Users, label: "Students", href: "/admin/students" },
     { icon: BookOpen, label: "Courses", href: "/admin/courses" },
-    { icon: Users, label: "Teachers", href: "/admin/teachers" },
+    { icon: UserCircle, label: "Teachers", href: "/admin/teachers" },
     { icon: CreditCard, label: "Payments", href: "/admin/payments" },
     { icon: Settings, label: "Settings", href: "/admin/settings" },
   ],
@@ -36,13 +42,16 @@ const navigationItems = {
     { icon: LayoutDashboard, label: "Dashboard", href: "/teacher" },
     { icon: BookOpen, label: "My Courses", href: "/teacher/courses" },
     { icon: Users, label: "Students", href: "/teacher/students" },
-    { icon: Settings, label: "Profile", href: "/teacher/profile" },
+    { icon: UserCircle, label: "Profile", href: "/teacher/profile" },
   ],
   student: [
     { icon: LayoutDashboard, label: "Dashboard", href: "/student" },
     { icon: BookOpen, label: "My Courses", href: "/student/courses" },
+    { icon: ClipboardList, label: "Exams", href: "/student/exams" },
+    { icon: BarChart3, label: "Results", href: "/student/results" },
+    { icon: Award, label: "Certificates", href: "/student/certificates" },
     { icon: CreditCard, label: "Payments", href: "/student/payments" },
-    { icon: Settings, label: "Profile", href: "/student/profile" },
+    { icon: UserCircle, label: "Profile", href: "/student/profile" },
   ],
 };
 

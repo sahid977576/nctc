@@ -7,9 +7,26 @@ import { AuthProvider } from "@/hooks/useAuth";
 import Index from "./pages/Index";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+// Admin pages
 import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminStudents from "./pages/admin/AdminStudents";
+import AdminCourses from "./pages/admin/AdminCourses";
+import AdminTeachers from "./pages/admin/AdminTeachers";
+import AdminPayments from "./pages/admin/AdminPayments";
+import AdminSettings from "./pages/admin/AdminSettings";
+// Student pages
 import StudentDashboard from "./pages/student/StudentDashboard";
+import StudentCourses from "./pages/student/StudentCourses";
+import StudentPayments from "./pages/student/StudentPayments";
+import StudentProfile from "./pages/student/StudentProfile";
+import StudentExams from "./pages/student/StudentExams";
+import StudentResults from "./pages/student/StudentResults";
+import StudentCertificates from "./pages/student/StudentCertificates";
+// Teacher pages
 import TeacherDashboard from "./pages/teacher/TeacherDashboard";
+import TeacherCourses from "./pages/teacher/TeacherCourses";
+import TeacherStudents from "./pages/teacher/TeacherStudents";
+import TeacherProfile from "./pages/teacher/TeacherProfile";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -25,9 +42,26 @@ const App = () => (
             <Route path="/" element={<Index />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            {/* Admin Routes */}
             <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin/students" element={<AdminStudents />} />
+            <Route path="/admin/courses" element={<AdminCourses />} />
+            <Route path="/admin/teachers" element={<AdminTeachers />} />
+            <Route path="/admin/payments" element={<AdminPayments />} />
+            <Route path="/admin/settings" element={<AdminSettings />} />
+            {/* Student Routes */}
             <Route path="/student" element={<StudentDashboard />} />
+            <Route path="/student/courses" element={<StudentCourses />} />
+            <Route path="/student/payments" element={<StudentPayments />} />
+            <Route path="/student/profile" element={<StudentProfile />} />
+            <Route path="/student/exams" element={<StudentExams />} />
+            <Route path="/student/results" element={<StudentResults />} />
+            <Route path="/student/certificates" element={<StudentCertificates />} />
+            {/* Teacher Routes */}
             <Route path="/teacher" element={<TeacherDashboard />} />
+            <Route path="/teacher/courses" element={<TeacherCourses />} />
+            <Route path="/teacher/students" element={<TeacherStudents />} />
+            <Route path="/teacher/profile" element={<TeacherProfile />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
