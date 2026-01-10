@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Palette, Type, FileText, Eye, Save, RotateCcw } from "lucide-react";
+import { Palette, Type, FileText, Eye, Save, RotateCcw, Upload, X, Image } from "lucide-react";
 
 interface CertificateTemplate {
   id: string;
@@ -69,6 +69,8 @@ const AdminCertificateTemplates = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("appearance");
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch current template
   const { data: template, isLoading } = useQuery({
@@ -123,6 +125,76 @@ const AdminCertificateTemplates = () => {
     toast({ title: "Changes discarded" });
   };
 
+  const handleLogoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "Invalid file type", description: "Please upload an image file", variant: "destructive" });
+      return;
+    }
+
+    // Validate file size (max 2MB)
+    if (file.size > 2 * 1024 * 1024) {
+      toast({ title: "File too large", description: "Please upload an image under 2MB", variant: "destructive" });
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const fileExt = file.name.split(".").pop();
+      const fileName = `logo-${Date.now()}.${fileExt}`;
+      const filePath = `logos/${fileName}`;
+
+      // Delete old logo if exists
+      if (template?.logo_url) {
+        const oldPath = template.logo_url.split("/").pop();
+        if (oldPath) {
+          await supabase.storage.from("certificate-assets").remove([`logos/${oldPath}`]);
+        }
+      }
+
+      // Upload new logo
+      const { error: uploadError } = await supabase.storage
+        .from("certificate-assets")
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      // Get public URL
+      const { data: urlData } = supabase.storage
+        .from("certificate-assets")
+        .getPublicUrl(filePath);
+
+      // Update template with new logo URL
+      handleChange("logo_url", urlData.publicUrl);
+      toast({ title: "Logo uploaded successfully!" });
+    } catch (error: any) {
+      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    if (template?.logo_url) {
+      try {
+        const fileName = template.logo_url.split("/").pop();
+        if (fileName) {
+          await supabase.storage.from("certificate-assets").remove([`logos/${fileName}`]);
+        }
+      } catch (error) {
+        console.error("Failed to delete old logo:", error);
+      }
+    }
+    handleChange("logo_url", null);
+    toast({ title: "Logo removed" });
+  };
+
   const hasChanges = Object.keys(formData).length > 0;
 
   if (isLoading) {
@@ -166,18 +238,22 @@ const AdminCertificateTemplates = () => {
               </CardHeader>
               <CardContent>
                 <Tabs value={activeTab} onValueChange={setActiveTab}>
-                  <TabsList className="grid w-full grid-cols-3 mb-6">
+                  <TabsList className="grid w-full grid-cols-4 mb-6">
                     <TabsTrigger value="appearance" className="gap-2">
                       <Palette className="w-4 h-4" />
-                      Appearance
+                      <span className="hidden sm:inline">Appearance</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="logo" className="gap-2">
+                      <Image className="w-4 h-4" />
+                      <span className="hidden sm:inline">Logo</span>
                     </TabsTrigger>
                     <TabsTrigger value="typography" className="gap-2">
                       <Type className="w-4 h-4" />
-                      Typography
+                      <span className="hidden sm:inline">Typography</span>
                     </TabsTrigger>
                     <TabsTrigger value="content" className="gap-2">
                       <FileText className="w-4 h-4" />
-                      Content
+                      <span className="hidden sm:inline">Content</span>
                     </TabsTrigger>
                   </TabsList>
 
@@ -292,6 +368,104 @@ const AdminCertificateTemplates = () => {
                           onCheckedChange={(checked) => handleChange("show_score", checked)}
                         />
                       </div>
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="logo" className="space-y-6">
+                    <div className="space-y-4">
+                      <div>
+                        <Label>Organization Logo</Label>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          Upload your organization's logo to display on certificates. Recommended size: 200x200px. Max 2MB.
+                        </p>
+                      </div>
+
+                      {/* Current Logo Preview */}
+                      {currentValues.logo_url ? (
+                        <div className="flex items-start gap-4 p-4 rounded-lg border bg-muted/50">
+                          <div className="w-24 h-24 rounded-lg border bg-background flex items-center justify-center overflow-hidden">
+                            <img
+                              src={currentValues.logo_url}
+                              alt="Certificate logo"
+                              className="max-w-full max-h-full object-contain"
+                            />
+                          </div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Current Logo</p>
+                            <p className="text-xs text-muted-foreground mt-1 break-all">
+                              {currentValues.logo_url.split("/").pop()}
+                            </p>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              className="mt-3"
+                              onClick={handleRemoveLogo}
+                            >
+                              <X className="w-4 h-4 mr-1" />
+                              Remove Logo
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center justify-center p-8 rounded-lg border-2 border-dashed bg-muted/30">
+                          <Image className="w-12 h-12 text-muted-foreground mb-3" />
+                          <p className="text-sm text-muted-foreground mb-4">No logo uploaded</p>
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleLogoUpload}
+                            className="hidden"
+                          />
+                          <Button
+                            variant="outline"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={uploading}
+                          >
+                            {uploading ? (
+                              <>
+                                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary mr-2" />
+                                Uploading...
+                              </>
+                            ) : (
+                              <>
+                                <Upload className="w-4 h-4 mr-2" />
+                                Upload Logo
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      )}
+
+                      {/* Upload new logo button when logo exists */}
+                      {currentValues.logo_url && (
+                        <>
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleLogoUpload}
+                            className="hidden"
+                          />
+                          <Button
+                            variant="outline"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={uploading}
+                          >
+                            {uploading ? (
+                              <>
+                                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary mr-2" />
+                                Uploading...
+                              </>
+                            ) : (
+                              <>
+                                <Upload className="w-4 h-4 mr-2" />
+                                Replace Logo
+                              </>
+                            )}
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </TabsContent>
 
@@ -412,6 +586,17 @@ const AdminCertificateTemplates = () => {
                       background: `linear-gradient(315deg, ${currentValues.secondary_color} 50%, transparent 50%)`,
                     }}
                   />
+
+                  {/* Logo */}
+                  {currentValues.logo_url && (
+                    <div className="absolute top-2 left-2 w-6 h-6 rounded overflow-hidden">
+                      <img
+                        src={currentValues.logo_url}
+                        alt="Logo"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                  )}
 
                   <div className="text-center space-y-1">
                     <p

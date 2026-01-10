@@ -28,6 +28,7 @@ interface TemplateSettings {
   show_grade: boolean;
   show_score: boolean;
   background_style: string;
+  logo_url: string | null;
 }
 
 const defaultTemplate: TemplateSettings = {
@@ -43,6 +44,7 @@ const defaultTemplate: TemplateSettings = {
   show_grade: true,
   show_score: true,
   background_style: "classic",
+  logo_url: null,
 };
 
 // Convert hex color to RGB array
@@ -79,6 +81,7 @@ const getTemplateSettings = async (): Promise<TemplateSettings> => {
       show_grade: data.show_grade ?? true,
       show_score: data.show_score ?? true,
       background_style: data.background_style || "classic",
+      logo_url: data.logo_url || null,
     };
   } catch (err) {
     console.error("Failed to fetch template settings:", err);
@@ -135,6 +138,22 @@ export const generateCertificatePDF = async (data: CertificateData) => {
     }
   }
 
+  // Load logo image if URL exists
+  let logoDataUrl = "";
+  if (template.logo_url) {
+    try {
+      const response = await fetch(template.logo_url);
+      const blob = await response.blob();
+      logoDataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.readAsDataURL(blob);
+      });
+    } catch (err) {
+      console.error("Failed to load logo:", err);
+    }
+  }
+
   // Background
   doc.setFillColor(...colors.bg);
   doc.rect(0, 0, pageWidth, pageHeight, "F");
@@ -157,6 +176,18 @@ export const generateCertificatePDF = async (data: CertificateData) => {
   doc.triangle(10, pageHeight - 10, 10 + cornerSize, pageHeight - 10, 10, pageHeight - 10 - cornerSize, "F");
   // Bottom right
   doc.triangle(pageWidth - 10, pageHeight - 10, pageWidth - 10 - cornerSize, pageHeight - 10, pageWidth - 10, pageHeight - 10 - cornerSize, "F");
+
+  // Logo in top left
+  if (logoDataUrl) {
+    const logoSize = 20;
+    const logoX = 25;
+    const logoY = 20;
+    try {
+      doc.addImage(logoDataUrl, "PNG", logoX, logoY, logoSize, logoSize);
+    } catch (err) {
+      console.error("Failed to add logo to PDF:", err);
+    }
+  }
 
   // Header text
   doc.setTextColor(...primaryRgb);
