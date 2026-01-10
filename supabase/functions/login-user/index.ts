@@ -23,9 +23,11 @@ Deno.serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabaseAnonKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!;
     
-    const adminClient = createClient(supabaseUrl, supabaseServiceKey, {
+    // Get the anon key from the request headers for client-side auth
+    const anonKey = req.headers.get("apikey") || "";
+    
+    const supabase = createClient(supabaseUrl, supabaseServiceKey, {
       auth: {
         autoRefreshToken: false,
         persistSession: false,
@@ -43,6 +45,7 @@ Deno.serve(async (req) => {
 
     let email: string | null = null;
     let role: string = "student";
+    let passwordToUse = password;
 
     // Check if this is admin login
     if (userId === ADMIN_ID) {
@@ -53,8 +56,8 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Check if admin user exists, if not create it
-      const { data: existingAdmin } = await adminClient
+      // Check if admin user exists
+      const { data: existingAdmin } = await supabase
         .from("profiles")
         .select("user_id, email")
         .eq("username", ADMIN_ID)
@@ -64,7 +67,7 @@ Deno.serve(async (req) => {
         email = existingAdmin.email;
       } else {
         // Create admin user
-        const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
+        const { data: authData, error: authError } = await supabase.auth.admin.createUser({
           email: ADMIN_EMAIL,
           password: ADMIN_PASSWORD,
           email_confirm: true,
@@ -72,13 +75,9 @@ Deno.serve(async (req) => {
         });
 
         if (authError) {
-          // If user already exists, try to get their email
+          // If user already exists, use the existing email
           if (authError.message.includes("already")) {
-            const { data: users } = await adminClient.auth.admin.listUsers();
-            const adminUser = users?.users?.find(u => u.email === ADMIN_EMAIL);
-            if (adminUser) {
-              email = ADMIN_EMAIL;
-            }
+            email = ADMIN_EMAIL;
           } else {
             console.error("Admin creation error:", authError);
             return new Response(
@@ -88,7 +87,7 @@ Deno.serve(async (req) => {
           }
         } else {
           // Create admin profile
-          const { data: profileData } = await adminClient.from("profiles").insert({
+          const { data: profileData } = await supabase.from("profiles").insert({
             user_id: authData.user.id,
             username: ADMIN_ID,
             full_name: "Super Admin",
@@ -97,7 +96,7 @@ Deno.serve(async (req) => {
 
           // Assign admin role
           if (profileData) {
-            await adminClient.from("user_roles").insert({
+            await supabase.from("user_roles").insert({
               user_id: authData.user.id,
               role: "admin",
             });
@@ -108,12 +107,13 @@ Deno.serve(async (req) => {
       }
 
       role = "admin";
+      passwordToUse = ADMIN_PASSWORD;
     } else {
-      // Student login - look up by roll number
-      const { data: profile, error: profileError } = await adminClient
+      // Student/Teacher login - look up by roll number or username
+      const { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("user_id, email, roll_number")
-        .eq("roll_number", userId)
+        .or(`roll_number.eq.${userId},username.eq.${userId}`)
         .maybeSingle();
 
       if (profileError || !profile) {
@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
       email = profile.email;
 
       // Check user role
-      const { data: userRole } = await adminClient
+      const { data: userRole } = await supabase
         .from("user_roles")
         .select("role")
         .eq("user_id", profile.user_id)
@@ -144,17 +144,14 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Sign in with email and password using anon client
-    const anonClient = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-      },
+    // Create a client with anon key for password verification and session creation
+    const authClient = createClient(supabaseUrl, anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    const { data: signInData, error: signInError } = await anonClient.auth.signInWithPassword({
+    const { data: signInData, error: signInError } = await authClient.auth.signInWithPassword({
       email,
-      password,
+      password: passwordToUse,
     });
 
     if (signInError) {
