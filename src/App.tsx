@@ -13,6 +13,7 @@ import AdminStudents from "./pages/admin/AdminStudents";
 import AdminCourses from "./pages/admin/AdminCourses";
 import AdminTeachers from "./pages/admin/AdminTeachers";
 import AdminCertificates from "./pages/admin/AdminCertificates";
+import AdminCertificateTemplates from "./pages/admin/AdminCertificateTemplates";
 import AdminPayments from "./pages/admin/AdminPayments";
 import AdminSettings from "./pages/admin/AdminSettings";
 // Student pages
@@ -55,6 +56,7 @@ const App = () => (
             <Route path="/admin/courses" element={<AdminCourses />} />
             <Route path="/admin/teachers" element={<AdminTeachers />} />
             <Route path="/admin/certificates" element={<AdminCertificates />} />
+            <Route path="/admin/certificates/templates" element={<AdminCertificateTemplates />} />
             <Route path="/admin/payments" element={<AdminPayments />} />
             <Route path="/admin/settings" element={<AdminSettings />} />
             {/* Student Routes */}

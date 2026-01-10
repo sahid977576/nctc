@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import { format } from "date-fns";
 import QRCode from "qrcode";
+import { supabase } from "@/integrations/supabase/client";
 
 interface CertificateData {
   studentName: string;
@@ -14,7 +15,99 @@ interface CertificateData {
   rollNumber?: string;
 }
 
+interface TemplateSettings {
+  primary_color: string;
+  secondary_color: string;
+  accent_color: string;
+  font_family: string;
+  header_text: string;
+  subheader_text: string;
+  footer_text: string;
+  signature_title: string;
+  show_qr_code: boolean;
+  show_grade: boolean;
+  show_score: boolean;
+  background_style: string;
+}
+
+const defaultTemplate: TemplateSettings = {
+  primary_color: "#1e3a5f",
+  secondary_color: "#c9a227",
+  accent_color: "#2d5a87",
+  font_family: "helvetica",
+  header_text: "NATIONAL COMPUTER TRAINING CENTER",
+  subheader_text: "OF COMPLETION",
+  footer_text: "This certificate can be verified online | Digitally issued and verified",
+  signature_title: "Director",
+  show_qr_code: true,
+  show_grade: true,
+  show_score: true,
+  background_style: "classic",
+};
+
+// Convert hex color to RGB array
+const hexToRgb = (hex: string): [number, number, number] => {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return result
+    ? [parseInt(result[1], 16), parseInt(result[2], 16), parseInt(result[3], 16)]
+    : [0, 0, 0];
+};
+
+// Fetch template settings from database
+const getTemplateSettings = async (): Promise<TemplateSettings> => {
+  try {
+    const { data, error } = await supabase
+      .from("certificate_templates")
+      .select("*")
+      .eq("is_default", true)
+      .single();
+
+    if (error || !data) {
+      return defaultTemplate;
+    }
+
+    return {
+      primary_color: data.primary_color || defaultTemplate.primary_color,
+      secondary_color: data.secondary_color || defaultTemplate.secondary_color,
+      accent_color: data.accent_color || defaultTemplate.accent_color,
+      font_family: (data.font_family || "helvetica").toLowerCase(),
+      header_text: data.header_text || defaultTemplate.header_text,
+      subheader_text: data.subheader_text || defaultTemplate.subheader_text,
+      footer_text: data.footer_text || defaultTemplate.footer_text,
+      signature_title: data.signature_title || defaultTemplate.signature_title,
+      show_qr_code: data.show_qr_code ?? true,
+      show_grade: data.show_grade ?? true,
+      show_score: data.show_score ?? true,
+      background_style: data.background_style || "classic",
+    };
+  } catch (err) {
+    console.error("Failed to fetch template settings:", err);
+    return defaultTemplate;
+  }
+};
+
+// Get background colors based on style
+const getBackgroundColors = (style: string): { bg: [number, number, number]; text: [number, number, number]; muted: [number, number, number] } => {
+  switch (style) {
+    case "modern":
+      return { bg: [255, 255, 255], text: [33, 33, 33], muted: [100, 100, 100] };
+    case "elegant":
+      return { bg: [30, 58, 95], text: [255, 255, 255], muted: [180, 180, 200] };
+    case "minimal":
+      return { bg: [255, 255, 255], text: [33, 33, 33], muted: [120, 120, 120] };
+    case "classic":
+    default:
+      return { bg: [253, 245, 230], text: [33, 33, 33], muted: [100, 100, 100] };
+  }
+};
+
 export const generateCertificatePDF = async (data: CertificateData) => {
+  // Fetch template settings
+  const template = await getTemplateSettings();
+  const colors = getBackgroundColors(template.background_style);
+  const primaryRgb = hexToRgb(template.primary_color);
+  const secondaryRgb = hexToRgb(template.secondary_color);
+
   const doc = new jsPDF({
     orientation: "landscape",
     unit: "mm",
@@ -25,27 +118,29 @@ export const generateCertificatePDF = async (data: CertificateData) => {
   const pageHeight = doc.internal.pageSize.getHeight();
 
   // Generate QR code
-  const verificationUrl = `${window.location.origin}/verify-certificate?cert=${encodeURIComponent(data.certificateNumber)}`;
   let qrCodeDataUrl = "";
-  try {
-    qrCodeDataUrl = await QRCode.toDataURL(verificationUrl, {
-      width: 200,
-      margin: 1,
-      color: {
-        dark: "#8B4513",
-        light: "#FDF5E6",
-      },
-    });
-  } catch (err) {
-    console.error("Failed to generate QR code:", err);
+  if (template.show_qr_code) {
+    const verificationUrl = `${window.location.origin}/verify-certificate?cert=${encodeURIComponent(data.certificateNumber)}`;
+    try {
+      qrCodeDataUrl = await QRCode.toDataURL(verificationUrl, {
+        width: 200,
+        margin: 1,
+        color: {
+          dark: template.primary_color,
+          light: template.background_style === "elegant" ? "#1e3a5f" : "#FDF5E6",
+        },
+      });
+    } catch (err) {
+      console.error("Failed to generate QR code:", err);
+    }
   }
 
-  // Background gradient effect (using rectangles)
-  doc.setFillColor(253, 245, 230); // Cream background
+  // Background
+  doc.setFillColor(...colors.bg);
   doc.rect(0, 0, pageWidth, pageHeight, "F");
 
   // Decorative border
-  doc.setDrawColor(184, 134, 11); // Gold color
+  doc.setDrawColor(...secondaryRgb);
   doc.setLineWidth(3);
   doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
   doc.setLineWidth(1);
@@ -53,7 +148,7 @@ export const generateCertificatePDF = async (data: CertificateData) => {
 
   // Corner decorations
   const cornerSize = 20;
-  doc.setFillColor(184, 134, 11);
+  doc.setFillColor(...secondaryRgb);
   // Top left
   doc.triangle(10, 10, 10 + cornerSize, 10, 10, 10 + cornerSize, "F");
   // Top right
@@ -64,97 +159,100 @@ export const generateCertificatePDF = async (data: CertificateData) => {
   doc.triangle(pageWidth - 10, pageHeight - 10, pageWidth - 10 - cornerSize, pageHeight - 10, pageWidth - 10, pageHeight - 10 - cornerSize, "F");
 
   // Header text
-  doc.setTextColor(139, 69, 19); // Brown
+  doc.setTextColor(...primaryRgb);
   doc.setFontSize(14);
-  doc.setFont("helvetica", "normal");
-  doc.text("NATIONAL COMPUTER TRAINING CENTER", pageWidth / 2, 35, { align: "center" });
+  doc.setFont(template.font_family, "normal");
+  doc.text(template.header_text.toUpperCase(), pageWidth / 2, 35, { align: "center" });
 
   // Certificate title
-  doc.setTextColor(184, 134, 11); // Gold
+  doc.setTextColor(...secondaryRgb);
   doc.setFontSize(36);
-  doc.setFont("helvetica", "bold");
+  doc.setFont(template.font_family, "bold");
   doc.text("CERTIFICATE", pageWidth / 2, 52, { align: "center" });
 
   doc.setFontSize(18);
-  doc.setFont("helvetica", "normal");
-  doc.text("OF COMPLETION", pageWidth / 2, 62, { align: "center" });
+  doc.setFont(template.font_family, "normal");
+  doc.text(template.subheader_text.toUpperCase(), pageWidth / 2, 62, { align: "center" });
 
   // Decorative line
-  doc.setDrawColor(184, 134, 11);
+  doc.setDrawColor(...secondaryRgb);
   doc.setLineWidth(0.5);
   doc.line(pageWidth / 2 - 60, 68, pageWidth / 2 + 60, 68);
 
   // This is to certify text
-  doc.setTextColor(100, 100, 100);
+  doc.setTextColor(...colors.muted);
   doc.setFontSize(12);
   doc.text("This is to certify that", pageWidth / 2, 82, { align: "center" });
 
   // Student name
-  doc.setTextColor(33, 33, 33);
+  doc.setTextColor(...colors.text);
   doc.setFontSize(28);
-  doc.setFont("helvetica", "bold");
+  doc.setFont(template.font_family, "bold");
   doc.text(data.studentName, pageWidth / 2, 95, { align: "center" });
 
   // Decorative line under name
-  doc.setDrawColor(184, 134, 11);
+  doc.setDrawColor(...secondaryRgb);
   doc.line(pageWidth / 2 - 50, 100, pageWidth / 2 + 50, 100);
 
   // Roll number if available
   if (data.rollNumber) {
-    doc.setTextColor(100, 100, 100);
+    doc.setTextColor(...colors.muted);
     doc.setFontSize(10);
-    doc.setFont("helvetica", "normal");
+    doc.setFont(template.font_family, "normal");
     doc.text(`Roll Number: ${data.rollNumber}`, pageWidth / 2, 108, { align: "center" });
   }
 
   // Has successfully completed text
-  doc.setTextColor(100, 100, 100);
+  doc.setTextColor(...colors.muted);
   doc.setFontSize(12);
   doc.text("has successfully completed the course", pageWidth / 2, 118, { align: "center" });
 
   // Course name
-  doc.setTextColor(33, 33, 33);
+  doc.setTextColor(...colors.text);
   doc.setFontSize(22);
-  doc.setFont("helvetica", "bold");
+  doc.setFont(template.font_family, "bold");
   doc.text(data.courseName, pageWidth / 2, 130, { align: "center" });
 
   // Course duration
   if (data.courseDuration) {
-    doc.setTextColor(100, 100, 100);
+    doc.setTextColor(...colors.muted);
     doc.setFontSize(10);
-    doc.setFont("helvetica", "normal");
+    doc.setFont(template.font_family, "normal");
     doc.text(`Duration: ${data.courseDuration} months`, pageWidth / 2, 138, { align: "center" });
   }
 
   // Grade and score section
   let yPos = 150;
-  if (data.grade || data.finalScore) {
+  const showGrade = template.show_grade && data.grade;
+  const showScore = template.show_score && data.finalScore;
+  
+  if (showGrade || showScore) {
     doc.setFontSize(12);
     let gradeText = "";
-    if (data.grade && data.finalScore) {
-      gradeText = `Grade: ${data.grade} | Final Score: ${data.finalScore.toFixed(1)}%`;
-    } else if (data.grade) {
+    if (showGrade && showScore) {
+      gradeText = `Grade: ${data.grade} | Final Score: ${data.finalScore!.toFixed(1)}%`;
+    } else if (showGrade) {
       gradeText = `Grade: ${data.grade}`;
-    } else if (data.finalScore) {
-      gradeText = `Final Score: ${data.finalScore.toFixed(1)}%`;
+    } else if (showScore) {
+      gradeText = `Final Score: ${data.finalScore!.toFixed(1)}%`;
     }
-    doc.setTextColor(184, 134, 11);
-    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...secondaryRgb);
+    doc.setFont(template.font_family, "bold");
     doc.text(gradeText, pageWidth / 2, yPos, { align: "center" });
     yPos += 10;
   }
 
   // Issue date
-  doc.setTextColor(100, 100, 100);
+  doc.setTextColor(...colors.muted);
   doc.setFontSize(11);
-  doc.setFont("helvetica", "normal");
+  doc.setFont(template.font_family, "normal");
   doc.text(`Issued on ${format(new Date(data.issueDate), "MMMM d, yyyy")}`, pageWidth / 2, yPos + 5, { align: "center" });
 
   // Footer section - Certificate number and signature lines
   const footerY = pageHeight - 40;
 
   // Certificate number
-  doc.setTextColor(100, 100, 100);
+  doc.setTextColor(...colors.muted);
   doc.setFontSize(9);
   doc.text(`Certificate No: ${data.certificateNumber}`, pageWidth / 2, footerY + 20, { align: "center" });
 
@@ -165,7 +263,7 @@ export const generateCertificatePDF = async (data: CertificateData) => {
   // Left signature
   doc.line(50, footerY, 110, footerY);
   doc.setFontSize(10);
-  doc.text("Director", 80, footerY + 6, { align: "center" });
+  doc.text(template.signature_title, 80, footerY + 6, { align: "center" });
   doc.setFontSize(8);
   doc.text("NCTC", 80, footerY + 11, { align: "center" });
 
@@ -174,15 +272,15 @@ export const generateCertificatePDF = async (data: CertificateData) => {
   doc.text("Course Instructor", pageWidth - 80, footerY + 6, { align: "center" });
 
   // QR Code in bottom right corner
-  if (qrCodeDataUrl) {
+  if (qrCodeDataUrl && template.show_qr_code) {
     const qrSize = 25;
     const qrX = pageWidth - 45;
     const qrY = pageHeight - 50;
     
     // QR code background
-    doc.setFillColor(253, 245, 230);
+    doc.setFillColor(...colors.bg);
     doc.roundedRect(qrX - 2, qrY - 2, qrSize + 4, qrSize + 10, 2, 2, "F");
-    doc.setDrawColor(184, 134, 11);
+    doc.setDrawColor(...secondaryRgb);
     doc.setLineWidth(0.5);
     doc.roundedRect(qrX - 2, qrY - 2, qrSize + 4, qrSize + 10, 2, 2, "S");
     
@@ -191,14 +289,14 @@ export const generateCertificatePDF = async (data: CertificateData) => {
     
     // Label under QR code
     doc.setFontSize(5);
-    doc.setTextColor(139, 69, 19);
+    doc.setTextColor(...primaryRgb);
     doc.text("Scan to verify", qrX + qrSize / 2, qrY + qrSize + 4, { align: "center" });
   }
 
   // Verification text
   doc.setFontSize(7);
   doc.setTextColor(150, 150, 150);
-  doc.text("This certificate can be verified online | Digitally issued and verified", pageWidth / 2, pageHeight - 15, { align: "center" });
+  doc.text(template.footer_text, pageWidth / 2, pageHeight - 15, { align: "center" });
 
   // Save the PDF
   doc.save(`Certificate_${data.certificateNumber}.pdf`);

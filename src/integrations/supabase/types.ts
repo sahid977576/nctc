@@ -14,6 +14,80 @@ export type Database = {
   }
   public: {
     Tables: {
+      certificate_templates: {
+        Row: {
+          accent_color: string
+          background_style: string
+          created_at: string
+          created_by: string | null
+          font_family: string
+          footer_text: string
+          header_text: string
+          id: string
+          is_default: boolean
+          logo_url: string | null
+          name: string
+          primary_color: string
+          secondary_color: string
+          show_grade: boolean
+          show_qr_code: boolean
+          show_score: boolean
+          signature_title: string
+          subheader_text: string
+          updated_at: string
+        }
+        Insert: {
+          accent_color?: string
+          background_style?: string
+          created_at?: string
+          created_by?: string | null
+          font_family?: string
+          footer_text?: string
+          header_text?: string
+          id?: string
+          is_default?: boolean
+          logo_url?: string | null
+          name?: string
+          primary_color?: string
+          secondary_color?: string
+          show_grade?: boolean
+          show_qr_code?: boolean
+          show_score?: boolean
+          signature_title?: string
+          subheader_text?: string
+          updated_at?: string
+        }
+        Update: {
+          accent_color?: string
+          background_style?: string
+          created_at?: string
+          created_by?: string | null
+          font_family?: string
+          footer_text?: string
+          header_text?: string
+          id?: string
+          is_default?: boolean
+          logo_url?: string | null
+          name?: string
+          primary_color?: string
+          secondary_color?: string
+          show_grade?: boolean
+          show_qr_code?: boolean
+          show_score?: boolean
+          signature_title?: string
+          subheader_text?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificate_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       certificates: {
         Row: {
           certificate_number: string
