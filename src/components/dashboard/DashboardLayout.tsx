@@ -18,10 +18,10 @@ import {
   ClipboardList,
   UserCircle,
   BarChart3,
-  Calendar,
   TrendingUp,
   Layers,
-  Receipt
+  Receipt,
+  ImageIcon
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +41,7 @@ const navigationItems = {
     { icon: Award, label: "Certificates", href: "/admin/certificates" },
     { icon: FileText, label: "Cert. Templates", href: "/admin/certificates/templates" },
     { icon: CreditCard, label: "Payments", href: "/admin/payments" },
+    { icon: ImageIcon, label: "Avatars", href: "/admin/avatars" },
     { icon: Settings, label: "Settings", href: "/admin/settings" },
   ],
   teacher: [
