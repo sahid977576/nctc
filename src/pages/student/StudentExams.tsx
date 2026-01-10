@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { Clock, FileText, BookOpen, CheckCircle, Play, Target, Trophy, Calendar } from "lucide-react";
+import { Clock, FileText, BookOpen, CheckCircle, Play, Target, Trophy, Calendar, AlertTriangle } from "lucide-react";
 
 const StudentExams = () => {
   const { profile } = useAuth();
@@ -23,6 +23,9 @@ const StudentExams = () => {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [timeLeft, setTimeLeft] = useState(0);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
+  const [hasShownWarning, setHasShownWarning] = useState<Record<number, boolean>>({});
+  const autoSaveRef = useRef<NodeJS.Timeout | null>(null);
+  const isSubmittingRef = useRef(false);
 
   // Fetch enrolled courses
   const { data: enrollments = [] } = useQuery({
@@ -161,6 +164,8 @@ const StudentExams = () => {
       setSubmissionId(null);
       setAnswers({});
       setTimeLeft(0);
+      setHasShownWarning({});
+      isSubmittingRef.current = false;
       queryClient.invalidateQueries({ queryKey: ["my-submissions"] });
       queryClient.invalidateQueries({ queryKey: ["student-exams"] });
     },
@@ -169,22 +174,105 @@ const StudentExams = () => {
     },
   });
 
-  // Timer effect
+  // Auto-save answers every 30 seconds
+  const autoSaveAnswers = useCallback(async () => {
+    if (!submissionId || Object.keys(answers).length === 0) return;
+    
+    try {
+      await supabase
+        .from("exam_submissions")
+        .update({ answers })
+        .eq("id", submissionId);
+    } catch (error) {
+      console.error("Auto-save failed:", error);
+    }
+  }, [submissionId, answers]);
+
+  // Timer effect with warnings and auto-submit
   useEffect(() => {
     if (!activeExam || timeLeft <= 0) return;
     
     const timer = setInterval(() => {
       setTimeLeft((prev) => {
-        if (prev <= 1) {
+        const newTime = prev - 1;
+        
+        // Show warning at 5 minutes
+        if (newTime === 300 && !hasShownWarning[300]) {
+          toast({
+            title: "⚠️ 5 minutes remaining!",
+            description: "Please review and submit your answers soon.",
+            variant: "destructive",
+          });
+          setHasShownWarning(p => ({ ...p, 300: true }));
+        }
+        
+        // Show warning at 1 minute
+        if (newTime === 60 && !hasShownWarning[60]) {
+          toast({
+            title: "🚨 1 minute remaining!",
+            description: "Your exam will be auto-submitted when time expires.",
+            variant: "destructive",
+          });
+          setHasShownWarning(p => ({ ...p, 60: true }));
+        }
+        
+        // Auto-submit when time expires
+        if (newTime <= 0 && !isSubmittingRef.current) {
+          isSubmittingRef.current = true;
+          toast({
+            title: "⏰ Time's up!",
+            description: "Your exam is being auto-submitted...",
+          });
           submitExam.mutate();
           return 0;
         }
-        return prev - 1;
+        
+        return newTime;
       });
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [activeExam, timeLeft]);
+  }, [activeExam, timeLeft, hasShownWarning]);
+
+  // Auto-save effect
+  useEffect(() => {
+    if (!activeExam || !submissionId) return;
+    
+    // Save answers every 30 seconds
+    autoSaveRef.current = setInterval(autoSaveAnswers, 30000);
+    
+    return () => {
+      if (autoSaveRef.current) {
+        clearInterval(autoSaveRef.current);
+      }
+    };
+  }, [activeExam, submissionId, autoSaveAnswers]);
+
+  // Save answers on visibility change (tab switch/close)
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden" && submissionId) {
+        autoSaveAnswers();
+      }
+    };
+    
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (activeExam && submissionId) {
+        autoSaveAnswers();
+        e.preventDefault();
+        e.returnValue = "You have an exam in progress. Are you sure you want to leave?";
+        return e.returnValue;
+      }
+    };
+    
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [activeExam, submissionId, autoSaveAnswers]);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -296,10 +384,14 @@ const StudentExams = () => {
                   <DialogTitle>{activeExam?.title}</DialogTitle>
                   <DialogDescription>{activeExam?.courses?.title}</DialogDescription>
                 </div>
-                <div className={`flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-lg ${
-                  timeLeft < 300 ? "bg-red-500/10 text-red-500" : "bg-primary/10 text-primary"
+                <div className={`flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-lg transition-all ${
+                  timeLeft < 60 
+                    ? "bg-red-500/20 text-red-500 animate-pulse border border-red-500/50" 
+                    : timeLeft < 300 
+                      ? "bg-orange-500/10 text-orange-500 border border-orange-500/30" 
+                      : "bg-primary/10 text-primary"
                 }`}>
-                  <Clock className="w-5 h-5" />
+                  {timeLeft < 60 ? <AlertTriangle className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
                   {formatTime(timeLeft)}
                 </div>
               </div>
