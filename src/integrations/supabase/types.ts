@@ -168,6 +168,7 @@ export type Database = {
           duration_months: number
           id: string
           is_active: boolean
+          offer_price: number | null
           price: number
           teacher_id: string | null
           title: string
@@ -179,6 +180,7 @@ export type Database = {
           duration_months?: number
           id?: string
           is_active?: boolean
+          offer_price?: number | null
           price?: number
           teacher_id?: string | null
           title: string
@@ -190,6 +192,7 @@ export type Database = {
           duration_months?: number
           id?: string
           is_active?: boolean
+          offer_price?: number | null
           price?: number
           teacher_id?: string | null
           title?: string

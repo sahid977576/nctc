@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { BookOpen, Plus, Eye, Edit, Trash2 } from "lucide-react";
+import { BookOpen, Plus, Eye, Edit, Trash2, Percent, Tag } from "lucide-react";
 
 interface Course {
   id: string;
@@ -21,6 +21,7 @@ interface Course {
   description: string | null;
   duration_months: number;
   price: number;
+  offer_price: number | null;
   is_active: boolean;
   teacher_id: string | null;
 }
@@ -40,6 +41,7 @@ const AdminCourses = () => {
     description: "",
     duration_months: 6,
     price: 0,
+    offer_price: null as number | null,
     is_active: true,
   });
 
@@ -54,7 +56,12 @@ const AdminCourses = () => {
   };
 
   const resetForm = () => {
-    setForm({ title: "", description: "", duration_months: 6, price: 0, is_active: true });
+    setForm({ title: "", description: "", duration_months: 6, price: 0, offer_price: null, is_active: true });
+  };
+
+  const getDiscountPercentage = (price: number, offerPrice: number | null) => {
+    if (offerPrice === null || offerPrice >= price) return null;
+    return Math.round(((price - offerPrice) / price) * 100);
   };
 
   const handleCreate = async () => {
@@ -69,6 +76,7 @@ const AdminCourses = () => {
         description: form.description || null,
         duration_months: form.duration_months,
         price: form.price,
+        offer_price: form.offer_price,
         is_active: form.is_active,
       });
       
@@ -95,6 +103,7 @@ const AdminCourses = () => {
       description: course.description || "",
       duration_months: course.duration_months,
       price: course.price,
+      offer_price: course.offer_price,
       is_active: course.is_active,
     });
     setIsEditOpen(true);
@@ -111,6 +120,7 @@ const AdminCourses = () => {
           description: form.description || null,
           duration_months: form.duration_months,
           price: form.price,
+          offer_price: form.offer_price,
           is_active: form.is_active,
         })
         .eq("id", selectedCourse.id);
@@ -182,6 +192,28 @@ const AdminCourses = () => {
                     <Input type="number" min={0} value={form.price} onChange={(e) => setForm({ ...form, price: parseFloat(e.target.value) || 0 })} />
                   </div>
                 </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="flex items-center gap-2">
+                      <Tag className="w-4 h-4" />
+                      Offer Price (₹)
+                    </Label>
+                    {form.offer_price !== null && getDiscountPercentage(form.price, form.offer_price) && (
+                      <Badge className="bg-green-500/10 text-green-600 border-green-500/20">
+                        <Percent className="w-3 h-3 mr-1" />
+                        {getDiscountPercentage(form.price, form.offer_price)}% OFF
+                      </Badge>
+                    )}
+                  </div>
+                  <Input 
+                    type="number" 
+                    min={0} 
+                    placeholder="Leave empty for no offer (0 = FREE)"
+                    value={form.offer_price ?? ""} 
+                    onChange={(e) => setForm({ ...form, offer_price: e.target.value === "" ? null : parseFloat(e.target.value) })} 
+                  />
+                  <p className="text-xs text-muted-foreground">Set to 0 for a free course. Leave empty for no offer.</p>
+                </div>
                 <div className="flex items-center justify-between">
                   <Label>Active</Label>
                   <Switch checked={form.is_active} onCheckedChange={(checked) => setForm({ ...form, is_active: checked })} />
@@ -214,23 +246,46 @@ const AdminCourses = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {courses.map((course) => (
-                    <TableRow key={course.id}>
-                      <TableCell className="font-medium">{course.title}</TableCell>
-                      <TableCell>{course.duration_months} months</TableCell>
-                      <TableCell>₹{course.price?.toLocaleString()}</TableCell>
-                      <TableCell>
-                        <Badge className={course.is_active ? "bg-green-500/10 text-green-600" : "bg-red-500/10 text-red-600"}>
-                          {course.is_active ? "Active" : "Inactive"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right space-x-1">
-                        <Button variant="ghost" size="sm" onClick={() => handleView(course)}><Eye className="w-4 h-4" /></Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleEditOpen(course)}><Edit className="w-4 h-4" /></Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleDeleteOpen(course)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {courses.map((course) => {
+                    const discount = getDiscountPercentage(course.price, course.offer_price);
+                    return (
+                      <TableRow key={course.id}>
+                        <TableCell className="font-medium">
+                          <div className="flex items-center gap-2">
+                            {course.title}
+                            {discount && (
+                              <Badge className="bg-green-500/10 text-green-600 border-green-500/20 text-xs">
+                                {discount}% OFF
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>{course.duration_months} months</TableCell>
+                        <TableCell>
+                          {course.offer_price !== null ? (
+                            <div>
+                              <span className="text-muted-foreground line-through text-sm">₹{course.price?.toLocaleString()}</span>
+                              <span className="ml-2 font-semibold text-green-600">
+                                {course.offer_price === 0 ? "FREE" : `₹${course.offer_price?.toLocaleString()}`}
+                              </span>
+                            </div>
+                          ) : (
+                            <span>₹{course.price?.toLocaleString()}</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge className={course.is_active ? "bg-green-500/10 text-green-600" : "bg-red-500/10 text-red-600"}>
+                            {course.is_active ? "Active" : "Inactive"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right space-x-1">
+                          <Button variant="ghost" size="sm" onClick={() => handleView(course)}><Eye className="w-4 h-4" /></Button>
+                          <Button variant="ghost" size="sm" onClick={() => handleEditOpen(course)}><Edit className="w-4 h-4" /></Button>
+                          <Button variant="ghost" size="sm" onClick={() => handleDeleteOpen(course)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             )}
@@ -261,7 +316,24 @@ const AdminCourses = () => {
                 )}
                 <div className="grid gap-3 pt-4 border-t">
                   <div className="flex justify-between"><span className="text-muted-foreground">Duration</span><span>{selectedCourse.duration_months} months</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Price</span><span>₹{selectedCourse.price?.toLocaleString()}</span></div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Price</span>
+                    {selectedCourse.offer_price !== null ? (
+                      <div>
+                        <span className="text-muted-foreground line-through text-sm">₹{selectedCourse.price?.toLocaleString()}</span>
+                        <span className="ml-2 font-semibold text-green-600">
+                          {selectedCourse.offer_price === 0 ? "FREE" : `₹${selectedCourse.offer_price?.toLocaleString()}`}
+                        </span>
+                        {getDiscountPercentage(selectedCourse.price, selectedCourse.offer_price) && (
+                          <Badge className="ml-2 bg-green-500/10 text-green-600 border-green-500/20">
+                            {getDiscountPercentage(selectedCourse.price, selectedCourse.offer_price)}% OFF
+                          </Badge>
+                        )}
+                      </div>
+                    ) : (
+                      <span>₹{selectedCourse.price?.toLocaleString()}</span>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
@@ -293,6 +365,28 @@ const AdminCourses = () => {
                   <Label>Price (₹)</Label>
                   <Input type="number" min={0} value={form.price} onChange={(e) => setForm({ ...form, price: parseFloat(e.target.value) || 0 })} />
                 </div>
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="flex items-center gap-2">
+                    <Tag className="w-4 h-4" />
+                    Offer Price (₹)
+                  </Label>
+                  {form.offer_price !== null && getDiscountPercentage(form.price, form.offer_price) && (
+                    <Badge className="bg-green-500/10 text-green-600 border-green-500/20">
+                      <Percent className="w-3 h-3 mr-1" />
+                      {getDiscountPercentage(form.price, form.offer_price)}% OFF
+                    </Badge>
+                  )}
+                </div>
+                <Input 
+                  type="number" 
+                  min={0} 
+                  placeholder="Leave empty for no offer (0 = FREE)"
+                  value={form.offer_price ?? ""} 
+                  onChange={(e) => setForm({ ...form, offer_price: e.target.value === "" ? null : parseFloat(e.target.value) })} 
+                />
+                <p className="text-xs text-muted-foreground">Set to 0 for a free course. Leave empty for no offer.</p>
               </div>
               <div className="flex items-center justify-between">
                 <Label>Active</Label>
