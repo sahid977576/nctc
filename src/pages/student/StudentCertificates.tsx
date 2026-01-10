@@ -184,16 +184,18 @@ const StudentCertificates = () => {
                         variant="outline" 
                         size="sm" 
                         className="gap-2"
-                        onClick={() => generateCertificatePDF({
-                          studentName: profile?.full_name || "Student",
-                          courseName: cert.courses?.title || "Course",
-                          courseDuration: cert.courses?.duration_months,
-                          certificateNumber: cert.certificate_number,
-                          issueDate: cert.issue_date,
-                          grade: cert.grade,
-                          finalScore: cert.final_score,
-                          rollNumber: profile?.roll_number || undefined,
-                        })}
+                        onClick={async () => {
+                          await generateCertificatePDF({
+                            studentName: profile?.full_name || "Student",
+                            courseName: cert.courses?.title || "Course",
+                            courseDuration: cert.courses?.duration_months,
+                            certificateNumber: cert.certificate_number,
+                            issueDate: cert.issue_date,
+                            grade: cert.grade,
+                            finalScore: cert.final_score,
+                            rollNumber: profile?.roll_number || undefined,
+                          });
+                        }}
                       >
                         <Download className="w-4 h-4" />
                         Download

@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Link } from "react-router-dom";
 import { Award, Search, CheckCircle, XCircle, Calendar, BookOpen, User, GraduationCap, ArrowLeft, Shield } from "lucide-react";
 import { format } from "date-fns";
@@ -28,14 +28,25 @@ interface CertificateResult {
 }
 
 const VerifyCertificate = () => {
+  const [searchParams] = useSearchParams();
   const [certificateNumber, setCertificateNumber] = useState("");
   const [isSearching, setIsSearching] = useState(false);
   const [searchResult, setSearchResult] = useState<CertificateResult | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
 
-  const handleSearch = async () => {
-    if (!certificateNumber.trim()) return;
+  // Auto-search if cert param is present in URL
+  useEffect(() => {
+    const certFromUrl = searchParams.get("cert");
+    if (certFromUrl) {
+      setCertificateNumber(certFromUrl);
+      // Trigger search after setting the value
+      searchCertificate(certFromUrl);
+    }
+  }, [searchParams]);
+
+  const searchCertificate = async (certNum: string) => {
+    if (!certNum.trim()) return;
 
     setIsSearching(true);
     setNotFound(false);
@@ -57,7 +68,7 @@ const VerifyCertificate = () => {
           courses (title, duration_months),
           profiles:student_id (full_name, roll_number)
         `)
-        .eq("certificate_number", certificateNumber.trim().toUpperCase())
+        .eq("certificate_number", certNum.trim().toUpperCase())
         .maybeSingle();
 
       if (error) throw error;
@@ -73,6 +84,10 @@ const VerifyCertificate = () => {
     } finally {
       setIsSearching(false);
     }
+  };
+
+  const handleSearch = () => {
+    searchCertificate(certificateNumber);
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
