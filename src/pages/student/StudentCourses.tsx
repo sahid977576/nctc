@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
@@ -427,7 +428,12 @@ const StudentCourses = () => {
                         <div className="flex gap-2 lg:flex-col">
                           {enrollment.status === "active" ? (
                             <>
-                              <Button size="sm" className="flex-1">Continue Learning</Button>
+                              <Button size="sm" className="flex-1" asChild>
+                                <Link to={`/student/courses/${enrollment.course.id}/lessons`}>
+                                  <PlayCircle className="w-4 h-4 mr-2" />
+                                  Continue Learning
+                                </Link>
+                              </Button>
                               <Button size="sm" variant="outline" className="flex-1">View Details</Button>
                             </>
                           ) : (

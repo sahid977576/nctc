@@ -20,7 +20,8 @@ import {
   BarChart3,
   Calendar,
   TrendingUp,
-  Layers
+  Layers,
+  Receipt
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +60,7 @@ const navigationItems = {
     { icon: BarChart3, label: "Results", href: "/student/results" },
     { icon: Award, label: "Certificates", href: "/student/certificates" },
     { icon: CreditCard, label: "Payments", href: "/student/payments" },
+    { icon: Receipt, label: "Payment History", href: "/student/payment-history" },
     { icon: UserCircle, label: "Profile", href: "/student/profile" },
   ],
 };
