@@ -1,0 +1,279 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { GraduationCap, Eye, EyeOff, ArrowRight, User, Mail, Phone, Lock, BookOpen } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+
+const courses = [
+  { id: "fullstack", name: "Full Stack Development", price: 45000 },
+  { id: "dca", name: "DCA (Diploma in Computer Applications)", price: 15000 },
+  { id: "adca", name: "ADCA (Advanced Diploma)", price: 25000 },
+  { id: "webdesign", name: "Web Design & Development", price: 28000 },
+  { id: "graphic", name: "Graphic Design", price: 20000 },
+  { id: "backend", name: "Backend Development", price: 35000 },
+];
+
+const Register = () => {
+  const [formData, setFormData] = useState({
+    fullName: "",
+    email: "",
+    phone: "",
+    course: "",
+    password: "",
+    confirmPassword: "",
+  });
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  const selectedCourse = courses.find(c => c.id === formData.course);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (formData.password !== formData.confirmPassword) {
+      toast({
+        title: "Password Mismatch",
+        description: "Passwords do not match. Please try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsLoading(true);
+
+    // Simulate registration - will be replaced with Supabase auth
+    setTimeout(() => {
+      toast({
+        title: "Backend Required",
+        description: "Please enable Lovable Cloud to activate registration.",
+      });
+      setIsLoading(false);
+    }, 1000);
+  };
+
+  const handleChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-student-bg via-background to-student-primary/5 p-4 py-12">
+      {/* Background Elements */}
+      <div className="absolute top-1/4 -right-1/4 w-[500px] h-[500px] rounded-full bg-gradient-to-br from-student-primary/10 to-student-accent/10 blur-3xl" />
+      <div className="absolute bottom-1/4 -left-1/4 w-[400px] h-[400px] rounded-full bg-gradient-to-br from-primary/10 to-student-primary/5 blur-3xl" />
+
+      <div className="w-full max-w-lg relative z-10">
+        {/* Logo */}
+        <div className="text-center mb-8">
+          <Link to="/" className="inline-flex items-center gap-3 group">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-student flex items-center justify-center shadow-lg group-hover:shadow-glow transition-shadow duration-300">
+              <GraduationCap className="w-8 h-8 text-primary-foreground" />
+            </div>
+            <div className="text-left">
+              <span className="font-display font-bold text-2xl text-foreground">
+                NCTC
+              </span>
+              <p className="text-xs text-muted-foreground">
+                National Computer Training Centre
+              </p>
+            </div>
+          </Link>
+        </div>
+
+        {/* Register Card */}
+        <Card className="border-border/50 shadow-xl">
+          <CardHeader className="text-center pb-2">
+            <CardTitle className="font-display text-2xl">Student Registration</CardTitle>
+            <CardDescription>
+              Create your account and start your learning journey
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-6">
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="space-y-2">
+                <Label htmlFor="fullName">Full Name</Label>
+                <div className="relative">
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                  <Input
+                    id="fullName"
+                    type="text"
+                    placeholder="Enter your full name"
+                    value={formData.fullName}
+                    onChange={(e) => handleChange("fullName", e.target.value)}
+                    className="pl-10 h-12"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email Address</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                    <Input
+                      id="email"
+                      type="email"
+                      placeholder="your@email.com"
+                      value={formData.email}
+                      onChange={(e) => handleChange("email", e.target.value)}
+                      className="pl-10 h-12"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="phone">Phone Number</Label>
+                  <div className="relative">
+                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                    <Input
+                      id="phone"
+                      type="tel"
+                      placeholder="+91 98765 43210"
+                      value={formData.phone}
+                      onChange={(e) => handleChange("phone", e.target.value)}
+                      className="pl-10 h-12"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="course">Select Course</Label>
+                <div className="relative">
+                  <BookOpen className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground z-10" />
+                  <Select value={formData.course} onValueChange={(value) => handleChange("course", value)}>
+                    <SelectTrigger className="pl-10 h-12">
+                      <SelectValue placeholder="Choose a course" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {courses.map(course => (
+                        <SelectItem key={course.id} value={course.id}>
+                          {course.name} - ₹{course.price.toLocaleString()}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {selectedCourse && (
+                  <p className="text-sm text-student-primary font-medium">
+                    Course Fee: ₹{selectedCourse.price.toLocaleString()}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="password">Password</Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Create password"
+                      value={formData.password}
+                      onChange={(e) => handleChange("password", e.target.value)}
+                      className="pl-10 pr-10 h-12"
+                      required
+                      minLength={6}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="confirmPassword">Confirm Password</Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                    <Input
+                      id="confirmPassword"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Confirm password"
+                      value={formData.confirmPassword}
+                      onChange={(e) => handleChange("confirmPassword", e.target.value)}
+                      className="pl-10 h-12"
+                      required
+                      minLength={6}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  variant="student"
+                  size="lg"
+                  className="w-full"
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <div className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      Create Account
+                      <ArrowRight className="w-5 h-5" />
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              <p className="text-xs text-center text-muted-foreground">
+                By registering, you agree to our{" "}
+                <a href="#" className="text-primary hover:underline">Terms of Service</a>
+                {" "}and{" "}
+                <a href="#" className="text-primary hover:underline">Privacy Policy</a>
+              </p>
+            </form>
+          </CardContent>
+          <CardFooter className="flex flex-col gap-4 pt-4">
+            <div className="relative w-full">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-border" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2 text-muted-foreground">
+                  Already have an account?
+                </span>
+              </div>
+            </div>
+            <Button variant="outline" className="w-full" asChild>
+              <Link to="/login">
+                Sign In Instead
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </Button>
+          </CardFooter>
+        </Card>
+
+        {/* Info Box */}
+        <div className="mt-6 p-4 rounded-xl bg-student-primary/10 border border-student-primary/20">
+          <p className="text-sm text-center">
+            <span className="font-medium">📋 Note:</span> After registration, you'll receive a unique{" "}
+            <span className="font-mono font-semibold">Roll Number</span> (e.g., NCTC-2025-001) which will be your permanent login ID.
+          </p>
+        </div>
+
+        <p className="text-center text-sm text-muted-foreground mt-6">
+          <Link to="/" className="hover:text-primary transition-colors">
+            ← Back to Home
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+};
+
+export default Register;
