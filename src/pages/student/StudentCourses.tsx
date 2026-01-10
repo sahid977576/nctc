@@ -7,8 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BookOpen, Clock, CheckCircle, PlayCircle, Award, Calendar } from "lucide-react";
-
+import { useToast } from "@/hooks/use-toast";
+import { BookOpen, Clock, CheckCircle, PlayCircle, Award, Calendar, Loader2 } from "lucide-react";
 interface Enrollment {
   id: string;
   status: string;
@@ -32,9 +32,11 @@ interface Course {
 
 const StudentCourses = () => {
   const { profile, isLoading: authLoading } = useAuth();
+  const { toast } = useToast();
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [enrollingCourseId, setEnrollingCourseId] = useState<string | null>(null);
 
   useEffect(() => {
     if (profile?.id) {
@@ -72,6 +74,56 @@ const StudentCourses = () => {
       console.error("Error fetching data:", error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleEnroll = async (course: Course) => {
+    if (!profile?.id) return;
+    
+    setEnrollingCourseId(course.id);
+    try {
+      const enrollmentDate = new Date().toISOString();
+      
+      // Create enrollment
+      const { data: enrollment, error } = await supabase
+        .from("enrollments")
+        .insert({
+          student_id: profile.id,
+          course_id: course.id,
+          status: "active",
+          enrollment_date: enrollmentDate,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      // Send confirmation email
+      await supabase.functions.invoke('send-enrollment-email', {
+        body: {
+          studentName: profile.full_name,
+          studentEmail: profile.email,
+          courseName: course.title,
+          enrollmentDate,
+        },
+      });
+
+      toast({
+        title: "Enrollment successful!",
+        description: `You have been enrolled in ${course.title}. A confirmation email has been sent.`,
+      });
+
+      // Refresh data
+      fetchData();
+    } catch (error: any) {
+      console.error("Error enrolling:", error);
+      toast({
+        title: "Enrollment failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setEnrollingCourseId(null);
     }
   };
 
@@ -296,8 +348,21 @@ const StudentCourses = () => {
                         </span>
                         <span className="font-semibold text-foreground">₹{course.price.toLocaleString()}</span>
                       </div>
-                      <Button className="w-full" disabled={isEnrolled}>
-                        {isEnrolled ? "Already Enrolled" : "Enroll Now"}
+                      <Button 
+                        className="w-full" 
+                        disabled={isEnrolled || enrollingCourseId === course.id}
+                        onClick={() => handleEnroll(course)}
+                      >
+                        {enrollingCourseId === course.id ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            Enrolling...
+                          </>
+                        ) : isEnrolled ? (
+                          "Already Enrolled"
+                        ) : (
+                          "Enroll Now"
+                        )}
                       </Button>
                     </CardContent>
                   </Card>
