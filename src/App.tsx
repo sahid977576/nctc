@@ -15,6 +15,7 @@ import AdminTeachers from "./pages/admin/AdminTeachers";
 import AdminCertificates from "./pages/admin/AdminCertificates";
 import AdminCertificateTemplates from "./pages/admin/AdminCertificateTemplates";
 import AdminPayments from "./pages/admin/AdminPayments";
+import AdminPaymentSettings from "./pages/admin/AdminPaymentSettings";
 import AdminSettings from "./pages/admin/AdminSettings";
 // Student pages
 import StudentDashboard from "./pages/student/StudentDashboard";
@@ -24,6 +25,7 @@ import StudentProfile from "./pages/student/StudentProfile";
 import StudentExams from "./pages/student/StudentExams";
 import StudentResults from "./pages/student/StudentResults";
 import StudentCertificates from "./pages/student/StudentCertificates";
+import StudentProgress from "./pages/student/StudentProgress";
 // Teacher pages
 import TeacherDashboard from "./pages/teacher/TeacherDashboard";
 import TeacherCourses from "./pages/teacher/TeacherCourses";
@@ -33,6 +35,7 @@ import TeacherExams from "./pages/teacher/TeacherExams";
 import TeacherExamQuestions from "./pages/teacher/TeacherExamQuestions";
 import TeacherExamSubmissions from "./pages/teacher/TeacherExamSubmissions";
 import TeacherCertificates from "./pages/teacher/TeacherCertificates";
+import TeacherModules from "./pages/teacher/TeacherModules";
 import VerifyCertificate from "./pages/VerifyCertificate";
 import NotFound from "./pages/NotFound";
 
@@ -58,6 +61,7 @@ const App = () => (
             <Route path="/admin/certificates" element={<AdminCertificates />} />
             <Route path="/admin/certificates/templates" element={<AdminCertificateTemplates />} />
             <Route path="/admin/payments" element={<AdminPayments />} />
+            <Route path="/admin/payments/settings" element={<AdminPaymentSettings />} />
             <Route path="/admin/settings" element={<AdminSettings />} />
             {/* Student Routes */}
             <Route path="/student" element={<StudentDashboard />} />
