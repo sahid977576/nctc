@@ -32,6 +32,7 @@ import TeacherExams from "./pages/teacher/TeacherExams";
 import TeacherExamQuestions from "./pages/teacher/TeacherExamQuestions";
 import TeacherExamSubmissions from "./pages/teacher/TeacherExamSubmissions";
 import TeacherCertificates from "./pages/teacher/TeacherCertificates";
+import VerifyCertificate from "./pages/VerifyCertificate";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -47,6 +48,7 @@ const App = () => (
             <Route path="/" element={<Index />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/verify-certificate" element={<VerifyCertificate />} />
             {/* Admin Routes */}
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/students" element={<AdminStudents />} />
