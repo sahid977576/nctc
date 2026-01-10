@@ -6,14 +6,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
-import { User, Mail, Phone, Save, Camera } from "lucide-react";
+import { User, Mail, Phone, Save } from "lucide-react";
+import AvatarUpload from "@/components/profile/AvatarUpload";
 
 const TeacherProfile = () => {
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
   const { toast } = useToast();
   const [isUpdating, setIsUpdating] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState(profile?.avatar_url || "");
   const [formData, setFormData] = useState({
     full_name: profile?.full_name || "",
     phone: profile?.phone || "",
@@ -43,13 +44,13 @@ const TeacherProfile = () => {
           <div className="h-32 bg-gradient-to-r from-teacher-primary to-teacher-secondary" />
           <CardContent className="relative pt-0">
             <div className="flex flex-col md:flex-row md:items-end gap-4 -mt-12">
-              <div className="relative">
-                <Avatar className="w-24 h-24 border-4 border-background">
-                  <AvatarImage src={profile?.avatar_url || ""} />
-                  <AvatarFallback className="text-2xl bg-primary text-primary-foreground">{profile?.full_name?.charAt(0).toUpperCase() || "T"}</AvatarFallback>
-                </Avatar>
-                <Button size="icon" className="absolute bottom-0 right-0 rounded-full w-8 h-8"><Camera className="w-4 h-4" /></Button>
-              </div>
+              <AvatarUpload
+                userId={user?.id || ""}
+                profileId={profile?.id || ""}
+                currentAvatarUrl={avatarUrl}
+                fallbackInitial={profile?.full_name?.charAt(0).toUpperCase() || "T"}
+                onAvatarUpdate={(newUrl) => setAvatarUrl(newUrl)}
+              />
               <div className="flex-1 pb-4">
                 <h2 className="text-xl font-bold">{profile?.full_name}</h2>
                 <p className="text-muted-foreground">Teacher</p>
