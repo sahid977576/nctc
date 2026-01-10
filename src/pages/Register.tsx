@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -7,17 +7,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { GraduationCap, Eye, EyeOff, ArrowRight, User, Mail, Phone, Lock, BookOpen } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
-const courses = [
-  { id: "fullstack", name: "Full Stack Development", price: 45000 },
-  { id: "dca", name: "DCA (Diploma in Computer Applications)", price: 15000 },
-  { id: "adca", name: "ADCA (Advanced Diploma)", price: 25000 },
-  { id: "webdesign", name: "Web Design & Development", price: 28000 },
-  { id: "graphic", name: "Graphic Design", price: 20000 },
-  { id: "backend", name: "Backend Development", price: 35000 },
-];
+interface Course {
+  id: string;
+  title: string;
+  price: number;
+}
 
 const Register = () => {
+  const [courses, setCourses] = useState<Course[]>([]);
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
@@ -29,6 +29,16 @@ const Register = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
+
+  useEffect(() => {
+    const fetchCourses = async () => {
+      const { data } = await supabase.from("courses").select("id, title, price");
+      if (data) {
+        setCourses(data);
+      }
+    };
+    fetchCourses();
+  }, []);
 
   const selectedCourse = courses.find(c => c.id === formData.course);
 
@@ -44,16 +54,55 @@ const Register = () => {
       return;
     }
 
+    if (!formData.course) {
+      toast({
+        title: "Course Required",
+        description: "Please select a course to enroll in.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsLoading(true);
 
-    // Simulate registration - will be replaced with Supabase auth
-    setTimeout(() => {
-      toast({
-        title: "Backend Required",
-        description: "Please enable Lovable Cloud to activate registration.",
+    try {
+      const response = await supabase.functions.invoke("register-student", {
+        body: {
+          email: formData.email,
+          password: formData.password,
+          fullName: formData.fullName,
+          phone: formData.phone,
+          courseId: formData.course,
+        },
       });
+
+      if (response.error) {
+        throw new Error(response.error.message);
+      }
+
+      const data = response.data;
+
+      if (data.error) {
+        throw new Error(data.error);
+      }
+
+      toast({
+        title: "Registration Successful! 🎉",
+        description: `Your Roll Number is ${data.rollNumber}. Please save it for login.`,
+      });
+
+      // Redirect to login after short delay
+      setTimeout(() => navigate("/login"), 3000);
+
+    } catch (error: any) {
+      toast({
+        title: "Registration Failed",
+        description: error.message || "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
   };
 
   const handleChange = (field: string, value: string) => {
@@ -155,7 +204,7 @@ const Register = () => {
                     <SelectContent>
                       {courses.map(course => (
                         <SelectItem key={course.id} value={course.id}>
-                          {course.name} - ₹{course.price.toLocaleString()}
+                          {course.title} - ₹{course.price.toLocaleString()}
                         </SelectItem>
                       ))}
                     </SelectContent>
