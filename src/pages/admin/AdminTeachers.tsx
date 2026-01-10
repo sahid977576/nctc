@@ -10,8 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Eye, Edit, Trash2, Plus, Search, UserPlus } from "lucide-react";
+import { Users, Eye, Edit, Trash2, Plus, Search, UserPlus, BookOpen } from "lucide-react";
 
 interface Teacher {
   id: string;
@@ -22,10 +23,17 @@ interface Teacher {
   username?: string;
 }
 
+interface Course {
+  id: string;
+  title: string;
+  teacher_id: string | null;
+}
+
 const AdminTeachers = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
   const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [selectedTeacher, setSelectedTeacher] = useState<Teacher | null>(null);
@@ -33,6 +41,7 @@ const AdminTeachers = () => {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isAssignCoursesOpen, setIsAssignCoursesOpen] = useState(false);
   const [isAddLoading, setIsAddLoading] = useState(false);
   const [editForm, setEditForm] = useState({ full_name: "", email: "", phone: "" });
   const [addForm, setAddForm] = useState({ 
@@ -42,9 +51,11 @@ const AdminTeachers = () => {
     username: "", 
     password: "" 
   });
+  const [selectedCourseToAssign, setSelectedCourseToAssign] = useState("");
 
   useEffect(() => {
     fetchTeachers();
+    fetchCourses();
   }, []);
 
   const fetchTeachers = async () => {
@@ -70,6 +81,54 @@ const AdminTeachers = () => {
     
     if (profileData) setTeachers(profileData);
     setIsLoading(false);
+  };
+
+  const fetchCourses = async () => {
+    const { data } = await supabase.from("courses").select("id, title, teacher_id");
+    if (data) setCourses(data);
+  };
+
+  const getTeacherCourses = (teacherId: string) => {
+    return courses.filter(c => c.teacher_id === teacherId);
+  };
+
+  const getUnassignedCourses = () => {
+    return courses.filter(c => !c.teacher_id || c.teacher_id === selectedTeacher?.id);
+  };
+
+  const handleAssignCourse = async () => {
+    if (!selectedTeacher || !selectedCourseToAssign) return;
+    
+    try {
+      const { error } = await supabase
+        .from("courses")
+        .update({ teacher_id: selectedTeacher.id })
+        .eq("id", selectedCourseToAssign);
+      
+      if (error) throw error;
+      
+      toast({ title: "Course assigned successfully!" });
+      setSelectedCourseToAssign("");
+      fetchCourses();
+    } catch (error: any) {
+      toast({ title: "Error assigning course", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handleUnassignCourse = async (courseId: string) => {
+    try {
+      const { error } = await supabase
+        .from("courses")
+        .update({ teacher_id: null })
+        .eq("id", courseId);
+      
+      if (error) throw error;
+      
+      toast({ title: "Course unassigned successfully!" });
+      fetchCourses();
+    } catch (error: any) {
+      toast({ title: "Error unassigning course", description: error.message, variant: "destructive" });
+    }
   };
 
   const handleView = (teacher: Teacher) => {
@@ -240,32 +299,52 @@ const AdminTeachers = () => {
                     <TableHead>Name</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>Phone</TableHead>
+                    <TableHead>Courses</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredTeachers.map((teacher) => (
-                    <TableRow key={teacher.id}>
-                      <TableCell className="font-medium">{teacher.full_name}</TableCell>
-                      <TableCell>{teacher.email || "N/A"}</TableCell>
-                      <TableCell>{teacher.phone || "N/A"}</TableCell>
-                      <TableCell>
-                        <Badge className="bg-green-500/10 text-green-600">Active</Badge>
-                      </TableCell>
-                      <TableCell className="text-right space-x-1">
-                        <Button variant="ghost" size="sm" onClick={() => handleView(teacher)}>
-                          <Eye className="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleEditOpen(teacher)}>
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => { setSelectedTeacher(teacher); setIsDeleteOpen(true); }}>
-                          <Trash2 className="w-4 h-4 text-destructive" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                {filteredTeachers.map((teacher) => {
+                    const teacherCourses = getTeacherCourses(teacher.id);
+                    return (
+                      <TableRow key={teacher.id}>
+                        <TableCell className="font-medium">{teacher.full_name}</TableCell>
+                        <TableCell>{teacher.email || "N/A"}</TableCell>
+                        <TableCell>{teacher.phone || "N/A"}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="gap-1">
+                              <BookOpen className="w-3 h-3" />
+                              {teacherCourses.length}
+                            </Badge>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="h-6 px-2 text-xs"
+                              onClick={() => { setSelectedTeacher(teacher); setIsAssignCoursesOpen(true); }}
+                            >
+                              Manage
+                            </Button>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge className="bg-green-500/10 text-green-600">Active</Badge>
+                        </TableCell>
+                        <TableCell className="text-right space-x-1">
+                          <Button variant="ghost" size="sm" onClick={() => handleView(teacher)}>
+                            <Eye className="w-4 h-4" />
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => handleEditOpen(teacher)}>
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => { setSelectedTeacher(teacher); setIsDeleteOpen(true); }}>
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             )}
@@ -421,6 +500,80 @@ const AdminTeachers = () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        {/* Assign Courses Dialog */}
+        <Dialog open={isAssignCoursesOpen} onOpenChange={setIsAssignCoursesOpen}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Manage Course Assignments</DialogTitle>
+              <DialogDescription>
+                Assign or remove courses for {selectedTeacher?.full_name}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              {/* Current Courses */}
+              <div className="space-y-2">
+                <Label>Assigned Courses</Label>
+                {selectedTeacher && getTeacherCourses(selectedTeacher.id).length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-2">No courses assigned yet</p>
+                ) : (
+                  <div className="space-y-2">
+                    {selectedTeacher && getTeacherCourses(selectedTeacher.id).map(course => (
+                      <div key={course.id} className="flex items-center justify-between p-2 rounded-lg bg-muted">
+                        <div className="flex items-center gap-2">
+                          <BookOpen className="w-4 h-4 text-primary" />
+                          <span className="text-sm font-medium">{course.title}</span>
+                        </div>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="h-7 text-destructive hover:text-destructive"
+                          onClick={() => handleUnassignCourse(course.id)}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Assign New Course */}
+              <div className="space-y-2 pt-4 border-t">
+                <Label>Assign New Course</Label>
+                <div className="flex gap-2">
+                  <Select value={selectedCourseToAssign} onValueChange={setSelectedCourseToAssign}>
+                    <SelectTrigger className="flex-1">
+                      <SelectValue placeholder="Select a course" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {getUnassignedCourses().filter(c => c.teacher_id !== selectedTeacher?.id).length === 0 ? (
+                        <div className="p-2 text-sm text-muted-foreground text-center">
+                          No unassigned courses available
+                        </div>
+                      ) : (
+                        getUnassignedCourses().filter(c => c.teacher_id !== selectedTeacher?.id).map(course => (
+                          <SelectItem key={course.id} value={course.id}>{course.title}</SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                  <Button 
+                    onClick={handleAssignCourse} 
+                    disabled={!selectedCourseToAssign}
+                  >
+                    Assign
+                  </Button>
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsAssignCoursesOpen(false)}>
+                Close
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
