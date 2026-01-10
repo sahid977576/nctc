@@ -273,8 +273,8 @@ const AdminCertificates = () => {
     setFinalScore("");
   };
 
-  const handleDownload = (cert: any) => {
-    generateCertificatePDF({
+  const handleDownload = async (cert: any) => {
+    await generateCertificatePDF({
       studentName: cert.profiles?.full_name || "Student",
       courseName: cert.courses?.title || "Course",
       courseDuration: cert.courses?.duration_months,

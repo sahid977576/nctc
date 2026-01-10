@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import { format } from "date-fns";
+import QRCode from "qrcode";
 
 interface CertificateData {
   studentName: string;
@@ -13,7 +14,7 @@ interface CertificateData {
   rollNumber?: string;
 }
 
-export const generateCertificatePDF = (data: CertificateData) => {
+export const generateCertificatePDF = async (data: CertificateData) => {
   const doc = new jsPDF({
     orientation: "landscape",
     unit: "mm",
@@ -22,6 +23,22 @@ export const generateCertificatePDF = (data: CertificateData) => {
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
+
+  // Generate QR code
+  const verificationUrl = `${window.location.origin}/verify-certificate?cert=${encodeURIComponent(data.certificateNumber)}`;
+  let qrCodeDataUrl = "";
+  try {
+    qrCodeDataUrl = await QRCode.toDataURL(verificationUrl, {
+      width: 200,
+      margin: 1,
+      color: {
+        dark: "#8B4513",
+        light: "#FDF5E6",
+      },
+    });
+  } catch (err) {
+    console.error("Failed to generate QR code:", err);
+  }
 
   // Background gradient effect (using rectangles)
   doc.setFillColor(253, 245, 230); // Cream background
@@ -156,10 +173,32 @@ export const generateCertificatePDF = (data: CertificateData) => {
   doc.line(pageWidth - 110, footerY, pageWidth - 50, footerY);
   doc.text("Course Instructor", pageWidth - 80, footerY + 6, { align: "center" });
 
+  // QR Code in bottom right corner
+  if (qrCodeDataUrl) {
+    const qrSize = 25;
+    const qrX = pageWidth - 45;
+    const qrY = pageHeight - 50;
+    
+    // QR code background
+    doc.setFillColor(253, 245, 230);
+    doc.roundedRect(qrX - 2, qrY - 2, qrSize + 4, qrSize + 10, 2, 2, "F");
+    doc.setDrawColor(184, 134, 11);
+    doc.setLineWidth(0.5);
+    doc.roundedRect(qrX - 2, qrY - 2, qrSize + 4, qrSize + 10, 2, 2, "S");
+    
+    // Add QR code image
+    doc.addImage(qrCodeDataUrl, "PNG", qrX, qrY, qrSize, qrSize);
+    
+    // Label under QR code
+    doc.setFontSize(5);
+    doc.setTextColor(139, 69, 19);
+    doc.text("Scan to verify", qrX + qrSize / 2, qrY + qrSize + 4, { align: "center" });
+  }
+
   // Verification text
   doc.setFontSize(7);
   doc.setTextColor(150, 150, 150);
-  doc.text("This certificate can be verified at www.nctc.edu | Digitally issued and verified", pageWidth / 2, pageHeight - 15, { align: "center" });
+  doc.text("This certificate can be verified online | Digitally issued and verified", pageWidth / 2, pageHeight - 15, { align: "center" });
 
   // Save the PDF
   doc.save(`Certificate_${data.certificateNumber}.pdf`);
