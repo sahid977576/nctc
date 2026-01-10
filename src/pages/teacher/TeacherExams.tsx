@@ -1,0 +1,490 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { Plus, Clock, FileText, Users, Edit, Trash2, Eye, ClipboardList } from "lucide-react";
+import { Link } from "react-router-dom";
+import { format } from "date-fns";
+
+const TeacherExams = () => {
+  const { profile } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editingExam, setEditingExam] = useState<any>(null);
+  const [formData, setFormData] = useState({
+    title: "",
+    description: "",
+    course_id: "",
+    duration_minutes: 60,
+    total_marks: 100,
+    passing_marks: 40,
+    start_date: "",
+    end_date: "",
+  });
+
+  // Fetch teacher's courses
+  const { data: courses = [] } = useQuery({
+    queryKey: ["teacher-courses", profile?.id],
+    queryFn: async () => {
+      if (!profile?.id) return [];
+      const { data, error } = await supabase
+        .from("courses")
+        .select("*")
+        .eq("teacher_id", profile.id)
+        .eq("is_active", true);
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!profile?.id,
+  });
+
+  // Fetch exams for teacher's courses
+  const { data: exams = [], isLoading } = useQuery({
+    queryKey: ["teacher-exams", profile?.id],
+    queryFn: async () => {
+      if (!profile?.id) return [];
+      const courseIds = courses.map((c: any) => c.id);
+      if (courseIds.length === 0) return [];
+      
+      const { data, error } = await supabase
+        .from("exams")
+        .select(`
+          *,
+          courses (title),
+          exam_submissions (id)
+        `)
+        .in("course_id", courseIds)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!profile?.id && courses.length > 0,
+  });
+
+  // Create exam mutation
+  const createExam = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      const { error } = await supabase.from("exams").insert({
+        ...data,
+        created_by: profile?.id,
+        start_date: data.start_date || null,
+        end_date: data.end_date || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["teacher-exams"] });
+      setIsCreateOpen(false);
+      resetForm();
+      toast({ title: "Exam created successfully!" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error creating exam", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Update exam mutation
+  const updateExam = useMutation({
+    mutationFn: async (data: typeof formData & { id: string }) => {
+      const { id, ...rest } = data;
+      const { error } = await supabase.from("exams").update({
+        ...rest,
+        start_date: rest.start_date || null,
+        end_date: rest.end_date || null,
+      }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["teacher-exams"] });
+      setEditingExam(null);
+      resetForm();
+      toast({ title: "Exam updated successfully!" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error updating exam", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Delete exam mutation
+  const deleteExam = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("exams").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["teacher-exams"] });
+      toast({ title: "Exam deleted successfully!" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error deleting exam", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Publish/unpublish exam mutation
+  const toggleExamStatus = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: "draft" | "published" | "closed" }) => {
+      const { error } = await supabase.from("exams").update({ status }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["teacher-exams"] });
+      toast({ title: "Exam status updated!" });
+    },
+  });
+
+  const resetForm = () => {
+    setFormData({
+      title: "",
+      description: "",
+      course_id: "",
+      duration_minutes: 60,
+      total_marks: 100,
+      passing_marks: 40,
+      start_date: "",
+      end_date: "",
+    });
+  };
+
+  const handleEdit = (exam: any) => {
+    setEditingExam(exam);
+    setFormData({
+      title: exam.title,
+      description: exam.description || "",
+      course_id: exam.course_id,
+      duration_minutes: exam.duration_minutes,
+      total_marks: exam.total_marks,
+      passing_marks: exam.passing_marks,
+      start_date: exam.start_date ? format(new Date(exam.start_date), "yyyy-MM-dd'T'HH:mm") : "",
+      end_date: exam.end_date ? format(new Date(exam.end_date), "yyyy-MM-dd'T'HH:mm") : "",
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingExam) {
+      updateExam.mutate({ ...formData, id: editingExam.id });
+    } else {
+      createExam.mutate(formData);
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "published": return "bg-green-500/10 text-green-500 border-green-500/20";
+      case "draft": return "bg-yellow-500/10 text-yellow-500 border-yellow-500/20";
+      case "closed": return "bg-gray-500/10 text-gray-500 border-gray-500/20";
+      default: return "bg-gray-500/10 text-gray-500";
+    }
+  };
+
+  const ExamForm = () => (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="title">Exam Title *</Label>
+          <Input
+            id="title"
+            value={formData.title}
+            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+            placeholder="Enter exam title"
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="course">Course *</Label>
+          <Select value={formData.course_id} onValueChange={(v) => setFormData({ ...formData, course_id: v })}>
+            <SelectTrigger>
+              <SelectValue placeholder="Select course" />
+            </SelectTrigger>
+            <SelectContent>
+              {courses.map((course: any) => (
+                <SelectItem key={course.id} value={course.id}>{course.title}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      
+      <div className="space-y-2">
+        <Label htmlFor="description">Description</Label>
+        <Textarea
+          id="description"
+          value={formData.description}
+          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+          placeholder="Enter exam description and instructions"
+          rows={3}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="duration">Duration (minutes) *</Label>
+          <Input
+            id="duration"
+            type="number"
+            min={1}
+            value={formData.duration_minutes}
+            onChange={(e) => setFormData({ ...formData, duration_minutes: parseInt(e.target.value) })}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="total_marks">Total Marks *</Label>
+          <Input
+            id="total_marks"
+            type="number"
+            min={1}
+            value={formData.total_marks}
+            onChange={(e) => setFormData({ ...formData, total_marks: parseInt(e.target.value) })}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="passing_marks">Passing Marks *</Label>
+          <Input
+            id="passing_marks"
+            type="number"
+            min={1}
+            value={formData.passing_marks}
+            onChange={(e) => setFormData({ ...formData, passing_marks: parseInt(e.target.value) })}
+            required
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="start_date">Start Date & Time</Label>
+          <Input
+            id="start_date"
+            type="datetime-local"
+            value={formData.start_date}
+            onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="end_date">End Date & Time</Label>
+          <Input
+            id="end_date"
+            type="datetime-local"
+            value={formData.end_date}
+            onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
+          />
+        </div>
+      </div>
+
+      <div className="flex justify-end gap-2 pt-4">
+        <Button type="button" variant="outline" onClick={() => {
+          setIsCreateOpen(false);
+          setEditingExam(null);
+          resetForm();
+        }}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={createExam.isPending || updateExam.isPending}>
+          {editingExam ? "Update Exam" : "Create Exam"}
+        </Button>
+      </div>
+    </form>
+  );
+
+  return (
+    <DashboardLayout role="teacher" userName={profile?.full_name || "Teacher"} userSubtitle="Teacher">
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Exam Management</h1>
+            <p className="text-muted-foreground">Create and manage exams for your courses</p>
+          </div>
+          <Dialog open={isCreateOpen || !!editingExam} onOpenChange={(open) => {
+            if (!open) {
+              setIsCreateOpen(false);
+              setEditingExam(null);
+              resetForm();
+            } else {
+              setIsCreateOpen(true);
+            }
+          }}>
+            <DialogTrigger asChild>
+              <Button className="gap-2">
+                <Plus className="w-4 h-4" />
+                Create Exam
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>{editingExam ? "Edit Exam" : "Create New Exam"}</DialogTitle>
+                <DialogDescription>
+                  {editingExam ? "Update the exam details below" : "Fill in the details to create a new exam"}
+                </DialogDescription>
+              </DialogHeader>
+              <ExamForm />
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-primary/10">
+                  <FileText className="w-6 h-6 text-primary" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{exams.length}</p>
+                  <p className="text-sm text-muted-foreground">Total Exams</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-green-500/10">
+                  <Eye className="w-6 h-6 text-green-500" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{exams.filter((e: any) => e.status === "published").length}</p>
+                  <p className="text-sm text-muted-foreground">Published</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-yellow-500/10">
+                  <Edit className="w-6 h-6 text-yellow-500" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{exams.filter((e: any) => e.status === "draft").length}</p>
+                  <p className="text-sm text-muted-foreground">Drafts</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-blue-500/10">
+                  <Users className="w-6 h-6 text-blue-500" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">
+                    {exams.reduce((acc: number, e: any) => acc + (e.exam_submissions?.length || 0), 0)}
+                  </p>
+                  <p className="text-sm text-muted-foreground">Submissions</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Exams List */}
+        {isLoading ? (
+          <div className="flex justify-center py-12">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+          </div>
+        ) : exams.length === 0 ? (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <FileText className="w-12 h-12 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-semibold mb-2">No Exams Yet</h3>
+              <p className="text-muted-foreground text-center mb-4">
+                Create your first exam to get started
+              </p>
+              <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
+                <Plus className="w-4 h-4" />
+                Create Exam
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4">
+            {exams.map((exam: any) => (
+              <Card key={exam.id} className="hover:shadow-md transition-shadow">
+                <CardContent className="pt-6">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 mb-2">
+                        <h3 className="text-lg font-semibold">{exam.title}</h3>
+                        <Badge className={getStatusColor(exam.status)}>{exam.status}</Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground mb-3">{exam.courses?.title}</p>
+                      <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-4 h-4" />
+                          {exam.duration_minutes} mins
+                        </span>
+                        <span>Total: {exam.total_marks} marks</span>
+                        <span>Pass: {exam.passing_marks} marks</span>
+                        <span className="flex items-center gap-1">
+                          <Users className="w-4 h-4" />
+                          {exam.exam_submissions?.length || 0} submissions
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" asChild>
+                        <Link to={`/teacher/exams/${exam.id}/questions`}>
+                          <ClipboardList className="w-4 h-4 mr-1" />
+                          Questions
+                        </Link>
+                      </Button>
+                      <Button variant="outline" size="sm" asChild>
+                        <Link to={`/teacher/exams/${exam.id}/submissions`}>
+                          <Users className="w-4 h-4 mr-1" />
+                          Grade
+                        </Link>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => toggleExamStatus.mutate({
+                          id: exam.id,
+                          status: exam.status === "published" ? "draft" : "published"
+                        })}
+                      >
+                        {exam.status === "published" ? "Unpublish" : "Publish"}
+                      </Button>
+                      <Button variant="ghost" size="icon" onClick={() => handleEdit(exam)}>
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => {
+                          if (confirm("Are you sure you want to delete this exam?")) {
+                            deleteExam.mutate(exam.id);
+                          }
+                        }}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+    </DashboardLayout>
+  );
+};
+
+export default TeacherExams;

@@ -41,6 +41,7 @@ const navigationItems = {
   teacher: [
     { icon: LayoutDashboard, label: "Dashboard", href: "/teacher" },
     { icon: BookOpen, label: "My Courses", href: "/teacher/courses" },
+    { icon: ClipboardList, label: "Exams", href: "/teacher/exams" },
     { icon: Users, label: "Students", href: "/teacher/students" },
     { icon: UserCircle, label: "Profile", href: "/teacher/profile" },
   ],
