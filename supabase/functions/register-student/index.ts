@@ -72,7 +72,8 @@ Deno.serve(async (req) => {
 
     // 3. Create profile
     const { error: profileError } = await supabase.from("profiles").insert({
-      id: userId,
+      user_id: userId,
+      username: rollNumber,
       full_name: fullName,
       email,
       phone,
