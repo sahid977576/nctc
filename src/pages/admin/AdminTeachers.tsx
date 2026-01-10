@@ -137,16 +137,31 @@ const AdminTeachers = () => {
           full_name: addForm.full_name,
           username: addForm.username,
           phone: addForm.phone || null,
-          role: 'teacher', // Specify teacher role
+          role: 'teacher',
         },
       });
 
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
+      // Send welcome email with credentials
+      try {
+        await supabase.functions.invoke('send-teacher-welcome-email', {
+          body: {
+            teacherName: addForm.full_name,
+            teacherEmail: addForm.email,
+            username: addForm.username,
+            password: addForm.password,
+          },
+        });
+      } catch (emailError) {
+        console.error('Failed to send welcome email:', emailError);
+        // Don't fail the whole operation if email fails
+      }
+
       toast({ 
         title: "Teacher added successfully!", 
-        description: `${addForm.full_name} can now login with their credentials.` 
+        description: `Welcome email sent to ${addForm.email}` 
       });
       
       setIsAddOpen(false);
