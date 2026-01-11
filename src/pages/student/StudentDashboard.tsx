@@ -13,16 +13,24 @@ import {
   Play,
   Trophy,
   IndianRupee,
-  Loader2
+  Loader2,
+  Percent
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
+declare global {
+  interface Window {
+    Razorpay: any;
+  }
+}
+
 interface Course {
   id: string;
   title: string;
   price: number;
+  offer_price: number | null;
   duration_months: number;
 }
 
@@ -41,6 +49,23 @@ const StudentDashboard = () => {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [selectedCourse, setSelectedCourse] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [razorpayLoaded, setRazorpayLoaded] = useState(false);
+  const [processingPayment, setProcessingPayment] = useState(false);
+
+  // Load Razorpay script
+  useEffect(() => {
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => setRazorpayLoaded(true);
+    document.body.appendChild(script);
+
+    return () => {
+      if (document.body.contains(script)) {
+        document.body.removeChild(script);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!authLoading && !profile) {
@@ -58,7 +83,7 @@ const StudentDashboard = () => {
       // Fetch available courses
       const { data: coursesData } = await supabase
         .from("courses")
-        .select("id, title, price, duration_months")
+        .select("id, title, price, offer_price, duration_months")
         .eq("is_active", true);
 
       if (coursesData) {
@@ -72,7 +97,7 @@ const StudentDashboard = () => {
           .select(`
             id,
             status,
-            course:courses(id, title, price, duration_months)
+            course:courses(id, title, price, offer_price, duration_months)
           `)
           .eq("student_id", profile.id);
 
@@ -93,10 +118,45 @@ const StudentDashboard = () => {
     }
   };
 
+  const getEffectivePrice = (course: Course) => {
+    return course.offer_price !== null ? course.offer_price : course.price;
+  };
+
+  const getDiscountPercentage = (course: Course) => {
+    if (course.offer_price === null || course.offer_price >= course.price) return null;
+    return Math.round(((course.price - course.offer_price) / course.price) * 100);
+  };
+
   const handleEnroll = async () => {
     if (!selectedCourse || !profile?.id) return;
 
+    const course = courses.find(c => c.id === selectedCourse);
+    if (!course) return;
+
+    const effectivePrice = getEffectivePrice(course);
+
     try {
+      // For free courses, enroll directly as active
+      if (effectivePrice === 0) {
+        const { error } = await supabase.from("enrollments").insert({
+          student_id: profile.id,
+          course_id: selectedCourse,
+          status: "active",
+        });
+
+        if (error) throw error;
+
+        toast({
+          title: "Enrolled Successfully!",
+          description: "You can now start learning.",
+        });
+
+        fetchData();
+        setSelectedCourse("");
+        return;
+      }
+
+      // For paid courses, create pending enrollment
       const { error } = await supabase.from("enrollments").insert({
         student_id: profile.id,
         course_id: selectedCourse,
@@ -106,7 +166,7 @@ const StudentDashboard = () => {
       if (error) throw error;
 
       toast({
-        title: "Enrollment Successful!",
+        title: "Enrollment Created!",
         description: "Please complete the payment to activate your course.",
       });
 
@@ -118,6 +178,112 @@ const StudentDashboard = () => {
         description: error.message,
         variant: "destructive",
       });
+    }
+  };
+
+  const handlePayNow = async (enrollment: Enrollment) => {
+    if (!profile?.id || !razorpayLoaded) {
+      toast({
+        title: "Payment Not Ready",
+        description: "Please wait for payment gateway to load.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setProcessingPayment(true);
+    const effectivePrice = getEffectivePrice(enrollment.course);
+
+    try {
+      // Create payment record
+      const { error: paymentError } = await supabase
+        .from("payments")
+        .insert({
+          enrollment_id: enrollment.id,
+          amount: effectivePrice,
+          status: "pending",
+        });
+
+      if (paymentError) throw paymentError;
+
+      // Create Razorpay order
+      const { data: orderData, error: orderError } = await supabase.functions.invoke('create-razorpay-order', {
+        body: {
+          amount: effectivePrice,
+          enrollmentId: enrollment.id,
+        },
+      });
+
+      if (orderError) throw orderError;
+
+      // Open Razorpay checkout
+      const options = {
+        key: orderData.keyId,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: "NCTC",
+        description: `Enrollment for ${enrollment.course.title}`,
+        order_id: orderData.orderId,
+        handler: async (response: any) => {
+          try {
+            // Verify payment
+            const { error: verifyError } = await supabase.functions.invoke('verify-razorpay-payment', {
+              body: {
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                enrollment_id: enrollment.id,
+              },
+            });
+
+            if (verifyError) throw verifyError;
+
+            toast({
+              title: "Payment Successful!",
+              description: "Your enrollment is now active.",
+            });
+
+            fetchData();
+          } catch (error: any) {
+            console.error("Payment verification failed:", error);
+            toast({
+              title: "Payment verification failed",
+              description: error.message,
+              variant: "destructive",
+            });
+          }
+        },
+        prefill: {
+          name: profile.full_name,
+          email: profile.email,
+          contact: profile.phone || "",
+        },
+        theme: {
+          color: "#1e3a5f",
+        },
+        modal: {
+          ondismiss: () => {
+            setProcessingPayment(false);
+            toast({
+              title: "Payment cancelled",
+              description: "You can complete the payment later.",
+              variant: "destructive",
+            });
+          },
+        },
+      };
+
+      const razorpay = new window.Razorpay(options);
+      razorpay.open();
+    } catch (error: any) {
+      console.error("Error processing payment:", error);
+      toast({
+        title: "Payment failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setProcessingPayment(false);
     }
   };
 
@@ -134,7 +300,7 @@ const StudentDashboard = () => {
   }
 
   return (
-    <DashboardLayout 
+    <DashboardLayout
       role="student" 
       userName={profile?.full_name || "Student"} 
       userSubtitle={profile?.roll_number || ""}
@@ -249,11 +415,18 @@ const StudentDashboard = () => {
                 <div className="space-y-3">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Course Fee</span>
-                    <span className="font-medium">₹{activeEnrollment.course.price.toLocaleString()}</span>
+                    {activeEnrollment.course.offer_price !== null && activeEnrollment.course.offer_price < activeEnrollment.course.price ? (
+                      <div>
+                        <span className="text-muted-foreground line-through">₹{activeEnrollment.course.price.toLocaleString()}</span>
+                        <span className="font-medium ml-2">₹{activeEnrollment.course.offer_price.toLocaleString()}</span>
+                      </div>
+                    ) : (
+                      <span className="font-medium">₹{activeEnrollment.course.price.toLocaleString()}</span>
+                    )}
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Paid</span>
-                    <span className="font-medium text-success">₹{activeEnrollment.course.price.toLocaleString()}</span>
+                    <span className="font-medium text-success">₹{getEffectivePrice(activeEnrollment.course).toLocaleString()}</span>
                   </div>
                   <div className="border-t border-border pt-3 flex justify-between">
                     <span className="font-medium">Due Amount</span>
@@ -283,21 +456,46 @@ const StudentDashboard = () => {
                 </div>
 
                 <div className="space-y-3 mb-6">
-                  <div className="flex justify-between">
+                  <div className="flex justify-between items-center">
                     <span className="text-muted-foreground">Course Fee</span>
-                    <span className="font-medium">₹{pendingEnrollment.course.price.toLocaleString()}</span>
+                    {getDiscountPercentage(pendingEnrollment.course) ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground line-through">₹{pendingEnrollment.course.price.toLocaleString()}</span>
+                        <Badge className="bg-green-500/10 text-green-600 border-green-500/20">
+                          <Percent className="w-3 h-3 mr-1" />
+                          {getDiscountPercentage(pendingEnrollment.course)}% OFF
+                        </Badge>
+                      </div>
+                    ) : (
+                      <span className="font-medium">₹{pendingEnrollment.course.price.toLocaleString()}</span>
+                    )}
                   </div>
                   <div className="border-t border-border pt-3 flex justify-between">
                     <span className="font-medium">Total Payable</span>
                     <span className="font-display font-bold text-xl text-student-primary">
-                      ₹{pendingEnrollment.course.price.toLocaleString()}
+                      {getEffectivePrice(pendingEnrollment.course) === 0 ? "FREE" : `₹${getEffectivePrice(pendingEnrollment.course).toLocaleString()}`}
                     </span>
                   </div>
                 </div>
 
-                <Button variant="success" size="lg" className="w-full">
-                  <CreditCard className="w-5 h-5 mr-2" />
-                  Pay Now via Razorpay
+                <Button 
+                  variant="success" 
+                  size="lg" 
+                  className="w-full"
+                  onClick={() => handlePayNow(pendingEnrollment)}
+                  disabled={processingPayment}
+                >
+                  {processingPayment ? (
+                    <>
+                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard className="w-5 h-5 mr-2" />
+                      Pay Now via Razorpay
+                    </>
+                  )}
                 </Button>
 
                 <p className="text-xs text-center text-muted-foreground mt-4">
@@ -324,16 +522,27 @@ const StudentDashboard = () => {
                     <SelectValue placeholder="Choose a course to enroll" />
                   </SelectTrigger>
                   <SelectContent>
-                    {courses.map(course => (
-                      <SelectItem key={course.id} value={course.id}>
-                        <div className="flex items-center justify-between w-full">
-                          <span>{course.title}</span>
-                          <span className="text-muted-foreground ml-4">
-                            ₹{course.price.toLocaleString()}
-                          </span>
-                        </div>
-                      </SelectItem>
-                    ))}
+                    {courses.map(course => {
+                      const effectivePrice = getEffectivePrice(course);
+                      const discount = getDiscountPercentage(course);
+                      return (
+                        <SelectItem key={course.id} value={course.id}>
+                          <div className="flex items-center gap-2">
+                            <span>{course.title}</span>
+                            {discount ? (
+                              <>
+                                <span className="text-muted-foreground line-through text-sm">₹{course.price.toLocaleString()}</span>
+                                <span className="text-green-600 font-semibold">
+                                  {effectivePrice === 0 ? "FREE" : `₹${effectivePrice.toLocaleString()}`}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="text-muted-foreground">₹{course.price.toLocaleString()}</span>
+                            )}
+                          </div>
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>
@@ -346,36 +555,47 @@ const StudentDashboard = () => {
                       <h3 className="font-display font-bold text-lg">{selectedCourseData.title}</h3>
                       <p className="text-sm text-muted-foreground">Duration: {selectedCourseData.duration_months} months</p>
                     </div>
-                    <div className="w-12 h-12 rounded-xl bg-gradient-student flex items-center justify-center">
-                      <BookOpen className="w-6 h-6 text-primary-foreground" />
-                    </div>
+                    {getDiscountPercentage(selectedCourseData) && (
+                      <Badge className="bg-green-500 text-white">
+                        <Percent className="w-3 h-3 mr-1" />
+                        {getDiscountPercentage(selectedCourseData)}% OFF
+                      </Badge>
+                    )}
                   </div>
 
                   <div className="space-y-3 mb-6">
-                    <div className="flex justify-between">
+                    <div className="flex justify-between items-center">
                       <span className="text-muted-foreground">Course Fee</span>
-                      <span className="font-medium">₹{selectedCourseData.price.toLocaleString()}</span>
+                      {getDiscountPercentage(selectedCourseData) ? (
+                        <span className="text-muted-foreground line-through">₹{selectedCourseData.price.toLocaleString()}</span>
+                      ) : (
+                        <span className="font-medium">₹{selectedCourseData.price.toLocaleString()}</span>
+                      )}
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Registration</span>
-                      <span className="text-success font-medium">FREE</span>
-                    </div>
+                    {getDiscountPercentage(selectedCourseData) && (
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Discount</span>
+                        <span className="text-green-600 font-medium">-₹{(selectedCourseData.price - getEffectivePrice(selectedCourseData)).toLocaleString()}</span>
+                      </div>
+                    )}
                     <div className="border-t border-border pt-3 flex justify-between">
                       <span className="font-medium">Total Payable</span>
                       <span className="font-display font-bold text-xl text-student-primary">
-                        ₹{selectedCourseData.price.toLocaleString()}
+                        {getEffectivePrice(selectedCourseData) === 0 ? "FREE" : `₹${getEffectivePrice(selectedCourseData).toLocaleString()}`}
                       </span>
                     </div>
                   </div>
 
                   <Button variant="success" size="lg" className="w-full" onClick={handleEnroll}>
                     <CreditCard className="w-5 h-5 mr-2" />
-                    Enroll Now
+                    {getEffectivePrice(selectedCourseData) === 0 ? "Enroll for FREE" : "Enroll Now"}
                   </Button>
 
-                  <p className="text-xs text-center text-muted-foreground mt-4">
-                    <IndianRupee className="w-3 h-3 inline" /> Secure payment powered by Razorpay
-                  </p>
+                  {getEffectivePrice(selectedCourseData) > 0 && (
+                    <p className="text-xs text-center text-muted-foreground mt-4">
+                      <IndianRupee className="w-3 h-3 inline" /> Secure payment powered by Razorpay
+                    </p>
+                  )}
                 </div>
               )}
 

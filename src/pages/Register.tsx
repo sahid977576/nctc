@@ -13,6 +13,7 @@ interface Course {
   id: string;
   title: string;
   price: number;
+  offer_price: number | null;
 }
 
 const Register = () => {
@@ -32,7 +33,7 @@ const Register = () => {
 
   useEffect(() => {
     const fetchCourses = async () => {
-      const { data } = await supabase.from("courses").select("id, title, price");
+      const { data } = await supabase.from("courses").select("id, title, price, offer_price").eq("is_active", true);
       if (data) {
         setCourses(data);
       }
@@ -41,6 +42,15 @@ const Register = () => {
   }, []);
 
   const selectedCourse = courses.find(c => c.id === formData.course);
+  
+  const getEffectivePrice = (course: Course) => {
+    return course.offer_price !== null ? course.offer_price : course.price;
+  };
+  
+  const getDiscountPercentage = (course: Course) => {
+    if (course.offer_price === null || course.offer_price >= course.price) return null;
+    return Math.round(((course.price - course.offer_price) / course.price) * 100);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -202,18 +212,48 @@ const Register = () => {
                       <SelectValue placeholder="Choose a course" />
                     </SelectTrigger>
                     <SelectContent>
-                      {courses.map(course => (
-                        <SelectItem key={course.id} value={course.id}>
-                          {course.title} - ₹{course.price.toLocaleString()}
-                        </SelectItem>
-                      ))}
+                      {courses.map(course => {
+                        const effectivePrice = getEffectivePrice(course);
+                        const discount = getDiscountPercentage(course);
+                        return (
+                          <SelectItem key={course.id} value={course.id}>
+                            <div className="flex items-center gap-2">
+                              <span>{course.title}</span>
+                              {discount ? (
+                                <>
+                                  <span className="text-muted-foreground line-through text-sm">₹{course.price.toLocaleString()}</span>
+                                  <span className="text-green-600 font-semibold">
+                                    {effectivePrice === 0 ? "FREE" : `₹${effectivePrice.toLocaleString()}`}
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="text-muted-foreground">₹{course.price.toLocaleString()}</span>
+                              )}
+                            </div>
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                 </div>
                 {selectedCourse && (
-                  <p className="text-sm text-student-primary font-medium">
-                    Course Fee: ₹{selectedCourse.price.toLocaleString()}
-                  </p>
+                  <div className="text-sm">
+                    {getDiscountPercentage(selectedCourse) ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground line-through">₹{selectedCourse.price.toLocaleString()}</span>
+                        <span className="text-student-primary font-semibold">
+                          {getEffectivePrice(selectedCourse) === 0 ? "FREE" : `₹${getEffectivePrice(selectedCourse).toLocaleString()}`}
+                        </span>
+                        <span className="bg-green-500/10 text-green-600 text-xs px-2 py-0.5 rounded-full">
+                          {getDiscountPercentage(selectedCourse)}% OFF
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="text-student-primary font-medium">
+                        Course Fee: ₹{selectedCourse.price.toLocaleString()}
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
 
