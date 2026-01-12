@@ -146,6 +146,18 @@ const StudentCourses = () => {
           },
         });
 
+        // Send admin notification
+        await supabase.functions.invoke('send-admin-notification', {
+          body: {
+            type: "enrollment",
+            studentName: profile.full_name,
+            studentEmail: profile.email,
+            rollNumber: profile.roll_number,
+            courseName: course.title,
+            amount: 0,
+          },
+        });
+
         toast({
           title: "Enrollment successful!",
           description: `You have been enrolled in ${course.title} for FREE!`,

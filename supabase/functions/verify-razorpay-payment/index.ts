@@ -89,13 +89,20 @@ const handler = async (req: Request): Promise<Response> => {
       .from("enrollments")
       .select(`
         *,
-        student:profiles!enrollments_student_id_fkey(full_name, email),
-        course:courses!enrollments_course_id_fkey(title)
+        student:profiles!enrollments_student_id_fkey(full_name, email, roll_number),
+        course:courses!enrollments_course_id_fkey(title, price, offer_price)
       `)
       .eq("id", enrollment_id)
       .single();
 
-    // Send enrollment confirmation email
+    // Get payment amount
+    const { data: payment } = await supabase
+      .from("payments")
+      .select("amount")
+      .eq("enrollment_id", enrollment_id)
+      .single();
+
+    // Send enrollment confirmation email to student
     if (enrollment?.student?.email) {
       try {
         await fetch(`${supabaseUrl}/functions/v1/send-enrollment-email`, {
@@ -111,8 +118,31 @@ const handler = async (req: Request): Promise<Response> => {
             enrollmentDate: enrollment.enrollment_date,
           }),
         });
+        console.log("Enrollment email sent to student");
       } catch (emailError) {
         console.error("Failed to send enrollment email:", emailError);
+      }
+
+      // Send admin notification for enrollment
+      try {
+        await fetch(`${supabaseUrl}/functions/v1/send-admin-notification`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${supabaseServiceKey}`,
+          },
+          body: JSON.stringify({
+            type: "enrollment",
+            studentName: enrollment.student.full_name,
+            studentEmail: enrollment.student.email,
+            rollNumber: enrollment.student.roll_number,
+            courseName: enrollment.course.title,
+            amount: payment?.amount || enrollment.course.offer_price || enrollment.course.price,
+          }),
+        });
+        console.log("Admin notification sent for enrollment");
+      } catch (notifyError) {
+        console.error("Failed to send admin notification:", notifyError);
       }
     }
 

@@ -125,14 +125,16 @@ Deno.serve(async (req) => {
     }
 
     // 5. Create enrollment for students only
+    let courseName = "";
     if (role === 'student' && courseId) {
       const { data: courseData } = await supabase
         .from("courses")
-        .select("id")
+        .select("id, title")
         .eq("id", courseId)
         .maybeSingle();
 
       if (courseData) {
+        courseName = courseData.title;
         const { error: enrollError } = await supabase.from("enrollments").insert({
           student_id: profileId,
           course_id: courseId,
@@ -142,6 +144,51 @@ Deno.serve(async (req) => {
         if (enrollError) {
           console.error("Enrollment error:", enrollError);
         }
+      }
+    }
+
+    // 6. Send welcome email for students
+    if (role === 'student' && rollNumber) {
+      try {
+        await fetch(`${supabaseUrl}/functions/v1/send-student-welcome-email`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${supabaseServiceKey}`,
+          },
+          body: JSON.stringify({
+            studentName: fullName,
+            studentEmail: email,
+            rollNumber: rollNumber,
+            courseName: courseName,
+          }),
+        });
+        console.log("Student welcome email sent");
+      } catch (emailError) {
+        console.error("Failed to send student welcome email:", emailError);
+      }
+    }
+
+    // 7. Send admin notification for student registration
+    if (role === 'student') {
+      try {
+        await fetch(`${supabaseUrl}/functions/v1/send-admin-notification`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${supabaseServiceKey}`,
+          },
+          body: JSON.stringify({
+            type: "student_registration",
+            studentName: fullName,
+            studentEmail: email,
+            rollNumber: rollNumber,
+            courseName: courseName,
+          }),
+        });
+        console.log("Admin notification sent for student registration");
+      } catch (notifyError) {
+        console.error("Failed to send admin notification:", notifyError);
       }
     }
 

@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
               </div>
               
               <div style="text-align: center; margin: 30px 0;">
-                <a href="${Deno.env.get("SUPABASE_URL")?.replace('.supabase.co', '.lovable.app') || '#'}/login" 
+                <a href="https://mzcucgeaigmwxeyxvwwm.lovableproject.com/login" 
                    style="display: inline-block; background: linear-gradient(135deg, #1e3a5f 0%, #2d5a87 100%); color: #ffffff; text-decoration: none; padding: 14px 35px; border-radius: 8px; font-size: 16px; font-weight: 600; box-shadow: 0 4px 15px rgba(30,58,95,0.3);">
                   Login to Portal
                 </a>
