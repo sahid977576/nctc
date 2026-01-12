@@ -74,9 +74,9 @@ Deno.serve(async (req) => {
       throw new Error("Failed to generate reset token");
     }
 
-    // Get the app URL from environment or construct it
-    const appUrl = Deno.env.get("APP_URL") || `https://${Deno.env.get("SUPABASE_PROJECT_REF")}.lovable.app`;
-    const resetLink = `${appUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
+    // Get the app URL from the request origin header
+    const origin = req.headers.get("origin") || "https://mzcucgeaigmwxeyxvwwm.lovableproject.com";
+    const resetLink = `${origin}/reset-password?token=${encodeURIComponent(resetToken)}`;
 
     // Send reset email via Resend
     const emailResponse = await resend.emails.send({
