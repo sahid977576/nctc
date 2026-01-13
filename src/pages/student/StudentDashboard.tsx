@@ -90,14 +90,14 @@ const StudentDashboard = () => {
         setCourses(coursesData);
       }
 
-      // Fetch student's enrollments
+      // Fetch student's enrollments - use explicit FK to avoid ambiguity
       if (profile?.id) {
         const { data: enrollmentsData } = await supabase
           .from("enrollments")
           .select(`
             id,
             status,
-            course:courses(id, title, price, offer_price, duration_months)
+            course:courses!enrollments_course_id_fkey(id, title, price, offer_price, duration_months)
           `)
           .eq("student_id", profile.id);
 
