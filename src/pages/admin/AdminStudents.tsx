@@ -8,10 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Search, Eye, Edit, Trash2 } from "lucide-react";
+import { Users, Search, Eye, Edit, Trash2, BookOpen } from "lucide-react";
 
 interface Student {
   id: string;
@@ -22,10 +23,27 @@ interface Student {
   user_id: string;
 }
 
+interface Enrollment {
+  id: string;
+  status: string;
+  enrollment_date: string;
+  student: {
+    id: string;
+    full_name: string;
+    email: string | null;
+    roll_number: string | null;
+  };
+  course: {
+    id: string;
+    title: string;
+  };
+}
+
 const AdminStudents = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
   const [students, setStudents] = useState<Student[]>([]);
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
@@ -36,6 +54,7 @@ const AdminStudents = () => {
 
   useEffect(() => {
     fetchStudents();
+    fetchEnrollments();
   }, []);
 
   const fetchStudents = async () => {
@@ -61,6 +80,21 @@ const AdminStudents = () => {
     
     if (profileData) setStudents(profileData);
     setIsLoading(false);
+  };
+
+  const fetchEnrollments = async () => {
+    const { data } = await supabase
+      .from("enrollments")
+      .select(`
+        id,
+        status,
+        enrollment_date,
+        student:profiles!enrollments_student_id_fkey (id, full_name, email, roll_number),
+        course:courses!enrollments_course_id_fkey (id, title)
+      `)
+      .order("created_at", { ascending: false });
+    
+    if (data) setEnrollments(data as unknown as Enrollment[]);
   };
 
   const handleView = (student: Student) => {
@@ -131,13 +165,26 @@ const AdminStudents = () => {
     s.email?.toLowerCase().includes(search.toLowerCase())
   );
 
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "active":
+        return <Badge className="bg-green-500/10 text-green-600 border-green-500/20">Active</Badge>;
+      case "completed":
+        return <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20">Completed</Badge>;
+      case "pending_payment":
+        return <Badge className="bg-yellow-500/10 text-yellow-600 border-yellow-500/20">Pending Payment</Badge>;
+      default:
+        return <Badge variant="secondary">{status}</Badge>;
+    }
+  };
+
   return (
     <DashboardLayout role="admin" userName={profile?.full_name || "Admin"}>
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-display font-bold">Students Management</h1>
-            <p className="text-muted-foreground">Manage all registered students</p>
+            <p className="text-muted-foreground">Manage all registered students and enrollments</p>
           </div>
         </div>
 
@@ -148,45 +195,90 @@ const AdminStudents = () => {
           </div>
         </div>
 
-        <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2"><Users className="w-5 h-5" />All Students ({filteredStudents.length})</CardTitle></CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>
-            ) : filteredStudents.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">No students found</div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Roll No</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Phone</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredStudents.map((student) => (
-                    <TableRow key={student.id}>
-                      <TableCell className="font-mono">{student.roll_number || "N/A"}</TableCell>
-                      <TableCell className="font-medium">{student.full_name}</TableCell>
-                      <TableCell>{student.email || "N/A"}</TableCell>
-                      <TableCell>{student.phone || "N/A"}</TableCell>
-                      <TableCell><Badge className="bg-green-500/10 text-green-600">Active</Badge></TableCell>
-                      <TableCell className="text-right space-x-1">
-                        <Button variant="ghost" size="sm" onClick={() => handleView(student)}><Eye className="w-4 h-4" /></Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleEditOpen(student)}><Edit className="w-4 h-4" /></Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleDeleteOpen(student)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
+        <Tabs defaultValue="students" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="students">All Students ({filteredStudents.length})</TabsTrigger>
+            <TabsTrigger value="enrollments">Enrolled Students ({enrollments.length})</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="students">
+            <Card>
+              <CardHeader><CardTitle className="flex items-center gap-2"><Users className="w-5 h-5" />All Students ({filteredStudents.length})</CardTitle></CardHeader>
+              <CardContent>
+                {isLoading ? (
+                  <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>
+                ) : filteredStudents.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">No students found</div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Roll No</TableHead>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Phone</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredStudents.map((student) => (
+                        <TableRow key={student.id}>
+                          <TableCell className="font-mono">{student.roll_number || "N/A"}</TableCell>
+                          <TableCell className="font-medium">{student.full_name}</TableCell>
+                          <TableCell>{student.email || "N/A"}</TableCell>
+                          <TableCell>{student.phone || "N/A"}</TableCell>
+                          <TableCell><Badge className="bg-green-500/10 text-green-600">Active</Badge></TableCell>
+                          <TableCell className="text-right space-x-1">
+                            <Button variant="ghost" size="sm" onClick={() => handleView(student)}><Eye className="w-4 h-4" /></Button>
+                            <Button variant="ghost" size="sm" onClick={() => handleEditOpen(student)}><Edit className="w-4 h-4" /></Button>
+                            <Button variant="ghost" size="sm" onClick={() => handleDeleteOpen(student)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="enrollments">
+            <Card>
+              <CardHeader><CardTitle className="flex items-center gap-2"><BookOpen className="w-5 h-5" />Enrolled Students ({enrollments.length})</CardTitle></CardHeader>
+              <CardContent>
+                {enrollments.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">No enrollments found</div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Roll No</TableHead>
+                        <TableHead>Student Name</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Course</TableHead>
+                        <TableHead>Enrollment Date</TableHead>
+                        <TableHead>Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {enrollments.map((enrollment) => (
+                        <TableRow key={enrollment.id}>
+                          <TableCell className="font-mono">{enrollment.student?.roll_number || "N/A"}</TableCell>
+                          <TableCell className="font-medium">{enrollment.student?.full_name || "N/A"}</TableCell>
+                          <TableCell>{enrollment.student?.email || "N/A"}</TableCell>
+                          <TableCell>{enrollment.course?.title || "N/A"}</TableCell>
+                          <TableCell>{new Date(enrollment.enrollment_date).toLocaleDateString()}</TableCell>
+                          <TableCell>{getStatusBadge(enrollment.status)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
 
         {/* View Dialog */}
         <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>

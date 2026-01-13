@@ -70,14 +70,14 @@ const StudentCourses = () => {
 
   const fetchData = async () => {
     try {
-      // Fetch enrollments with course details
+      // Fetch enrollments with course details - use explicit FK to avoid ambiguity
       const { data: enrollmentData } = await supabase
         .from("enrollments")
         .select(`
           id,
           status,
           enrollment_date,
-          course:courses (id, title, description, duration_months, price, offer_price)
+          course:courses!enrollments_course_id_fkey (id, title, description, duration_months, price, offer_price)
         `)
         .eq("student_id", profile!.id);
 
