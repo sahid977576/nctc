@@ -1,14 +1,237 @@
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Settings, Bell, Shield, Building } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { Settings, Bell, Shield, Building, Loader2, Key } from "lucide-react";
+
+interface InstituteSettings {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+}
+
+interface NotificationSettings {
+  emailNotifications: boolean;
+  smsNotifications: boolean;
+  paymentAlerts: boolean;
+  enrollmentAlerts: boolean;
+}
 
 const AdminSettings = () => {
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
+  const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({ current: "", new: "", confirm: "" });
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  const [instituteSettings, setInstituteSettings] = useState<InstituteSettings>({
+    name: "National Computer Training Centre",
+    email: "info@nctc.edu",
+    phone: "+91 9876543210",
+    address: "123 Education Street",
+  });
+
+  const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>({
+    emailNotifications: true,
+    smsNotifications: true,
+    paymentAlerts: true,
+    enrollmentAlerts: false,
+  });
+
+  const [securitySettings, setSecuritySettings] = useState({
+    twoFactorEnabled: false,
+  });
+
+  useEffect(() => {
+    loadSettings();
+  }, []);
+
+  const loadSettings = async () => {
+    setIsLoading(true);
+    try {
+      // Load institute settings
+      const { data: instituteData } = await supabase
+        .from("payment_settings")
+        .select("setting_key, setting_value")
+        .in("setting_key", ["institute_name", "institute_email", "institute_phone", "institute_address"]);
+
+      if (instituteData) {
+        const settings = { ...instituteSettings };
+        instituteData.forEach((item) => {
+          if (item.setting_key === "institute_name") settings.name = item.setting_value;
+          if (item.setting_key === "institute_email") settings.email = item.setting_value;
+          if (item.setting_key === "institute_phone") settings.phone = item.setting_value;
+          if (item.setting_key === "institute_address") settings.address = item.setting_value;
+        });
+        setInstituteSettings(settings);
+      }
+
+      // Load notification settings
+      const { data: notifData } = await supabase
+        .from("payment_settings")
+        .select("setting_key, setting_value")
+        .in("setting_key", ["notif_email", "notif_sms", "notif_payment", "notif_enrollment"]);
+
+      if (notifData) {
+        const settings = { ...notificationSettings };
+        notifData.forEach((item) => {
+          if (item.setting_key === "notif_email") settings.emailNotifications = item.setting_value === "true";
+          if (item.setting_key === "notif_sms") settings.smsNotifications = item.setting_value === "true";
+          if (item.setting_key === "notif_payment") settings.paymentAlerts = item.setting_value === "true";
+          if (item.setting_key === "notif_enrollment") settings.enrollmentAlerts = item.setting_value === "true";
+        });
+        setNotificationSettings(settings);
+      }
+
+      // Load security settings
+      const { data: securityData } = await supabase
+        .from("payment_settings")
+        .select("setting_key, setting_value")
+        .eq("setting_key", "two_factor_enabled");
+
+      if (securityData && securityData.length > 0) {
+        setSecuritySettings({ twoFactorEnabled: securityData[0].setting_value === "true" });
+      }
+    } catch (error) {
+      console.error("Error loading settings:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const saveSetting = async (key: string, value: string) => {
+    const { data: existing } = await supabase
+      .from("payment_settings")
+      .select("id")
+      .eq("setting_key", key)
+      .single();
+
+    if (existing) {
+      await supabase
+        .from("payment_settings")
+        .update({ setting_value: value })
+        .eq("setting_key", key);
+    } else {
+      await supabase
+        .from("payment_settings")
+        .insert({ setting_key: key, setting_value: value });
+    }
+  };
+
+  const handleSaveInstitute = async () => {
+    setIsSaving(true);
+    try {
+      await Promise.all([
+        saveSetting("institute_name", instituteSettings.name),
+        saveSetting("institute_email", instituteSettings.email),
+        saveSetting("institute_phone", instituteSettings.phone),
+        saveSetting("institute_address", instituteSettings.address),
+      ]);
+
+      toast({
+        title: "Settings saved",
+        description: "Institute settings have been updated successfully.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error saving settings",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleNotificationChange = async (key: keyof NotificationSettings, value: boolean) => {
+    const newSettings = { ...notificationSettings, [key]: value };
+    setNotificationSettings(newSettings);
+
+    try {
+      const settingKeyMap: Record<string, string> = {
+        emailNotifications: "notif_email",
+        smsNotifications: "notif_sms",
+        paymentAlerts: "notif_payment",
+        enrollmentAlerts: "notif_enrollment",
+      };
+      await saveSetting(settingKeyMap[key], value.toString());
+      toast({ title: "Notification setting updated" });
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handleSecurityChange = async (enabled: boolean) => {
+    setSecuritySettings({ twoFactorEnabled: enabled });
+
+    try {
+      await saveSetting("two_factor_enabled", enabled.toString());
+      toast({
+        title: enabled ? "Two-Factor Authentication Enabled" : "Two-Factor Authentication Disabled",
+        description: enabled 
+          ? "Your account is now more secure with 2FA." 
+          : "Two-factor authentication has been disabled.",
+      });
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (passwordForm.new !== passwordForm.confirm) {
+      toast({ title: "Error", description: "New passwords don't match", variant: "destructive" });
+      return;
+    }
+
+    if (passwordForm.new.length < 6) {
+      toast({ title: "Error", description: "Password must be at least 6 characters", variant: "destructive" });
+      return;
+    }
+
+    setIsChangingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({
+        password: passwordForm.new
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Password changed",
+        description: "Your password has been updated successfully.",
+      });
+      setIsPasswordDialogOpen(false);
+      setPasswordForm({ current: "", new: "", confirm: "" });
+    } catch (error: any) {
+      toast({
+        title: "Error changing password",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsChangingPassword(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <DashboardLayout role="admin" userName={profile?.full_name || "Admin"}>
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="w-8 h-8 animate-spin" />
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout role="admin" userName={profile?.full_name || "Admin"}>
@@ -17,38 +240,140 @@ const AdminSettings = () => {
 
         <div className="grid gap-6">
           <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Building className="w-5 h-5" />Institute Settings</CardTitle><CardDescription>Configure your institute details</CardDescription></CardHeader>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Building className="w-5 h-5" />
+                Institute Settings
+              </CardTitle>
+              <CardDescription>Configure your institute details</CardDescription>
+            </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid md:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Institute Name</Label><Input defaultValue="National Computer Training Centre" /></div>
-                <div className="space-y-2"><Label>Contact Email</Label><Input defaultValue="info@nctc.edu" /></div>
-                <div className="space-y-2"><Label>Contact Phone</Label><Input defaultValue="+91 9876543210" /></div>
-                <div className="space-y-2"><Label>Address</Label><Input defaultValue="123 Education Street" /></div>
+                <div className="space-y-2">
+                  <Label>Institute Name</Label>
+                  <Input
+                    value={instituteSettings.name}
+                    onChange={(e) => setInstituteSettings({ ...instituteSettings, name: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Contact Email</Label>
+                  <Input
+                    value={instituteSettings.email}
+                    onChange={(e) => setInstituteSettings({ ...instituteSettings, email: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Contact Phone</Label>
+                  <Input
+                    value={instituteSettings.phone}
+                    onChange={(e) => setInstituteSettings({ ...instituteSettings, phone: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Address</Label>
+                  <Input
+                    value={instituteSettings.address}
+                    onChange={(e) => setInstituteSettings({ ...instituteSettings, address: e.target.value })}
+                  />
+                </div>
               </div>
-              <Button>Save Changes</Button>
+              <Button onClick={handleSaveInstitute} disabled={isSaving}>
+                {isSaving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                Save Changes
+              </Button>
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Bell className="w-5 h-5" />Notifications</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Bell className="w-5 h-5" />
+                Notifications
+              </CardTitle>
+            </CardHeader>
             <CardContent className="space-y-4">
-              {["Email Notifications", "SMS Notifications", "Payment Alerts", "New Enrollment Alerts"].map((item, i) => (
-                <div key={i} className="flex items-center justify-between p-4 border rounded-lg">
-                  <span className="font-medium">{item}</span>
-                  <Switch defaultChecked={i < 3} />
+              {[
+                { key: "emailNotifications" as const, label: "Email Notifications" },
+                { key: "smsNotifications" as const, label: "SMS Notifications" },
+                { key: "paymentAlerts" as const, label: "Payment Alerts" },
+                { key: "enrollmentAlerts" as const, label: "New Enrollment Alerts" },
+              ].map((item) => (
+                <div key={item.key} className="flex items-center justify-between p-4 border rounded-lg">
+                  <span className="font-medium">{item.label}</span>
+                  <Switch
+                    checked={notificationSettings[item.key]}
+                    onCheckedChange={(checked) => handleNotificationChange(item.key, checked)}
+                  />
                 </div>
               ))}
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Shield className="w-5 h-5" />Security</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Shield className="w-5 h-5" />
+                Security
+              </CardTitle>
+            </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between p-4 border rounded-lg">
-                <div><h4 className="font-medium">Two-Factor Authentication</h4><p className="text-sm text-muted-foreground">Add extra security</p></div>
-                <Switch />
+                <div>
+                  <h4 className="font-medium">Two-Factor Authentication</h4>
+                  <p className="text-sm text-muted-foreground">Add extra security to your account</p>
+                </div>
+                <Switch
+                  checked={securitySettings.twoFactorEnabled}
+                  onCheckedChange={handleSecurityChange}
+                />
               </div>
-              <Button variant="outline">Change Password</Button>
+
+              <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="outline" className="w-full sm:w-auto">
+                    <Key className="w-4 h-4 mr-2" />
+                    Change Password
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Change Password</DialogTitle>
+                    <DialogDescription>
+                      Enter your new password below
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                      <Label>New Password</Label>
+                      <Input
+                        type="password"
+                        value={passwordForm.new}
+                        onChange={(e) => setPasswordForm({ ...passwordForm, new: e.target.value })}
+                        placeholder="Enter new password"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Confirm New Password</Label>
+                      <Input
+                        type="password"
+                        value={passwordForm.confirm}
+                        onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })}
+                        placeholder="Confirm new password"
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsPasswordDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button onClick={handleChangePassword} disabled={isChangingPassword}>
+                      {isChangingPassword && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                      Change Password
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </CardContent>
           </Card>
         </div>

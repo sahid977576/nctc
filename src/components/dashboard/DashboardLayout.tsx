@@ -1,6 +1,8 @@
 import { ReactNode, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
   GraduationCap, 
   LayoutDashboard, 
@@ -21,7 +23,8 @@ import {
   TrendingUp,
   Layers,
   Receipt,
-  ImageIcon
+  ImageIcon,
+  Video
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +44,7 @@ const navigationItems = {
     { icon: Award, label: "Certificates", href: "/admin/certificates" },
     { icon: FileText, label: "Cert. Templates", href: "/admin/certificates/templates" },
     { icon: CreditCard, label: "Payments", href: "/admin/payments" },
+    { icon: Video, label: "Live Classes", href: "/admin/live-classes" },
     { icon: ImageIcon, label: "Avatars", href: "/admin/avatars" },
     { icon: Settings, label: "Settings", href: "/admin/settings" },
   ],
@@ -50,6 +54,7 @@ const navigationItems = {
     { icon: Layers, label: "Modules", href: "/teacher/modules" },
     { icon: ClipboardList, label: "Exams", href: "/teacher/exams" },
     { icon: Award, label: "Certificates", href: "/teacher/certificates" },
+    { icon: Video, label: "Live Classes", href: "/teacher/live-classes" },
     { icon: Users, label: "Students", href: "/teacher/students" },
     { icon: UserCircle, label: "Profile", href: "/teacher/profile" },
   ],
@@ -59,6 +64,7 @@ const navigationItems = {
     { icon: TrendingUp, label: "Progress", href: "/student/progress" },
     { icon: ClipboardList, label: "Exams", href: "/student/exams" },
     { icon: BarChart3, label: "Results", href: "/student/results" },
+    { icon: Video, label: "Live Classes", href: "/student/live-classes" },
     { icon: Award, label: "Certificates", href: "/student/certificates" },
     { icon: CreditCard, label: "Payments", href: "/student/payments" },
     { icon: Receipt, label: "Payment History", href: "/student/payment-history" },
@@ -199,10 +205,42 @@ const DashboardLayout = ({ children, role, userName, userSubtitle }: DashboardLa
           </div>
 
           <div className="flex items-center gap-4">
-            <button className="relative p-2 rounded-lg hover:bg-accent transition-colors">
-              <Bell className="w-5 h-5" />
-              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-destructive" />
-            </button>
+            <Popover>
+              <PopoverTrigger asChild>
+                <button className="relative p-2 rounded-lg hover:bg-accent transition-colors">
+                  <Bell className="w-5 h-5" />
+                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-destructive" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80 p-0">
+                <div className="p-4 border-b">
+                  <h3 className="font-semibold">Notifications</h3>
+                  <p className="text-sm text-muted-foreground">Stay updated with latest activities</p>
+                </div>
+                <ScrollArea className="h-72">
+                  <div className="p-4 space-y-3">
+                    <div className="p-3 rounded-lg bg-muted/50 hover:bg-muted cursor-pointer transition-colors">
+                      <p className="text-sm font-medium">Welcome to NCTC!</p>
+                      <p className="text-xs text-muted-foreground mt-1">Your account is now active</p>
+                      <p className="text-xs text-muted-foreground mt-2">Just now</p>
+                    </div>
+                    <div className="p-3 rounded-lg hover:bg-muted cursor-pointer transition-colors">
+                      <p className="text-sm font-medium">New Course Available</p>
+                      <p className="text-xs text-muted-foreground mt-1">Check out our latest course offerings</p>
+                      <p className="text-xs text-muted-foreground mt-2">1 hour ago</p>
+                    </div>
+                    <div className="p-3 rounded-lg hover:bg-muted cursor-pointer transition-colors">
+                      <p className="text-sm font-medium">System Update</p>
+                      <p className="text-xs text-muted-foreground mt-1">New features have been added</p>
+                      <p className="text-xs text-muted-foreground mt-2">2 hours ago</p>
+                    </div>
+                  </div>
+                </ScrollArea>
+                <div className="p-3 border-t">
+                  <Button variant="ghost" className="w-full text-sm">View all notifications</Button>
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
         </header>
 
