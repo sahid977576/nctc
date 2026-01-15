@@ -36,22 +36,22 @@ const AdminCertificates = () => {
   const [bulkGrade, setBulkGrade] = useState("");
   const [sendEmail, setSendEmail] = useState(true);
 
-  // Fetch all courses
+  // Fetch ALL courses (not filtered by is_active) for admin
   const { data: courses = [] } = useQuery({
-    queryKey: ["all-courses"],
+    queryKey: ["all-courses-admin"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("courses")
-        .select("*, profiles:teacher_id (full_name)")
-        .eq("is_active", true);
+        .select("id, title, teacher_id, profiles:teacher_id (full_name)")
+        .order("title");
       if (error) throw error;
-      return data;
+      return data || [];
     },
   });
 
-  // Fetch eligible students for selected course
-  const { data: eligibleStudents = [] } = useQuery({
-    queryKey: ["eligible-students-admin", selectedCourse],
+  // Fetch ALL enrolled students for selected course (not just eligible)
+  const { data: enrolledStudents = [] } = useQuery({
+    queryKey: ["enrolled-students-admin", selectedCourse],
     queryFn: async () => {
       if (!selectedCourse) return [];
       
@@ -61,10 +61,10 @@ const AdminCertificates = () => {
           student_id,
           profiles:student_id (id, full_name, email, roll_number)
         `)
-        .eq("course_id", selectedCourse)
-        .eq("status", "active");
+        .eq("course_id", selectedCourse);
       if (error) throw error;
 
+      // Filter out already certified students
       const { data: existingCerts } = await supabase
         .from("certificates")
         .select("student_id")
@@ -74,7 +74,7 @@ const AdminCertificates = () => {
       const certifiedStudentIds = new Set(existingCerts?.map(c => c.student_id) || []);
 
       return enrollments
-        .filter((e: any) => !certifiedStudentIds.has(e.student_id))
+        .filter((e: any) => e.profiles && !certifiedStudentIds.has(e.student_id))
         .map((e: any) => e.profiles);
     },
     enabled: !!selectedCourse,
@@ -125,7 +125,7 @@ const AdminCertificates = () => {
       const { data: certNum, error: numError } = await supabase.rpc("generate_certificate_number");
       if (numError) throw numError;
 
-      const student = eligibleStudents.find((s: any) => s.id === selectedStudent);
+      const student = enrolledStudents.find((s: any) => s.id === selectedStudent);
       const course = courses.find((c: any) => c.id === selectedCourse);
 
       const { error } = await supabase.from("certificates").insert({
@@ -155,7 +155,7 @@ const AdminCertificates = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-certificates"] });
-      queryClient.invalidateQueries({ queryKey: ["eligible-students-admin"] });
+      queryClient.invalidateQueries({ queryKey: ["enrolled-students-admin"] });
       setIsIssueOpen(false);
       resetForm();
       toast({ title: "Certificate issued successfully!", description: sendEmail ? "Email notification sent." : undefined });
@@ -168,14 +168,14 @@ const AdminCertificates = () => {
   // Bulk issue certificates mutation
   const bulkIssueCertificates = useMutation({
     mutationFn: async () => {
-      if (!selectedCourse || eligibleStudents.length === 0) {
-        throw new Error("No eligible students to certify");
+      if (!selectedCourse || enrolledStudents.length === 0) {
+        throw new Error("No students to certify");
       }
 
       const course = courses.find((c: any) => c.id === selectedCourse);
       let successCount = 0;
 
-      for (const student of eligibleStudents) {
+      for (const student of enrolledStudents) {
         try {
           const { data: certNum, error: numError } = await supabase.rpc("generate_certificate_number");
           if (numError) continue;
@@ -214,7 +214,7 @@ const AdminCertificates = () => {
     },
     onSuccess: (count) => {
       queryClient.invalidateQueries({ queryKey: ["admin-certificates"] });
-      queryClient.invalidateQueries({ queryKey: ["eligible-students-admin"] });
+      queryClient.invalidateQueries({ queryKey: ["enrolled-students-admin"] });
       setIsBulkOpen(false);
       setSelectedCourse("");
       setBulkGrade("");
@@ -334,11 +334,11 @@ const AdminCertificates = () => {
                   Bulk Issue
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="z-[200]">
                 <DialogHeader>
                   <DialogTitle>Bulk Issue Certificates</DialogTitle>
                   <DialogDescription>
-                    Issue certificates to all eligible students in a course at once
+                    Issue certificates to all enrolled students in a course at once
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 pt-4">
@@ -348,7 +348,7 @@ const AdminCertificates = () => {
                       <SelectTrigger>
                         <SelectValue placeholder="Select course" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="z-[300]">
                         {courses.map((course: any) => (
                           <SelectItem key={course.id} value={course.id}>
                             {course.title} {course.profiles?.full_name && `(${course.profiles.full_name})`}
@@ -362,13 +362,13 @@ const AdminCertificates = () => {
                     <div className="p-4 rounded-lg bg-muted">
                       <div className="flex items-center gap-2 text-sm">
                         <Users className="w-4 h-4 text-primary" />
-                        <span className="font-medium">{eligibleStudents.length}</span>
-                        <span className="text-muted-foreground">eligible student{eligibleStudents.length !== 1 ? "s" : ""} found</span>
+                        <span className="font-medium">{enrolledStudents.length}</span>
+                        <span className="text-muted-foreground">enrolled student{enrolledStudents.length !== 1 ? "s" : ""} found</span>
                       </div>
-                      {eligibleStudents.length > 0 && (
+                      {enrolledStudents.length > 0 && (
                         <div className="mt-2 text-xs text-muted-foreground">
-                          {eligibleStudents.slice(0, 3).map((s: any) => s.full_name).join(", ")}
-                          {eligibleStudents.length > 3 && ` and ${eligibleStudents.length - 3} more...`}
+                          {enrolledStudents.slice(0, 3).map((s: any) => s.full_name).join(", ")}
+                          {enrolledStudents.length > 3 && ` and ${enrolledStudents.length - 3} more...`}
                         </div>
                       )}
                     </div>
@@ -380,7 +380,7 @@ const AdminCertificates = () => {
                       <SelectTrigger>
                         <SelectValue placeholder="Select grade (optional)" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="z-[300]">
                         <SelectItem value="A+">A+</SelectItem>
                         <SelectItem value="A">A</SelectItem>
                         <SelectItem value="B+">B+</SelectItem>
@@ -413,7 +413,7 @@ const AdminCertificates = () => {
                     </Button>
                     <Button
                       onClick={() => bulkIssueCertificates.mutate()}
-                      disabled={!selectedCourse || eligibleStudents.length === 0 || bulkIssueCertificates.isPending}
+                      disabled={!selectedCourse || enrolledStudents.length === 0 || bulkIssueCertificates.isPending}
                     >
                       {bulkIssueCertificates.isPending ? (
                         <>
@@ -423,7 +423,7 @@ const AdminCertificates = () => {
                       ) : (
                         <>
                           <Award className="w-4 h-4 mr-2" />
-                          Issue {eligibleStudents.length} Certificate{eligibleStudents.length !== 1 ? "s" : ""}
+                          Issue {enrolledStudents.length} Certificate{enrolledStudents.length !== 1 ? "s" : ""}
                         </>
                       )}
                     </Button>
@@ -440,7 +440,7 @@ const AdminCertificates = () => {
                   Issue Certificate
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="z-[200]">
                 <DialogHeader>
                   <DialogTitle>Issue New Certificate</DialogTitle>
                   <DialogDescription>
@@ -457,12 +457,18 @@ const AdminCertificates = () => {
                       <SelectTrigger>
                         <SelectValue placeholder="Select course" />
                       </SelectTrigger>
-                      <SelectContent>
-                        {courses.map((course: any) => (
-                          <SelectItem key={course.id} value={course.id}>
-                            {course.title} {course.profiles?.full_name && `(${course.profiles.full_name})`}
-                          </SelectItem>
-                        ))}
+                      <SelectContent className="z-[300]">
+                        {courses.length === 0 ? (
+                          <div className="p-2 text-sm text-muted-foreground text-center">
+                            No courses available
+                          </div>
+                        ) : (
+                          courses.map((course: any) => (
+                            <SelectItem key={course.id} value={course.id}>
+                              {course.title} {course.profiles?.full_name && `(${course.profiles.full_name})`}
+                            </SelectItem>
+                          ))
+                        )}
                       </SelectContent>
                     </Select>
                   </div>
@@ -473,13 +479,13 @@ const AdminCertificates = () => {
                       <SelectTrigger>
                         <SelectValue placeholder={selectedCourse ? "Select student" : "Select course first"} />
                       </SelectTrigger>
-                      <SelectContent>
-                        {eligibleStudents.length === 0 ? (
+                      <SelectContent className="z-[300]">
+                        {enrolledStudents.length === 0 ? (
                           <div className="p-2 text-sm text-muted-foreground text-center">
-                            No eligible students found
+                            No enrolled students found for this course
                           </div>
                         ) : (
-                          eligibleStudents.map((student: any) => (
+                          enrolledStudents.map((student: any) => (
                             <SelectItem key={student.id} value={student.id}>
                               {student.full_name} ({student.roll_number || student.email})
                             </SelectItem>
@@ -496,7 +502,7 @@ const AdminCertificates = () => {
                         <SelectTrigger>
                           <SelectValue placeholder="Select grade" />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent className="z-[300]">
                           <SelectItem value="A+">A+</SelectItem>
                           <SelectItem value="A">A</SelectItem>
                           <SelectItem value="B+">B+</SelectItem>
@@ -552,8 +558,8 @@ const AdminCertificates = () => {
           </div>
         </div>
 
-        {/* Stats */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-4">
@@ -575,7 +581,7 @@ const AdminCertificates = () => {
                 </div>
                 <div>
                   <p className="text-2xl font-bold">{stats.issued}</p>
-                  <p className="text-sm text-muted-foreground">Active</p>
+                  <p className="text-sm text-muted-foreground">Issued</p>
                 </div>
               </div>
             </CardContent>
@@ -608,22 +614,24 @@ const AdminCertificates = () => {
           </Card>
         </div>
 
-        {/* Search */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Search by student name, certificate number, or course..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10"
-          />
+        {/* Search and Tabs */}
+        <div className="flex flex-col sm:flex-row gap-4">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by student name, certificate number, or course..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10"
+            />
+          </div>
         </div>
 
-        {/* Certificates Table with Tabs */}
         <Tabs value={selectedTab} onValueChange={setSelectedTab}>
           <TabsList>
             <TabsTrigger value="issued">Issued ({stats.issued})</TabsTrigger>
             <TabsTrigger value="revoked">Revoked ({stats.revoked})</TabsTrigger>
+            <TabsTrigger value="pending">Pending ({stats.pending})</TabsTrigger>
             <TabsTrigger value="all">All ({stats.total})</TabsTrigger>
           </TabsList>
 
@@ -637,12 +645,8 @@ const AdminCertificates = () => {
                 <CardContent className="flex flex-col items-center justify-center py-12">
                   <Award className="w-12 h-12 text-muted-foreground mb-4" />
                   <h3 className="text-lg font-semibold mb-2">No Certificates Found</h3>
-                  <p className="text-muted-foreground text-center mb-4">
-                    {selectedTab === "issued" 
-                      ? "No issued certificates yet. Start by issuing one!"
-                      : selectedTab === "revoked"
-                      ? "No revoked certificates."
-                      : "No certificates found matching your search."}
+                  <p className="text-muted-foreground text-center">
+                    {selectedTab === "all" ? "No certificates have been issued yet." : `No ${selectedTab} certificates found.`}
                   </p>
                 </CardContent>
               </Card>
@@ -650,9 +654,7 @@ const AdminCertificates = () => {
               <Card>
                 <CardHeader>
                   <CardTitle>Certificates</CardTitle>
-                  <CardDescription>
-                    {filteredCertificates.length} certificate{filteredCertificates.length !== 1 ? "s" : ""} found
-                  </CardDescription>
+                  <CardDescription>{filteredCertificates.length} certificate(s) found</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <Table>
@@ -664,7 +666,7 @@ const AdminCertificates = () => {
                         <TableHead>Grade</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead>Issue Date</TableHead>
-                        <TableHead>Actions</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -684,11 +686,7 @@ const AdminCertificates = () => {
                           </TableCell>
                           <TableCell>{cert.courses?.title}</TableCell>
                           <TableCell>
-                            {cert.grade ? (
-                              <Badge variant="outline">{cert.grade}</Badge>
-                            ) : (
-                              "-"
-                            )}
+                            {cert.grade ? <Badge variant="outline">{cert.grade}</Badge> : "-"}
                           </TableCell>
                           <TableCell>{getStatusBadge(cert.status)}</TableCell>
                           <TableCell>
@@ -697,73 +695,64 @@ const AdminCertificates = () => {
                               {format(new Date(cert.issue_date), "PP")}
                             </div>
                           </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-1">
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button variant="ghost" size="icon" onClick={() => handleDownload(cert)}>
+                                <Download className="w-4 h-4" />
+                              </Button>
                               {cert.status === "issued" && (
-                                <>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => handleDownload(cert)}
-                                    title="Download PDF"
-                                  >
-                                    <Download className="w-4 h-4" />
-                                  </Button>
-                                  <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                      <Button variant="ghost" size="icon" className="text-orange-500" title="Revoke">
-                                        <Ban className="w-4 h-4" />
-                                      </Button>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                      <AlertDialogHeader>
-                                        <AlertDialogTitle>Revoke Certificate?</AlertDialogTitle>
-                                        <AlertDialogDescription>
-                                          This will revoke the certificate for {cert.profiles?.full_name}.
-                                          Please provide a reason for revocation.
-                                        </AlertDialogDescription>
-                                      </AlertDialogHeader>
-                                      <div className="py-4">
-                                        <Label>Reason for revocation</Label>
-                                        <Textarea
-                                          value={revokeReason}
-                                          onChange={(e) => setRevokeReason(e.target.value)}
-                                          placeholder="Enter reason..."
-                                          className="mt-2"
-                                        />
-                                      </div>
-                                      <AlertDialogFooter>
-                                        <AlertDialogCancel onClick={() => setRevokeReason("")}>Cancel</AlertDialogCancel>
-                                        <AlertDialogAction
-                                          className="bg-orange-500 hover:bg-orange-600"
-                                          onClick={() => revokeCertificate.mutate({ certId: cert.id, reason: revokeReason })}
-                                          disabled={!revokeReason.trim()}
-                                        >
-                                          Revoke Certificate
-                                        </AlertDialogAction>
-                                      </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                  </AlertDialog>
-                                </>
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="text-orange-500">
+                                      <Ban className="w-4 h-4" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>Revoke Certificate</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                        Are you sure you want to revoke this certificate? This action cannot be undone.
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <div className="py-4">
+                                      <Label>Reason for revocation</Label>
+                                      <Textarea
+                                        placeholder="Enter reason..."
+                                        value={revokeReason}
+                                        onChange={(e) => setRevokeReason(e.target.value)}
+                                        className="mt-2"
+                                      />
+                                    </div>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel onClick={() => setRevokeReason("")}>Cancel</AlertDialogCancel>
+                                      <AlertDialogAction
+                                        onClick={() => revokeCertificate.mutate({ certId: cert.id, reason: revokeReason })}
+                                        className="bg-orange-500 hover:bg-orange-600"
+                                      >
+                                        Revoke
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
                               )}
                               <AlertDialog>
                                 <AlertDialogTrigger asChild>
-                                  <Button variant="ghost" size="icon" className="text-destructive" title="Delete">
+                                  <Button variant="ghost" size="icon" className="text-red-500">
                                     <Trash2 className="w-4 h-4" />
                                   </Button>
                                 </AlertDialogTrigger>
                                 <AlertDialogContent>
                                   <AlertDialogHeader>
-                                    <AlertDialogTitle>Delete Certificate?</AlertDialogTitle>
+                                    <AlertDialogTitle>Delete Certificate</AlertDialogTitle>
                                     <AlertDialogDescription>
-                                      This will permanently delete this certificate. This action cannot be undone.
+                                      Are you sure you want to permanently delete this certificate? This action cannot be undone.
                                     </AlertDialogDescription>
                                   </AlertDialogHeader>
                                   <AlertDialogFooter>
                                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                                     <AlertDialogAction
-                                      className="bg-destructive hover:bg-destructive/90"
                                       onClick={() => deleteCertificate.mutate(cert.id)}
+                                      className="bg-red-500 hover:bg-red-600"
                                     >
                                       Delete
                                     </AlertDialogAction>

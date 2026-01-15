@@ -50,14 +50,17 @@ const StudentProgress = () => {
 
   const fetchProgress = async () => {
     try {
-      // Get enrolled courses
+      // Get enrolled courses - use explicit FK
       const { data: enrollments } = await supabase
         .from("enrollments")
-        .select("course_id, course:courses(id, title, description)")
+        .select("course_id, course:courses!enrollments_course_id_fkey(id, title, description)")
         .eq("student_id", profile?.id)
-        .eq("status", "active");
+        .in("status", ["active", "pending_payment"]);
 
-      if (!enrollments) return;
+      if (!enrollments || enrollments.length === 0) {
+        setIsLoading(false);
+        return;
+      }
 
       const courseProgressData: CourseProgress[] = [];
 

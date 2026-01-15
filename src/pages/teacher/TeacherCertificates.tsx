@@ -12,8 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Award, Plus, Search, User, BookOpen, Calendar, CheckCircle } from "lucide-react";
+import { Award, Plus, Search, User, BookOpen, Calendar, CheckCircle, Download } from "lucide-react";
 import { format } from "date-fns";
+import { generateCertificatePDF } from "@/lib/generateCertificatePDF";
 
 const TeacherCertificates = () => {
   const { profile } = useAuth();
@@ -42,13 +43,13 @@ const TeacherCertificates = () => {
     enabled: !!profile?.id,
   });
 
-  // Fetch eligible students (enrolled + passed exams in selected course)
-  const { data: eligibleStudents = [] } = useQuery({
-    queryKey: ["eligible-students", selectedCourse],
+  // Fetch enrolled students for selected course (show all enrolled, not just those who passed exams)
+  const { data: enrolledStudents = [] } = useQuery({
+    queryKey: ["enrolled-students-teacher", selectedCourse],
     queryFn: async () => {
       if (!selectedCourse) return [];
       
-      // Get enrollments for the course
+      // Get all enrollments for the course
       const { data: enrollments, error } = await supabase
         .from("enrollments")
         .select(`
@@ -70,7 +71,7 @@ const TeacherCertificates = () => {
 
       // Filter out already certified students
       return enrollments
-        .filter((e: any) => !certifiedStudentIds.has(e.student_id))
+        .filter((e: any) => e.profiles && !certifiedStudentIds.has(e.student_id))
         .map((e: any) => e.profiles);
     },
     enabled: !!selectedCourse,
@@ -88,7 +89,7 @@ const TeacherCertificates = () => {
         .from("certificates")
         .select(`
           *,
-          courses (title),
+          courses (title, duration_months),
           profiles:student_id (full_name, email, roll_number)
         `)
         .in("course_id", courseIds)
@@ -120,7 +121,7 @@ const TeacherCertificates = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["teacher-certificates"] });
-      queryClient.invalidateQueries({ queryKey: ["eligible-students"] });
+      queryClient.invalidateQueries({ queryKey: ["enrolled-students-teacher"] });
       setIsIssueOpen(false);
       resetForm();
       toast({ title: "Certificate issued successfully!" });
@@ -135,6 +136,19 @@ const TeacherCertificates = () => {
     setSelectedStudent("");
     setGrade("");
     setFinalScore("");
+  };
+
+  const handleDownload = async (cert: any) => {
+    await generateCertificatePDF({
+      studentName: cert.profiles?.full_name || "Student",
+      courseName: cert.courses?.title || "Course",
+      courseDuration: cert.courses?.duration_months,
+      certificateNumber: cert.certificate_number,
+      issueDate: cert.issue_date,
+      grade: cert.grade,
+      finalScore: cert.final_score,
+      rollNumber: cert.profiles?.roll_number,
+    });
   };
 
   const filteredCertificates = certificates.filter((cert: any) =>
@@ -168,7 +182,7 @@ const TeacherCertificates = () => {
                 Issue Certificate
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="z-[200]">
               <DialogHeader>
                 <DialogTitle>Issue New Certificate</DialogTitle>
                 <DialogDescription>
@@ -185,7 +199,7 @@ const TeacherCertificates = () => {
                     <SelectTrigger>
                       <SelectValue placeholder="Select course" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="z-[300]">
                       {courses.length === 0 ? (
                         <div className="p-2 text-sm text-muted-foreground text-center">
                           No courses assigned to you. Contact admin.
@@ -205,13 +219,13 @@ const TeacherCertificates = () => {
                     <SelectTrigger>
                       <SelectValue placeholder={selectedCourse ? "Select student" : "Select course first"} />
                     </SelectTrigger>
-                    <SelectContent>
-                      {eligibleStudents.length === 0 ? (
+                    <SelectContent className="z-[300]">
+                      {enrolledStudents.length === 0 ? (
                         <div className="p-2 text-sm text-muted-foreground text-center">
-                          No eligible students found
+                          No enrolled students found for this course
                         </div>
                       ) : (
-                        eligibleStudents.map((student: any) => (
+                        enrolledStudents.map((student: any) => (
                           <SelectItem key={student.id} value={student.id}>
                             {student.full_name} ({student.roll_number || student.email})
                           </SelectItem>
@@ -228,7 +242,7 @@ const TeacherCertificates = () => {
                       <SelectTrigger>
                         <SelectValue placeholder="Select grade" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="z-[300]">
                         <SelectItem value="A+">A+</SelectItem>
                         <SelectItem value="A">A</SelectItem>
                         <SelectItem value="B+">B+</SelectItem>
@@ -362,6 +376,7 @@ const TeacherCertificates = () => {
                     <TableHead>Grade</TableHead>
                     <TableHead>Score</TableHead>
                     <TableHead>Issue Date</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -395,6 +410,11 @@ const TeacherCertificates = () => {
                           <Calendar className="w-3 h-3" />
                           {format(new Date(cert.issue_date), "PP")}
                         </div>
+                      </TableCell>
+                      <TableCell>
+                        <Button variant="ghost" size="icon" onClick={() => handleDownload(cert)}>
+                          <Download className="w-4 h-4" />
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}

@@ -11,8 +11,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Clock, FileText, Users, Edit, Trash2, Eye, ClipboardList } from "lucide-react";
+import { Plus, Clock, FileText, Users, Edit, Trash2, Eye, ClipboardList, CheckCircle, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 
@@ -131,15 +132,15 @@ const TeacherExams = () => {
     },
   });
 
-  // Publish/unpublish exam mutation
+  // Publish/unpublish/close exam mutation
   const toggleExamStatus = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: "draft" | "published" | "closed" }) => {
       const { error } = await supabase.from("exams").update({ status }).eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_, { status }) => {
       queryClient.invalidateQueries({ queryKey: ["teacher-exams"] });
-      toast({ title: "Exam status updated!" });
+      toast({ title: `Exam ${status === "closed" ? "completed" : status}!` });
     },
   });
 
@@ -207,7 +208,7 @@ const TeacherExams = () => {
             <SelectTrigger>
               <SelectValue placeholder="Select course" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="z-[300]">
               {courses.length === 0 ? (
                 <div className="p-2 text-sm text-muted-foreground text-center">
                   No courses assigned to you. Contact admin.
@@ -329,7 +330,7 @@ const TeacherExams = () => {
                 Create Exam
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto z-[200]">
               <DialogHeader>
                 <DialogTitle>{editingExam ? "Edit Exam" : "Create New Exam"}</DialogTitle>
                 <DialogDescription>
@@ -443,7 +444,7 @@ const TeacherExams = () => {
                         </span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <Button variant="outline" size="sm" asChild>
                         <Link to={`/teacher/exams/${exam.id}/questions`}>
                           <ClipboardList className="w-4 h-4 mr-1" />
@@ -456,31 +457,92 @@ const TeacherExams = () => {
                           Grade
                         </Link>
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => toggleExamStatus.mutate({
-                          id: exam.id,
-                          status: exam.status === "published" ? "draft" : "published"
-                        })}
-                      >
-                        {exam.status === "published" ? "Unpublish" : "Publish"}
-                      </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleEdit(exam)}>
-                        <Edit className="w-4 h-4" />
-                      </Button>
+                      
+                      {/* Publish/Draft Toggle */}
+                      {exam.status !== "closed" && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => toggleExamStatus.mutate({
+                            id: exam.id,
+                            status: exam.status === "published" ? "draft" : "published"
+                          })}
+                        >
+                          {exam.status === "published" ? (
+                            <>
+                              <XCircle className="w-4 h-4 mr-1" />
+                              Unpublish
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="w-4 h-4 mr-1" />
+                              Publish
+                            </>
+                          )}
+                        </Button>
+                      )}
+
+                      {/* Complete Exam Button */}
+                      {exam.status === "published" && (
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="outline" size="sm" className="text-orange-600 border-orange-600 hover:bg-orange-50">
+                              <CheckCircle className="w-4 h-4 mr-1" />
+                              Complete
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Complete Exam</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Are you sure you want to mark this exam as complete? Students will no longer be able to take or submit this exam.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => toggleExamStatus.mutate({ id: exam.id, status: "closed" })}
+                                className="bg-orange-600 hover:bg-orange-700"
+                              >
+                                Complete Exam
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      )}
+                      
                       <Button
                         variant="ghost"
-                        size="icon"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => {
-                          if (confirm("Are you sure you want to delete this exam?")) {
-                            deleteExam.mutate(exam.id);
-                          }
-                        }}
+                        size="sm"
+                        onClick={() => handleEdit(exam)}
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Edit className="w-4 h-4" />
                       </Button>
+                      
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="ghost" size="sm" className="text-red-500">
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete Exam</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              Are you sure you want to delete this exam? All questions and submissions will also be deleted. This action cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => deleteExam.mutate(exam.id)}
+                              className="bg-red-500 hover:bg-red-600"
+                            >
+                              Delete
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
                     </div>
                   </div>
                 </CardContent>

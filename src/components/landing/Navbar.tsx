@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
+import nctcLogo from "@/assets/nctc-logo.png";
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -12,9 +13,7 @@ const Navbar = () => {
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-hero flex items-center justify-center shadow-md group-hover:shadow-glow transition-shadow duration-300">
-              <GraduationCap className="w-6 h-6 text-primary-foreground" />
-            </div>
+            <img src={nctcLogo} alt="NCTC Logo" className="w-10 h-10 rounded-xl object-cover shadow-md group-hover:shadow-glow transition-shadow duration-300" />
             <div className="flex flex-col">
               <span className="font-display font-bold text-lg leading-tight text-foreground">
                 NCTC

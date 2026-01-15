@@ -388,7 +388,7 @@ const StudentDashboard = () => {
                 </div>
 
                 {/* Continue Learning Button */}
-                <Button variant="student" size="lg" className="w-full">
+                <Button variant="student" size="lg" className="w-full" onClick={() => navigate(`/student/courses/${activeEnrollment.course.id}/lessons`)}>
                   <Play className="w-5 h-5 mr-2" />
                   Start Learning
                 </Button>
