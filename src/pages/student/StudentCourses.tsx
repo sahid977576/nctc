@@ -446,7 +446,9 @@ const StudentCourses = () => {
                                   Continue Learning
                                 </Link>
                               </Button>
-                              <Button size="sm" variant="outline" className="flex-1">View Details</Button>
+                              <Button size="sm" variant="outline" className="flex-1" asChild>
+                                <Link to={`/student/courses/${enrollment.course.id}/lessons`}>View Details</Link>
+                              </Button>
                             </>
                           ) : (
                             <Button 
