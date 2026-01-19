@@ -1,0 +1,242 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useToast } from "@/hooks/use-toast";
+import { Video, Plus, Calendar, Clock, Users, Trash2, Play, XCircle } from "lucide-react";
+import { format } from "date-fns";
+
+const AdminLiveClasses = () => {
+  const { profile } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [isOpen, setIsOpen] = useState(false);
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    course_id: "",
+    scheduled_at: "",
+    duration_minutes: 60,
+    meeting_url: "",
+  });
+
+  const { data: courses = [] } = useQuery({
+    queryKey: ["courses-for-live"],
+    queryFn: async () => {
+      const { data } = await supabase.from("courses").select("id, title").eq("is_active", true);
+      return data || [];
+    },
+  });
+
+  const { data: liveClasses = [], isLoading } = useQuery({
+    queryKey: ["admin-live-classes"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("live_classes")
+        .select("*, courses(title), host:host_id(full_name)")
+        .order("scheduled_at", { ascending: false });
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
+  const createClass = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("live_classes").insert({
+        ...form,
+        host_id: profile?.id,
+        course_id: form.course_id || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-live-classes"] });
+      setIsOpen(false);
+      setForm({ title: "", description: "", course_id: "", scheduled_at: "", duration_minutes: 60, meeting_url: "" });
+      toast({ title: "Live class scheduled!" });
+    },
+    onError: (err: any) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+
+  const updateStatus = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      const { error } = await supabase.from("live_classes").update({ status }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-live-classes"] });
+      toast({ title: "Status updated!" });
+    },
+  });
+
+  const deleteClass = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("live_classes").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-live-classes"] });
+      toast({ title: "Live class deleted" });
+    },
+  });
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "live": return <Badge className="bg-green-500">Live Now</Badge>;
+      case "completed": return <Badge variant="secondary">Completed</Badge>;
+      case "cancelled": return <Badge variant="destructive">Cancelled</Badge>;
+      default: return <Badge variant="outline">Scheduled</Badge>;
+    }
+  };
+
+  return (
+    <DashboardLayout role="admin" userName={profile?.full_name || "Admin"}>
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-2xl font-bold">Live Classes</h1>
+            <p className="text-muted-foreground">Manage and schedule live video classes</p>
+          </div>
+          <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+              <Button><Plus className="w-4 h-4 mr-2" />Schedule Class</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Schedule Live Class</DialogTitle>
+                <DialogDescription>Create a new live video session</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 pt-4">
+                <div className="space-y-2">
+                  <Label>Title *</Label>
+                  <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Class title" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Description</Label>
+                  <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What will be covered?" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Course (optional)</Label>
+                  <Select value={form.course_id} onValueChange={(v) => setForm({ ...form, course_id: v })}>
+                    <SelectTrigger><SelectValue placeholder="Select course" /></SelectTrigger>
+                    <SelectContent>
+                      {courses.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Date & Time *</Label>
+                    <Input type="datetime-local" value={form.scheduled_at} onChange={(e) => setForm({ ...form, scheduled_at: e.target.value })} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Duration (min)</Label>
+                    <Input type="number" value={form.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: parseInt(e.target.value) })} />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label>Meeting URL (Zoom, Meet, etc.)</Label>
+                  <Input value={form.meeting_url} onChange={(e) => setForm({ ...form, meeting_url: e.target.value })} placeholder="https://zoom.us/j/..." />
+                </div>
+                <div className="flex justify-end gap-2 pt-4">
+                  <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
+                  <Button onClick={() => createClass.mutate()} disabled={!form.title || !form.scheduled_at}>Schedule</Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Classes</CardTitle></CardHeader>
+            <CardContent><div className="text-2xl font-bold">{liveClasses.length}</div></CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Scheduled</CardTitle></CardHeader>
+            <CardContent><div className="text-2xl font-bold text-blue-600">{liveClasses.filter((c: any) => c.status === "scheduled").length}</div></CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Live Now</CardTitle></CardHeader>
+            <CardContent><div className="text-2xl font-bold text-green-600">{liveClasses.filter((c: any) => c.status === "live").length}</div></CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Completed</CardTitle></CardHeader>
+            <CardContent><div className="text-2xl font-bold text-gray-600">{liveClasses.filter((c: any) => c.status === "completed").length}</div></CardContent>
+          </Card>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>All Live Classes</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>
+            ) : liveClasses.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <Video className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                <p>No live classes scheduled yet</p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Course</TableHead>
+                    <TableHead>Host</TableHead>
+                    <TableHead>Scheduled</TableHead>
+                    <TableHead>Duration</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {liveClasses.map((lc: any) => (
+                    <TableRow key={lc.id}>
+                      <TableCell className="font-medium">{lc.title}</TableCell>
+                      <TableCell>{lc.courses?.title || "-"}</TableCell>
+                      <TableCell>{lc.host?.full_name || "-"}</TableCell>
+                      <TableCell>{format(new Date(lc.scheduled_at), "MMM d, yyyy h:mm a")}</TableCell>
+                      <TableCell>{lc.duration_minutes} min</TableCell>
+                      <TableCell>{getStatusBadge(lc.status)}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1">
+                          {lc.status === "scheduled" && (
+                            <Button size="sm" variant="outline" onClick={() => updateStatus.mutate({ id: lc.id, status: "live" })}>
+                              <Play className="w-3 h-3 mr-1" />Start
+                            </Button>
+                          )}
+                          {lc.status === "live" && (
+                            <Button size="sm" variant="outline" onClick={() => updateStatus.mutate({ id: lc.id, status: "completed" })}>
+                              End
+                            </Button>
+                          )}
+                          <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteClass.mutate(lc.id)}>
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </DashboardLayout>
+  );
+};
+
+export default AdminLiveClasses;

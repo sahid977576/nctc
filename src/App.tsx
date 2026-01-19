@@ -20,6 +20,7 @@ import AdminPayments from "./pages/admin/AdminPayments";
 import AdminPaymentSettings from "./pages/admin/AdminPaymentSettings";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminAvatars from "./pages/admin/AdminAvatars";
+import AdminLiveClasses from "./pages/admin/AdminLiveClasses";
 // Student pages
 import StudentDashboard from "./pages/student/StudentDashboard";
 import StudentCourses from "./pages/student/StudentCourses";
@@ -31,6 +32,7 @@ import StudentCertificates from "./pages/student/StudentCertificates";
 import StudentProgress from "./pages/student/StudentProgress";
 import StudentLessonViewer from "./pages/student/StudentLessonViewer";
 import StudentPaymentHistory from "./pages/student/StudentPaymentHistory";
+import StudentLiveClasses from "./pages/student/StudentLiveClasses";
 // Teacher pages
 import TeacherDashboard from "./pages/teacher/TeacherDashboard";
 import TeacherCourses from "./pages/teacher/TeacherCourses";
@@ -41,6 +43,7 @@ import TeacherExamQuestions from "./pages/teacher/TeacherExamQuestions";
 import TeacherExamSubmissions from "./pages/teacher/TeacherExamSubmissions";
 import TeacherCertificates from "./pages/teacher/TeacherCertificates";
 import TeacherModules from "./pages/teacher/TeacherModules";
+import TeacherLiveClasses from "./pages/teacher/TeacherLiveClasses";
 import VerifyCertificate from "./pages/VerifyCertificate";
 import NotFound from "./pages/NotFound";
 
@@ -71,6 +74,7 @@ const App = () => (
             <Route path="/admin/payments/settings" element={<AdminPaymentSettings />} />
             <Route path="/admin/avatars" element={<AdminAvatars />} />
             <Route path="/admin/settings" element={<AdminSettings />} />
+            <Route path="/admin/live-classes" element={<AdminLiveClasses />} />
             {/* Student Routes */}
             <Route path="/student" element={<StudentDashboard />} />
             <Route path="/student/courses" element={<StudentCourses />} />
@@ -83,6 +87,7 @@ const App = () => (
             <Route path="/student/courses/:courseId/lessons/:lessonId" element={<StudentLessonViewer />} />
             <Route path="/student/courses/:courseId/lessons" element={<StudentLessonViewer />} />
             <Route path="/student/payment-history" element={<StudentPaymentHistory />} />
+            <Route path="/student/live-classes" element={<StudentLiveClasses />} />
             {/* Teacher Routes */}
             <Route path="/teacher" element={<TeacherDashboard />} />
             <Route path="/teacher/courses" element={<TeacherCourses />} />
@@ -93,6 +98,7 @@ const App = () => (
             <Route path="/teacher/exams/:examId/submissions" element={<TeacherExamSubmissions />} />
             <Route path="/teacher/certificates" element={<TeacherCertificates />} />
             <Route path="/teacher/modules" element={<TeacherModules />} />
+            <Route path="/teacher/live-classes" element={<TeacherLiveClasses />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
