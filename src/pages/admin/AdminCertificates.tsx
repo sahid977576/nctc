@@ -40,12 +40,32 @@ const AdminCertificates = () => {
   const { data: courses = [] } = useQuery({
     queryKey: ["all-courses-admin"],
     queryFn: async () => {
-      const { data, error } = await supabase
+      // First get all courses
+      const { data: coursesData, error: coursesError } = await supabase
         .from("courses")
-        .select("id, title, teacher_id, profiles:teacher_id (full_name)")
+        .select("id, title, teacher_id")
         .order("title");
-      if (error) throw error;
-      return data || [];
+      if (coursesError) throw coursesError;
+      
+      // Then get teacher names if needed
+      const teacherIds = coursesData?.filter(c => c.teacher_id).map(c => c.teacher_id) || [];
+      let teacherMap: Record<string, string> = {};
+      
+      if (teacherIds.length > 0) {
+        const { data: teachers } = await supabase
+          .from("profiles")
+          .select("id, full_name")
+          .in("id", teacherIds);
+        
+        teachers?.forEach(t => {
+          teacherMap[t.id] = t.full_name;
+        });
+      }
+      
+      return (coursesData || []).map(course => ({
+        ...course,
+        teacher_name: course.teacher_id ? teacherMap[course.teacher_id] : null
+      }));
     },
   });
 
@@ -55,14 +75,23 @@ const AdminCertificates = () => {
     queryFn: async () => {
       if (!selectedCourse) return [];
       
-      const { data: enrollments, error } = await supabase
+      // Get all enrollments for this course
+      const { data: enrollments, error: enrollError } = await supabase
         .from("enrollments")
-        .select(`
-          student_id,
-          profiles:student_id (id, full_name, email, roll_number)
-        `)
+        .select("student_id")
         .eq("course_id", selectedCourse);
-      if (error) throw error;
+      if (enrollError) throw enrollError;
+      
+      if (!enrollments || enrollments.length === 0) return [];
+      
+      const studentIds = enrollments.map(e => e.student_id);
+      
+      // Get student profiles
+      const { data: students, error: studentsError } = await supabase
+        .from("profiles")
+        .select("id, full_name, email, roll_number")
+        .in("id", studentIds);
+      if (studentsError) throw studentsError;
 
       // Filter out already certified students
       const { data: existingCerts } = await supabase
@@ -73,9 +102,7 @@ const AdminCertificates = () => {
 
       const certifiedStudentIds = new Set(existingCerts?.map(c => c.student_id) || []);
 
-      return enrollments
-        .filter((e: any) => e.profiles && !certifiedStudentIds.has(e.student_id))
-        .map((e: any) => e.profiles);
+      return (students || []).filter(s => !certifiedStudentIds.has(s.id));
     },
     enabled: !!selectedCourse,
   });
@@ -351,7 +378,7 @@ const AdminCertificates = () => {
                       <SelectContent className="z-[300]">
                         {courses.map((course: any) => (
                           <SelectItem key={course.id} value={course.id}>
-                            {course.title} {course.profiles?.full_name && `(${course.profiles.full_name})`}
+                            {course.title} {course.teacher_name && `(${course.teacher_name})`}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -465,7 +492,7 @@ const AdminCertificates = () => {
                         ) : (
                           courses.map((course: any) => (
                             <SelectItem key={course.id} value={course.id}>
-                              {course.title} {course.profiles?.full_name && `(${course.profiles.full_name})`}
+                              {course.title} {course.teacher_name && `(${course.teacher_name})`}
                             </SelectItem>
                           ))
                         )}
