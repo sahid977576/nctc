@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { useToast } from "@/hooks/use-toast";
-import { BookOpen, Plus, Trash2, Edit2, GripVertical, Play, Clock, FileText } from "lucide-react";
+import { BookOpen, Plus, Trash2, Edit2, GripVertical, Play, Clock, FileText, Upload, X, Video } from "lucide-react";
 
 interface Lesson {
   id: string;
@@ -43,6 +43,7 @@ interface Course {
 const TeacherModules = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const [modules, setModules] = useState<Module[]>([]);
@@ -52,6 +53,9 @@ const TeacherModules = () => {
   const [editingModule, setEditingModule] = useState<Module | null>(null);
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [currentModuleId, setCurrentModuleId] = useState<string>("");
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
 
   const [moduleForm, setModuleForm] = useState({ title: "", description: "", is_published: false });
   const [lessonForm, setLessonForm] = useState({
@@ -136,12 +140,77 @@ const TeacherModules = () => {
     }
   };
 
+  const handleVideoUpload = async (file: File): Promise<string | null> => {
+    try {
+      setIsUploading(true);
+      setUploadProgress(0);
+      
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+      const filePath = `${profile?.id}/${fileName}`;
+      
+      const { data, error } = await supabase.storage
+        .from('lesson-videos')
+        .upload(filePath, file, {
+          cacheControl: '3600',
+          upsert: false,
+        });
+      
+      if (error) throw error;
+      
+      const { data: urlData } = supabase.storage
+        .from('lesson-videos')
+        .getPublicUrl(filePath);
+      
+      setUploadProgress(100);
+      return urlData.publicUrl;
+    } catch (error: any) {
+      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+      return null;
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 500 * 1024 * 1024) { // 500MB limit
+        toast({ title: "File too large", description: "Maximum file size is 500MB", variant: "destructive" });
+        return;
+      }
+      setVideoFile(file);
+    }
+  };
+
+  const removeVideo = () => {
+    setVideoFile(null);
+    setLessonForm({ ...lessonForm, video_url: "" });
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
   const handleSaveLesson = async () => {
     try {
+      let videoUrl = lessonForm.video_url;
+      
+      // Upload new video if selected
+      if (videoFile) {
+        const uploadedUrl = await handleVideoUpload(videoFile);
+        if (uploadedUrl) {
+          videoUrl = uploadedUrl;
+        } else {
+          return; // Upload failed
+        }
+      }
+      
+      const lessonData = { ...lessonForm, video_url: videoUrl };
+      
       if (editingLesson) {
         await supabase
           .from("lessons")
-          .update(lessonForm)
+          .update(lessonData)
           .eq("id", editingLesson.id);
         toast({ title: "Lesson updated!" });
       } else {
@@ -150,7 +219,7 @@ const TeacherModules = () => {
         await supabase
           .from("lessons")
           .insert({
-            ...lessonForm,
+            ...lessonData,
             module_id: currentModuleId,
             lesson_order: maxOrder + 1,
           });
@@ -158,6 +227,7 @@ const TeacherModules = () => {
       }
       setIsLessonDialogOpen(false);
       setEditingLesson(null);
+      setVideoFile(null);
       setLessonForm({ title: "", content: "", video_url: "", duration_minutes: 10, is_published: false });
       fetchModules();
     } catch (error: any) {
@@ -188,6 +258,7 @@ const TeacherModules = () => {
   const openEditLesson = (lesson: Lesson, moduleId: string) => {
     setEditingLesson(lesson);
     setCurrentModuleId(moduleId);
+    setVideoFile(null);
     setLessonForm({
       title: lesson.title,
       content: lesson.content || "",
@@ -201,6 +272,7 @@ const TeacherModules = () => {
   const openAddLesson = (moduleId: string) => {
     setCurrentModuleId(moduleId);
     setEditingLesson(null);
+    setVideoFile(null);
     setLessonForm({ title: "", content: "", video_url: "", duration_minutes: 10, is_published: false });
     setIsLessonDialogOpen(true);
   };
@@ -397,23 +469,67 @@ const TeacherModules = () => {
                   placeholder="e.g., Variables and Data Types"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Duration (minutes)</Label>
-                  <Input
-                    type="number"
-                    value={lessonForm.duration_minutes}
-                    onChange={(e) => setLessonForm({ ...lessonForm, duration_minutes: parseInt(e.target.value) || 0 })}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>Video URL (optional)</Label>
-                  <Input
-                    value={lessonForm.video_url}
-                    onChange={(e) => setLessonForm({ ...lessonForm, video_url: e.target.value })}
-                    placeholder="https://youtube.com/..."
-                  />
-                </div>
+              <div className="space-y-2">
+                <Label>Duration (minutes)</Label>
+                <Input
+                  type="number"
+                  value={lessonForm.duration_minutes}
+                  onChange={(e) => setLessonForm({ ...lessonForm, duration_minutes: parseInt(e.target.value) || 0 })}
+                />
+              </div>
+              
+              {/* Video Upload Section */}
+              <div className="space-y-2">
+                <Label>Lesson Video</Label>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="video/*"
+                  onChange={handleFileSelect}
+                  className="hidden"
+                />
+                
+                {!videoFile && !lessonForm.video_url ? (
+                  <div 
+                    className="border-2 border-dashed rounded-lg p-6 text-center cursor-pointer hover:border-primary transition-colors"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload className="w-10 h-10 mx-auto text-muted-foreground mb-2" />
+                    <p className="text-sm font-medium">Click to upload video</p>
+                    <p className="text-xs text-muted-foreground mt-1">MP4, WebM, MOV up to 500MB</p>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 p-3 rounded-lg border bg-muted/30">
+                    <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                      <Video className="w-5 h-5 text-primary" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">
+                        {videoFile ? videoFile.name : "Current video"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {videoFile 
+                          ? `${(videoFile.size / (1024 * 1024)).toFixed(2)} MB` 
+                          : "Video uploaded"}
+                      </p>
+                    </div>
+                    <Button size="sm" variant="ghost" onClick={removeVideo}>
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                )}
+                
+                {isUploading && (
+                  <div className="mt-2">
+                    <div className="h-2 bg-muted rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-primary transition-all duration-300"
+                        style={{ width: `${uploadProgress}%` }}
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">Uploading... {uploadProgress}%</p>
+                  </div>
+                )}
               </div>
               <div className="space-y-2">
                 <Label>Content</Label>
