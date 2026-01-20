@@ -7,12 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Search, Eye, Edit, Trash2, BookOpen } from "lucide-react";
+import { Users, Search, Eye, Edit, Trash2, BookOpen, IdCard, Printer, CheckSquare } from "lucide-react";
+import { generateBatchIDCards } from "@/lib/generateBatchIDCards";
 
 interface Student {
   id: string;
@@ -21,6 +24,7 @@ interface Student {
   phone: string | null;
   roll_number: string | null;
   registration_number: string | null;
+  avatar_url: string | null;
   user_id: string;
 }
 
@@ -52,6 +56,11 @@ const AdminStudents = () => {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [editForm, setEditForm] = useState({ full_name: "", email: "", phone: "", registration_number: "" });
+  
+  // Batch selection state
+  const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
+  const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
+  const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0 });
 
   useEffect(() => {
     fetchStudents();
@@ -168,14 +177,87 @@ const AdminStudents = () => {
     s.email?.toLowerCase().includes(search.toLowerCase())
   );
 
+  // Batch selection handlers
+  const toggleSelectStudent = (studentId: string) => {
+    setSelectedStudents(prev => {
+      const next = new Set(prev);
+      if (next.has(studentId)) {
+        next.delete(studentId);
+      } else {
+        next.add(studentId);
+      }
+      return next;
+    });
+  };
+
+  const selectAllStudents = () => {
+    if (selectedStudents.size === filteredStudents.length) {
+      setSelectedStudents(new Set());
+    } else {
+      setSelectedStudents(new Set(filteredStudents.map(s => s.id)));
+    }
+  };
+
+  const handleBatchGenerateIDCards = async () => {
+    const selectedStudentsList = filteredStudents.filter(s => selectedStudents.has(s.id) && s.roll_number);
+    
+    if (selectedStudentsList.length === 0) {
+      toast({ title: "No students selected", description: "Please select students with roll numbers", variant: "destructive" });
+      return;
+    }
+
+    setIsGeneratingBatch(true);
+    setBatchProgress({ current: 0, total: selectedStudentsList.length });
+
+    try {
+      // Fetch enrollments for selected students to get course names
+      const studentUserIds = selectedStudentsList.map(s => s.user_id);
+      const { data: enrollmentsData } = await supabase
+        .from("enrollments")
+        .select("student_id, courses (title)")
+        .in("student_id", studentUserIds)
+        .eq("status", "active");
+
+      const courseMap = new Map<string, string>();
+      enrollmentsData?.forEach((e: any) => {
+        if (e.courses?.title) {
+          courseMap.set(e.student_id, e.courses.title);
+        }
+      });
+
+      const cardData = selectedStudentsList.map(student => ({
+        studentName: student.full_name,
+        rollNumber: student.roll_number!,
+        registrationNumber: student.registration_number || undefined,
+        email: student.email || undefined,
+        phone: student.phone || undefined,
+        courseName: courseMap.get(student.user_id),
+        photoUrl: student.avatar_url || undefined,
+        validUntil: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toLocaleDateString("en-IN"),
+      }));
+
+      await generateBatchIDCards(cardData, (current, total) => {
+        setBatchProgress({ current, total });
+      });
+
+      toast({ title: "ID Cards Generated!", description: `Successfully generated ${cardData.length} ID cards` });
+      setSelectedStudents(new Set());
+    } catch (error: any) {
+      toast({ title: "Error generating ID cards", description: error.message, variant: "destructive" });
+    } finally {
+      setIsGeneratingBatch(false);
+      setBatchProgress({ current: 0, total: 0 });
+    }
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "active":
-        return <Badge className="bg-green-500/10 text-green-600 border-green-500/20">Active</Badge>;
+        return <Badge variant="default" className="bg-green-600">Active</Badge>;
       case "completed":
-        return <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20">Completed</Badge>;
+        return <Badge variant="secondary">Completed</Badge>;
       case "pending_payment":
-        return <Badge className="bg-yellow-500/10 text-yellow-600 border-yellow-500/20">Pending Payment</Badge>;
+        return <Badge variant="outline">Pending Payment</Badge>;
       default:
         return <Badge variant="secondary">{status}</Badge>;
     }
@@ -206,7 +288,38 @@ const AdminStudents = () => {
 
           <TabsContent value="students">
             <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2"><Users className="w-5 h-5" />All Students ({filteredStudents.length})</CardTitle></CardHeader>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2">
+                    <Users className="w-5 h-5" />
+                    All Students ({filteredStudents.length})
+                  </CardTitle>
+                  {selectedStudents.size > 0 && (
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm text-muted-foreground">
+                        {selectedStudents.size} selected
+                      </span>
+                      <Button 
+                        onClick={handleBatchGenerateIDCards} 
+                        disabled={isGeneratingBatch}
+                        className="gap-2"
+                      >
+                        <Printer className="w-4 h-4" />
+                        {isGeneratingBatch ? "Generating..." : "Generate ID Cards"}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                {isGeneratingBatch && (
+                  <div className="mt-4 space-y-2">
+                    <div className="flex items-center justify-between text-sm text-muted-foreground">
+                      <span>Generating ID cards...</span>
+                      <span>{batchProgress.current} / {batchProgress.total}</span>
+                    </div>
+                    <Progress value={(batchProgress.current / batchProgress.total) * 100} />
+                  </div>
+                )}
+              </CardHeader>
               <CardContent>
                 {isLoading ? (
                   <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>
@@ -216,6 +329,12 @@ const AdminStudents = () => {
                   <Table>
                     <TableHeader>
                       <TableRow>
+                        <TableHead className="w-12">
+                          <Checkbox 
+                            checked={selectedStudents.size === filteredStudents.length && filteredStudents.length > 0}
+                            onCheckedChange={selectAllStudents}
+                          />
+                        </TableHead>
                         <TableHead>Roll No</TableHead>
                         <TableHead>Reg. No</TableHead>
                         <TableHead>Name</TableHead>
@@ -227,13 +346,20 @@ const AdminStudents = () => {
                     </TableHeader>
                     <TableBody>
                       {filteredStudents.map((student) => (
-                        <TableRow key={student.id}>
+                        <TableRow key={student.id} className={selectedStudents.has(student.id) ? "bg-muted/50" : ""}>
+                          <TableCell>
+                            <Checkbox 
+                              checked={selectedStudents.has(student.id)}
+                              onCheckedChange={() => toggleSelectStudent(student.id)}
+                              disabled={!student.roll_number}
+                            />
+                          </TableCell>
                           <TableCell className="font-mono">{student.roll_number || "N/A"}</TableCell>
                           <TableCell className="font-mono text-xs">{student.registration_number || "N/A"}</TableCell>
                           <TableCell className="font-medium">{student.full_name}</TableCell>
                           <TableCell>{student.email || "N/A"}</TableCell>
                           <TableCell>{student.phone || "N/A"}</TableCell>
-                          <TableCell><Badge className="bg-green-500/10 text-green-600">Active</Badge></TableCell>
+                          <TableCell><Badge variant="default" className="bg-green-600">Active</Badge></TableCell>
                           <TableCell className="text-right space-x-1">
                             <Button variant="ghost" size="sm" onClick={() => handleView(student)}><Eye className="w-4 h-4" /></Button>
                             <Button variant="ghost" size="sm" onClick={() => handleEditOpen(student)}><Edit className="w-4 h-4" /></Button>
