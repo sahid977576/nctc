@@ -105,6 +105,28 @@ const Verify = () => {
     }
   }, [searchParams]);
 
+  // Send verification notification
+  const sendVerificationNotification = async (
+    type: "certificate" | "marksheet" | "student",
+    documentNumber: string,
+    studentName: string,
+    courseName?: string
+  ) => {
+    try {
+      await supabase.functions.invoke("send-verification-notification", {
+        body: {
+          type,
+          documentNumber,
+          studentName,
+          courseName,
+          verifiedAt: new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      console.error("Failed to send verification notification:", error);
+    }
+  };
+
   // Certificate search
   const searchCertificate = async (certNum: string) => {
     if (!certNum.trim()) return;
@@ -127,6 +149,13 @@ const Verify = () => {
       if (error) throw error;
       if (data) {
         setCertificateResult(data as unknown as CertificateResult);
+        // Send notification for successful verification
+        sendVerificationNotification(
+          "certificate",
+          data.certificate_number,
+          (data as any).profiles?.full_name || "Unknown",
+          (data as any).courses?.title
+        );
       } else {
         setCertificateNotFound(true);
       }
@@ -172,11 +201,21 @@ const Verify = () => {
           courseName = courseData?.title || "";
         }
 
-        setMarksheetResult({
+        const marksheetData = {
           ...submissionData,
           exam: { title: examRes.data?.title || "", course: { title: courseName } },
           student: studentRes.data || { full_name: "", roll_number: null, registration_number: null }
-        } as MarksheetResult);
+        } as MarksheetResult;
+        
+        setMarksheetResult(marksheetData);
+        
+        // Send notification for successful verification
+        sendVerificationNotification(
+          "marksheet",
+          submissionData.marksheet_number || "",
+          studentRes.data?.full_name || "Unknown",
+          courseName
+        );
       } else {
         setMarksheetNotFound(true);
       }
@@ -240,6 +279,15 @@ const Verify = () => {
           created_at: profileData.created_at,
           enrollments: enrollmentsWithCourses
         });
+
+        // Send notification for successful verification
+        const courseNames = enrollmentsWithCourses.map(e => e.courses.title).filter(Boolean).join(", ");
+        sendVerificationNotification(
+          "student",
+          profileData.roll_number || "",
+          profileData.full_name,
+          courseNames || undefined
+        );
       } else {
         setStudentError("No student found with this roll number");
       }
