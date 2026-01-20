@@ -50,6 +50,16 @@ const Footer = () => {
                   Verify Certificate
                 </Link>
               </li>
+              <li>
+                <Link to="/verify-marksheet" className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
+                  Verify Marksheet
+                </Link>
+              </li>
+              <li>
+                <Link to="/verify-student" className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
+                  Verify Student ID
+                </Link>
+              </li>
             </ul>
           </div>
 
