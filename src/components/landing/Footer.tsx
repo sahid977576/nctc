@@ -1,7 +1,49 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { GraduationCap, Facebook, Twitter, Instagram, Linkedin, Mail, Phone, MapPin } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+
+interface InstituteInfo {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+}
 
 const Footer = () => {
+  const [instituteInfo, setInstituteInfo] = useState<InstituteInfo>({
+    name: "National Computer Training Centre",
+    email: "nctcon6@gmail.com",
+    phone: "+91 9876543210",
+    address: "123 Education Street, Tech City, State - 123456",
+  });
+
+  useEffect(() => {
+    const loadInstituteInfo = async () => {
+      try {
+        const { data } = await supabase
+          .from("payment_settings")
+          .select("setting_key, setting_value")
+          .in("setting_key", ["institute_name", "institute_email", "institute_phone", "institute_address"]);
+
+        if (data && data.length > 0) {
+          const newInfo = { ...instituteInfo };
+          data.forEach((item) => {
+            if (item.setting_key === "institute_name" && item.setting_value) newInfo.name = item.setting_value;
+            if (item.setting_key === "institute_email" && item.setting_value) newInfo.email = item.setting_value;
+            if (item.setting_key === "institute_phone" && item.setting_value) newInfo.phone = item.setting_value;
+            if (item.setting_key === "institute_address" && item.setting_value) newInfo.address = item.setting_value;
+          });
+          setInstituteInfo(newInfo);
+        }
+      } catch (error) {
+        console.error("Error loading institute info:", error);
+      }
+    };
+
+    loadInstituteInfo();
+  }, []);
+
   return (
     <footer className="bg-admin-bg text-primary-foreground">
       <div className="container mx-auto px-4 py-16">
@@ -14,7 +56,7 @@ const Footer = () => {
               </div>
               <div>
                 <span className="font-display font-bold text-xl">NCTC</span>
-                <p className="text-xs text-primary-foreground/60">National Computer Training Centre</p>
+                <p className="text-xs text-primary-foreground/60">{instituteInfo.name}</p>
               </div>
             </Link>
             <p className="text-primary-foreground/70 leading-relaxed">
@@ -84,16 +126,20 @@ const Footer = () => {
               <li className="flex items-start gap-3">
                 <MapPin className="w-5 h-5 text-primary mt-0.5 shrink-0" />
                 <span className="text-primary-foreground/70">
-                  123 Education Street, Tech City, State - 123456
+                  {instituteInfo.address}
                 </span>
               </li>
               <li className="flex items-center gap-3">
                 <Phone className="w-5 h-5 text-primary shrink-0" />
-                <span className="text-primary-foreground/70">+91 98765 43210</span>
+                <a href={`tel:${instituteInfo.phone}`} className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
+                  {instituteInfo.phone}
+                </a>
               </li>
               <li className="flex items-center gap-3">
                 <Mail className="w-5 h-5 text-primary shrink-0" />
-                <span className="text-primary-foreground/70">nctcon6@gmail.com</span>
+                <a href={`mailto:${instituteInfo.email}`} className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
+                  {instituteInfo.email}
+                </a>
               </li>
             </ul>
           </div>
@@ -102,7 +148,7 @@ const Footer = () => {
         {/* Bottom Bar */}
         <div className="border-t border-white/10 mt-12 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4">
           <p className="text-primary-foreground/60 text-sm">
-            © 2025 National Computer Training Centre. All rights reserved.
+            © {new Date().getFullYear()} {instituteInfo.name}. All rights reserved.
           </p>
           <div className="flex gap-6 text-sm">
             <a href="#" className="text-primary-foreground/60 hover:text-primary-foreground transition-colors">
