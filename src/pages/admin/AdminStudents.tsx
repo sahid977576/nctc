@@ -20,6 +20,7 @@ interface Student {
   email: string | null;
   phone: string | null;
   roll_number: string | null;
+  registration_number: string | null;
   user_id: string;
 }
 
@@ -50,7 +51,7 @@ const AdminStudents = () => {
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const [editForm, setEditForm] = useState({ full_name: "", email: "", phone: "" });
+  const [editForm, setEditForm] = useState({ full_name: "", email: "", phone: "", registration_number: "" });
 
   useEffect(() => {
     fetchStudents();
@@ -108,6 +109,7 @@ const AdminStudents = () => {
       full_name: student.full_name,
       email: student.email || "",
       phone: student.phone || "",
+      registration_number: student.registration_number || "",
     });
     setIsEditOpen(true);
   };
@@ -122,6 +124,7 @@ const AdminStudents = () => {
           full_name: editForm.full_name,
           email: editForm.email || null,
           phone: editForm.phone || null,
+          registration_number: editForm.registration_number || null,
         })
         .eq("id", selectedStudent.id);
 
@@ -214,6 +217,7 @@ const AdminStudents = () => {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Roll No</TableHead>
+                        <TableHead>Reg. No</TableHead>
                         <TableHead>Name</TableHead>
                         <TableHead>Email</TableHead>
                         <TableHead>Phone</TableHead>
@@ -225,6 +229,7 @@ const AdminStudents = () => {
                       {filteredStudents.map((student) => (
                         <TableRow key={student.id}>
                           <TableCell className="font-mono">{student.roll_number || "N/A"}</TableCell>
+                          <TableCell className="font-mono text-xs">{student.registration_number || "N/A"}</TableCell>
                           <TableCell className="font-medium">{student.full_name}</TableCell>
                           <TableCell>{student.email || "N/A"}</TableCell>
                           <TableCell>{student.phone || "N/A"}</TableCell>
@@ -300,6 +305,7 @@ const AdminStudents = () => {
                 <div className="grid gap-3 pt-4 border-t">
                   <div className="flex justify-between"><span className="text-muted-foreground">Email</span><span>{selectedStudent.email || "N/A"}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Phone</span><span>{selectedStudent.phone || "N/A"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Registration No</span><span className="font-mono">{selectedStudent.registration_number || "Not assigned"}</span></div>
                 </div>
               </div>
             )}
@@ -325,6 +331,14 @@ const AdminStudents = () => {
               <div className="space-y-2">
                 <Label>Phone</Label>
                 <Input value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>NGO Registration Number</Label>
+                <Input 
+                  value={editForm.registration_number} 
+                  onChange={(e) => setEditForm({ ...editForm, registration_number: e.target.value })} 
+                  placeholder="Enter unique registration number from NGO"
+                />
               </div>
             </div>
             <DialogFooter>

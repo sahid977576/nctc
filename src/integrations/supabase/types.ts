@@ -330,6 +330,7 @@ export type Database = {
           graded_at: string | null
           graded_by: string | null
           id: string
+          marksheet_number: string | null
           passed: boolean | null
           percentage: number | null
           score: number | null
@@ -348,6 +349,7 @@ export type Database = {
           graded_at?: string | null
           graded_by?: string | null
           id?: string
+          marksheet_number?: string | null
           passed?: boolean | null
           percentage?: number | null
           score?: number | null
@@ -366,6 +368,7 @@ export type Database = {
           graded_at?: string | null
           graded_by?: string | null
           id?: string
+          marksheet_number?: string | null
           passed?: boolean | null
           percentage?: number | null
           score?: number | null
@@ -716,6 +719,7 @@ export type Database = {
           full_name: string
           id: string
           phone: string | null
+          registration_number: string | null
           roll_number: string | null
           updated_at: string
           user_id: string
@@ -728,6 +732,7 @@ export type Database = {
           full_name: string
           id?: string
           phone?: string | null
+          registration_number?: string | null
           roll_number?: string | null
           updated_at?: string
           user_id: string
@@ -740,6 +745,7 @@ export type Database = {
           full_name?: string
           id?: string
           phone?: string | null
+          registration_number?: string | null
           roll_number?: string | null
           updated_at?: string
           user_id?: string
@@ -825,6 +831,7 @@ export type Database = {
     }
     Functions: {
       generate_certificate_number: { Args: never; Returns: string }
+      generate_marksheet_number: { Args: never; Returns: string }
       generate_roll_number: { Args: never; Returns: string }
       has_role: {
         Args: {
