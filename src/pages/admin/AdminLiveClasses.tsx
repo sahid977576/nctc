@@ -41,12 +41,40 @@ const AdminLiveClasses = () => {
   const { data: liveClasses = [], isLoading } = useQuery({
     queryKey: ["admin-live-classes"],
     queryFn: async () => {
-      const { data, error } = await supabase
+      // First fetch live classes
+      const { data: classesData, error } = await supabase
         .from("live_classes")
-        .select("*, courses(title), host:host_id(full_name)")
+        .select("*")
         .order("scheduled_at", { ascending: false });
       if (error) throw error;
-      return data || [];
+      
+      if (!classesData || classesData.length === 0) return [];
+      
+      // Get unique IDs
+      const courseIds = [...new Set(classesData.filter(c => c.course_id).map(c => c.course_id))];
+      const hostIds = [...new Set(classesData.map(c => c.host_id))];
+      
+      // Fetch related data
+      const [coursesRes, hostsRes] = await Promise.all([
+        courseIds.length > 0 
+          ? supabase.from("courses").select("id, title").in("id", courseIds)
+          : Promise.resolve({ data: [] }),
+        supabase.from("profiles").select("id, full_name").in("id", hostIds)
+      ]);
+      
+      // Create lookup maps
+      const courseMap: Record<string, any> = {};
+      (coursesRes.data || []).forEach((c: any) => { courseMap[c.id] = c; });
+      
+      const hostMap: Record<string, any> = {};
+      (hostsRes.data || []).forEach((h: any) => { hostMap[h.id] = h; });
+      
+      // Combine data
+      return classesData.map(lc => ({
+        ...lc,
+        courses: lc.course_id ? courseMap[lc.course_id] : null,
+        host: hostMap[lc.host_id] || null,
+      }));
     },
   });
 

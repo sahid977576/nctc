@@ -18,10 +18,12 @@ import {
   Receipt,
   Calendar,
   Copy,
-  BookOpen
+  BookOpen,
+  FileDown
 } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { generatePaymentStatementPDF } from "@/lib/generatePaymentStatementPDF";
 
 interface Payment {
   id: string;
@@ -123,6 +125,32 @@ const StudentPaymentHistory = () => {
     );
   });
 
+  const handleDownloadStatement = async () => {
+    if (payments.length === 0) {
+      toast({ title: "No payments", description: "There are no payments to generate a statement", variant: "destructive" });
+      return;
+    }
+
+    await generatePaymentStatementPDF({
+      studentName: profile?.full_name || "Student",
+      rollNumber: profile?.roll_number || undefined,
+      email: profile?.email || undefined,
+      phone: profile?.phone || undefined,
+      payments: payments.map(p => ({
+        id: p.id,
+        amount: p.amount,
+        status: p.status,
+        payment_date: p.payment_date,
+        razorpay_payment_id: p.razorpay_payment_id,
+        razorpay_order_id: p.razorpay_order_id,
+        courseName: p.enrollment?.course?.title || "Unknown Course",
+      })),
+      generatedDate: new Date(),
+    });
+
+    toast({ title: "Statement downloaded!" });
+  };
+
   const stats = {
     total: payments.length,
     successful: payments.filter(p => p.status === "success").length,
@@ -145,9 +173,15 @@ const StudentPaymentHistory = () => {
   return (
     <DashboardLayout role="student" userName={profile?.full_name || "Student"} userSubtitle={profile?.roll_number || ""}>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-display font-bold">Payment History</h1>
-          <p className="text-muted-foreground">View all your payment transactions</p>
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h1 className="text-2xl font-display font-bold">Payment History</h1>
+            <p className="text-muted-foreground">View all your payment transactions</p>
+          </div>
+          <Button onClick={handleDownloadStatement} className="gap-2">
+            <FileDown className="w-4 h-4" />
+            Download Statement
+          </Button>
         </div>
 
         {/* Stats Cards */}

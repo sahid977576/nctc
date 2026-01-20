@@ -5,11 +5,15 @@ import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { CheckCircle, XCircle, Clock, Trophy, TrendingUp, FileText, MessageSquare, Target, Medal } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CheckCircle, XCircle, Clock, Trophy, TrendingUp, FileText, MessageSquare, Target, Medal, Download } from "lucide-react";
 import { format } from "date-fns";
+import { generateMarksheetPDF } from "@/lib/generateMarksheetPDF";
+import { useToast } from "@/hooks/use-toast";
 
 const StudentResults = () => {
   const { profile } = useAuth();
+  const { toast } = useToast();
 
   // Fetch all exam submissions with results
   const { data: results = [], isLoading } = useQuery({
@@ -55,6 +59,32 @@ const StudentResults = () => {
     if (percentage >= 50) return { grade: "C", color: "text-yellow-500", bg: "bg-yellow-500/10" };
     if (percentage >= 40) return { grade: "D", color: "text-orange-500", bg: "bg-orange-500/10" };
     return { grade: "F", color: "text-red-500", bg: "bg-red-500/10" };
+  };
+
+  const handleDownloadMarksheet = async (result: any) => {
+    if (!result.percentage) {
+      toast({ title: "Cannot download", description: "This exam hasn't been graded yet", variant: "destructive" });
+      return;
+    }
+    
+    const gradeInfo = getGrade(result.percentage);
+    
+    await generateMarksheetPDF({
+      studentName: profile?.full_name || "Student",
+      rollNumber: profile?.roll_number,
+      courseName: result.exams?.courses?.title || "Course",
+      examTitle: result.exams?.title || "Exam",
+      score: result.score || 0,
+      totalMarks: result.total_marks || result.exams?.total_marks || 100,
+      percentage: result.percentage,
+      passed: result.passed,
+      grade: gradeInfo.grade,
+      submittedAt: result.submitted_at,
+      gradedAt: result.graded_at,
+      feedback: result.feedback,
+    });
+    
+    toast({ title: "Marksheet downloaded!" });
   };
 
   return (
@@ -216,6 +246,15 @@ const StudentResults = () => {
                           <p className="text-sm text-muted-foreground">
                             {result.score} / {result.total_marks} marks
                           </p>
+                          <Button 
+                            size="sm" 
+                            variant="outline" 
+                            className="mt-3 gap-2"
+                            onClick={() => handleDownloadMarksheet(result)}
+                          >
+                            <Download className="w-4 h-4" />
+                            Download Marksheet
+                          </Button>
                         </div>
                       )}
                     </div>
