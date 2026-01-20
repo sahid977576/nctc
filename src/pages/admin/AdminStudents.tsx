@@ -498,11 +498,11 @@ const AdminStudents = () => {
                 <Input value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
               </div>
               <div className="space-y-2">
-                <Label>NGO Registration Number</Label>
+                <Label>Registration No</Label>
                 <Input 
                   value={editForm.registration_number} 
                   onChange={(e) => setEditForm({ ...editForm, registration_number: e.target.value })} 
-                  placeholder="Enter unique registration number from NGO"
+                  placeholder="Enter registration number"
                 />
               </div>
               <div className="space-y-2">
