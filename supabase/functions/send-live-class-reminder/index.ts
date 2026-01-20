@@ -124,6 +124,10 @@ const handler = async (req: Request): Promise<Response> => {
         hour12: true
       });
 
+      // Generate direct join link
+      const appUrl = Deno.env.get("APP_URL") || "https://nctc.lovable.app";
+      const directJoinLink = `${appUrl}/student/live-classes?join=${liveClass.id}`;
+
       // Send reminder emails (batch to avoid rate limits)
       const batchSize = 50;
       for (let i = 0; i < studentEmails.length; i += batchSize) {
@@ -160,17 +164,22 @@ const handler = async (req: Request): Promise<Response> => {
                       <p style="margin: 5px 0; color: #991b1b;"><strong>⏱ Duration:</strong> ${liveClass.duration_minutes} minutes</p>
                     </div>
                     
-                    ${liveClass.meeting_url ? `
-                      <div style="text-align: center; margin: 25px 0;">
-                        <a href="${liveClass.meeting_url}" style="display: inline-block; background: linear-gradient(135deg, #ef4444, #dc2626); color: white; padding: 15px 40px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">
-                          🎥 Join Live Class
-                        </a>
-                      </div>
-                    ` : ''}
+                    <div style="text-align: center; margin: 25px 0;">
+                      <a href="${directJoinLink}" style="display: inline-block; background: linear-gradient(135deg, #ef4444, #dc2626); color: white; padding: 15px 40px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">
+                        🎥 Join Live Class Now
+                      </a>
+                    </div>
                     
                     <p style="color: #666; text-align: center; font-size: 14px;">
-                      Don't miss out! Join from your student dashboard.
+                      Click the button above or go to your student dashboard to join.
                     </p>
+                    
+                    <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #eee; text-align: center;">
+                      <p style="color: #999; font-size: 12px; margin: 0;">
+                        Can't click the button? Copy this link:<br/>
+                        <a href="${directJoinLink}" style="color: #ef4444; word-break: break-all;">${directJoinLink}</a>
+                      </p>
+                    </div>
                   </div>
                 </div>
               </body>

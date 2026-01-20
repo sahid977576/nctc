@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
@@ -7,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Video, Calendar, Clock } from "lucide-react";
+import { Video, Calendar, Clock, BarChart3 } from "lucide-react";
 import { format, isAfter, addMinutes } from "date-fns";
 import LiveClassRoom from "@/components/live-class/LiveClassRoom";
 
@@ -15,6 +16,8 @@ const StudentLiveClasses = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [activeClass, setActiveClass] = useState<any>(null);
 
   // Get student's enrolled course IDs
@@ -77,6 +80,20 @@ const StudentLiveClasses = () => {
     },
   });
 
+  // Handle auto-join from email link
+  useEffect(() => {
+    const joinClassId = searchParams.get("join");
+    if (joinClassId && liveClasses.length > 0 && profile?.id) {
+      const classToJoin = liveClasses.find((lc: any) => lc.id === joinClassId);
+      if (classToJoin) {
+        // Clear the search param
+        setSearchParams({});
+        // Auto-join the class
+        handleJoinClass(classToJoin);
+      }
+    }
+  }, [searchParams, liveClasses, profile?.id]);
+
   const handleJoinClass = (lc: any) => {
     // Record attendance
     recordAttendance.mutate(lc.id);
@@ -138,9 +155,15 @@ const StudentLiveClasses = () => {
   return (
     <DashboardLayout role="student" userName={profile?.full_name || "Student"}>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold">Live Classes</h1>
-          <p className="text-muted-foreground">Join live video sessions with your teachers</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold">Live Classes</h1>
+            <p className="text-muted-foreground">Join live video sessions with your teachers</p>
+          </div>
+          <Button variant="outline" onClick={() => navigate("/student/attendance")}>
+            <BarChart3 className="w-4 h-4 mr-2" />
+            View Attendance
+          </Button>
         </div>
 
         {/* Live Now Section */}
