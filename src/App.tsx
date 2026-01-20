@@ -46,6 +46,7 @@ import TeacherModules from "./pages/teacher/TeacherModules";
 import TeacherLiveClasses from "./pages/teacher/TeacherLiveClasses";
 import VerifyCertificate from "./pages/VerifyCertificate";
 import VerifyMarksheet from "./pages/VerifyMarksheet";
+import VerifyStudent from "./pages/VerifyStudent";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -65,6 +66,7 @@ const App = () => (
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/verify-certificate" element={<VerifyCertificate />} />
             <Route path="/verify-marksheet" element={<VerifyMarksheet />} />
+            <Route path="/verify-student" element={<VerifyStudent />} />
             {/* Admin Routes */}
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/students" element={<AdminStudents />} />

@@ -10,10 +10,11 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { User, Mail, Phone, Shield, Save, Key, Bell, BookOpen, Award, Calendar, GraduationCap, Hash, FileText } from "lucide-react";
+import { User, Mail, Phone, Shield, Save, Key, Bell, BookOpen, Award, Calendar, GraduationCap, Hash, FileText, CreditCard, Download } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import AvatarUpload from "@/components/profile/AvatarUpload";
 import { format } from "date-fns";
+import { generateStudentIDCard } from "@/lib/generateStudentIDCard";
 
 const StudentProfile = () => {
   const { profile, user, isLoading: authLoading } = useAuth();
@@ -152,7 +153,29 @@ const StudentProfile = () => {
                   )}
                 </div>
               </div>
-              <div className="pb-4">
+              <div className="pb-4 flex gap-2">
+                <Button 
+                  variant="outline"
+                  onClick={async () => {
+                    if (profile?.roll_number) {
+                      const activeCourse = enrollments.find((e: any) => e.status === "active");
+                      await generateStudentIDCard({
+                        studentName: profile.full_name,
+                        rollNumber: profile.roll_number,
+                        registrationNumber: profile.registration_number || undefined,
+                        email: profile.email || undefined,
+                        phone: profile.phone || undefined,
+                        courseName: (activeCourse as any)?.courses?.title,
+                        photoUrl: avatarUrl || undefined,
+                        validUntil: format(new Date(new Date().setFullYear(new Date().getFullYear() + 1)), "MMM yyyy"),
+                      });
+                    }
+                  }}
+                  disabled={!profile?.roll_number}
+                >
+                  <CreditCard className="w-4 h-4 mr-2" />
+                  Download ID Card
+                </Button>
                 <Button onClick={handleUpdateProfile} disabled={isUpdating}>
                   <Save className="w-4 h-4 mr-2" />
                   {isUpdating ? "Saving..." : "Save Changes"}
