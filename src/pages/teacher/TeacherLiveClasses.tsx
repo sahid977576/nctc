@@ -52,7 +52,7 @@ const TeacherLiveClasses = () => {
       // Build query - get classes where teacher is host OR course belongs to teacher
       let query = supabase
         .from("live_classes")
-        .select("*, courses(title), host:host_id(full_name)")
+        .select("*, courses(title)")
         .order("scheduled_at", { ascending: false });
       
       if (teacherCourseIds.length > 0) {
