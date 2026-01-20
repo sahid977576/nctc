@@ -35,6 +35,7 @@ import StudentProgress from "./pages/student/StudentProgress";
 import StudentLessonViewer from "./pages/student/StudentLessonViewer";
 import StudentPaymentHistory from "./pages/student/StudentPaymentHistory";
 import StudentLiveClasses from "./pages/student/StudentLiveClasses";
+import StudentAttendance from "./pages/student/StudentAttendance";
 // Teacher pages
 import TeacherDashboard from "./pages/teacher/TeacherDashboard";
 import TeacherCourses from "./pages/teacher/TeacherCourses";
@@ -98,6 +99,7 @@ const App = () => (
             <Route path="/student/courses/:courseId/lessons" element={<StudentLessonViewer />} />
             <Route path="/student/payment-history" element={<StudentPaymentHistory />} />
             <Route path="/student/live-classes" element={<StudentLiveClasses />} />
+            <Route path="/student/attendance" element={<StudentAttendance />} />
             {/* Teacher Routes */}
             <Route path="/teacher" element={<TeacherDashboard />} />
             <Route path="/teacher/courses" element={<TeacherCourses />} />
