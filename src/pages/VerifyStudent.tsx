@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Search, CheckCircle, XCircle, User, Hash, FileText, BookOpen, ArrowLeft, Shield } from "lucide-react";
+import QRScanner from "@/components/verification/QRScanner";
 
 interface StudentData {
   full_name: string;
@@ -33,8 +34,8 @@ const VerifyStudent = () => {
   const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
 
-  const handleVerify = async () => {
-    if (!rollNumber.trim()) {
+  const searchStudent = async (rollNum: string) => {
+    if (!rollNum.trim()) {
       setError("Please enter a roll number");
       return;
     }
@@ -60,7 +61,7 @@ const VerifyStudent = () => {
             )
           )
         `)
-        .eq("roll_number", rollNumber.trim())
+        .eq("roll_number", rollNum.trim())
         .maybeSingle();
 
       if (fetchError) throw fetchError;
@@ -79,10 +80,12 @@ const VerifyStudent = () => {
     }
   };
 
+  const handleVerify = () => searchStudent(rollNumber);
+
   // Auto-verify if roll number is in URL
   useState(() => {
     if (initialRoll) {
-      handleVerify();
+      searchStudent(initialRoll);
     }
   });
 
@@ -140,6 +143,15 @@ const VerifyStudent = () => {
                     <Search className="w-4 h-4" />
                   )}
                 </Button>
+              </div>
+              <div className="flex justify-center">
+                <QRScanner 
+                  onScanSuccess={(value) => {
+                    setRollNumber(value);
+                    searchStudent(value);
+                  }}
+                  buttonClassName="h-9"
+                />
               </div>
             </CardContent>
           </Card>

@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Link } from "react-router-dom";
 import { Award, Search, CheckCircle, XCircle, Calendar, BookOpen, User, GraduationCap, ArrowLeft, Shield } from "lucide-react";
 import { format } from "date-fns";
+import QRScanner from "@/components/verification/QRScanner";
 
 interface CertificateResult {
   id: string;
@@ -133,7 +134,7 @@ const VerifyCertificate = () => {
 
           {/* Search Box */}
           <Card className="mb-8 shadow-lg border-0">
-            <CardContent className="pt-6">
+            <CardContent className="pt-6 space-y-4">
               <div className="flex gap-3">
                 <div className="relative flex-1">
                   <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
@@ -156,6 +157,15 @@ const VerifyCertificate = () => {
                     "Verify"
                   )}
                 </Button>
+              </div>
+              <div className="flex justify-center">
+                <QRScanner 
+                  onScanSuccess={(value) => {
+                    setCertificateNumber(value.toUpperCase());
+                    searchCertificate(value);
+                  }}
+                  buttonClassName="h-10"
+                />
               </div>
             </CardContent>
           </Card>
