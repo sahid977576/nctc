@@ -43,6 +43,7 @@ const navigationItems = {
     { icon: UserCircle, label: "Teachers", href: "/admin/teachers" },
     { icon: Award, label: "Certificates", href: "/admin/certificates" },
     { icon: FileText, label: "Cert. Templates", href: "/admin/certificates/templates" },
+    { icon: CreditCard, label: "ID Card Templates", href: "/admin/id-cards/templates" },
     { icon: CreditCard, label: "Payments", href: "/admin/payments" },
     { icon: Video, label: "Live Classes", href: "/admin/live-classes" },
     { icon: ImageIcon, label: "Avatars", href: "/admin/avatars" },
