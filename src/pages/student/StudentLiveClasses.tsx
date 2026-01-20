@@ -58,18 +58,26 @@ const StudentLiveClasses = () => {
 
   const joinClass = useMutation({
     mutationFn: async (liveClass: any) => {
-      // Record attendance
-      await supabase.from("live_class_attendees").upsert({
+      // Record attendance with automatic marking
+      const { error } = await supabase.from("live_class_attendees").upsert({
         live_class_id: liveClass.id,
         student_id: profile?.id,
         joined_at: new Date().toISOString(),
       }, { onConflict: "live_class_id,student_id" });
       
+      if (error) throw error;
+      
       // Open meeting URL
-      window.open(liveClass.meeting_url, "_blank");
+      if (liveClass.meeting_url) {
+        window.open(liveClass.meeting_url, "_blank");
+      }
     },
     onSuccess: () => {
-      toast({ title: "Joining class..." });
+      queryClient.invalidateQueries({ queryKey: ["student-live-classes"] });
+      toast({ title: "✅ Attendance recorded", description: "Joining class..." });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 

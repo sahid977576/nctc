@@ -103,6 +103,17 @@ const TeacherExamSubmissions = () => {
     }
   };
 
+  // Check course completion for auto-certificate
+  const checkCourseCompletion = async (studentId: string, courseId: string) => {
+    try {
+      await supabase.functions.invoke('check-course-completion', {
+        body: { studentId, courseId }
+      });
+    } catch (error) {
+      console.error("Error checking completion:", error);
+    }
+  };
+
   // Grade submission mutation
   const gradeSubmission = useMutation({
     mutationFn: async (data: { id: string; score: number; feedback: string; submission: any }) => {
@@ -123,6 +134,11 @@ const TeacherExamSubmissions = () => {
 
       // Send email notification
       await sendExamResultEmail(data.submission, data.score, data.feedback, passed, percentage);
+      
+      // Check for auto-certificate if passed
+      if (passed && exam?.course_id) {
+        await checkCourseCompletion(data.submission.student_id, exam.course_id);
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["exam-submissions"] });
