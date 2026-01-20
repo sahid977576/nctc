@@ -93,89 +93,50 @@ const getTemplateSettings = async (): Promise<TemplateSettings> => {
   }
 };
 
-// Get background colors based on style
-const getBackgroundColors = (style: string): { bg: [number, number, number]; text: [number, number, number]; muted: [number, number, number] } => {
-  switch (style) {
-    case "modern":
-      return { bg: [255, 255, 255], text: [33, 33, 33], muted: [100, 100, 100] };
-    case "elegant":
-      return { bg: [30, 58, 95], text: [255, 255, 255], muted: [180, 180, 200] };
-    case "minimal":
-      return { bg: [255, 255, 255], text: [33, 33, 33], muted: [120, 120, 120] };
-    case "classic":
-    default:
-      return { bg: [253, 245, 230], text: [33, 33, 33], muted: [100, 100, 100] };
+// Load image as data URL
+const loadImageAsDataUrl = async (url: string): Promise<string> => {
+  try {
+    const response = await fetch(url);
+    const blob = await response.blob();
+    return new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.readAsDataURL(blob);
+    });
+  } catch (err) {
+    console.error("Failed to load image:", err);
+    return "";
   }
 };
 
-export const generateCertificatePDF = async (data: CertificateData) => {
-  // Fetch template settings
-  const template = await getTemplateSettings();
-  const colors = getBackgroundColors(template.background_style);
-  const primaryRgb = hexToRgb(template.primary_color);
-  const secondaryRgb = hexToRgb(template.secondary_color);
-
-  const doc = new jsPDF({
-    orientation: "landscape",
-    unit: "mm",
-    format: "a4",
-  });
-
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-
-  // Generate QR code
-  let qrCodeDataUrl = "";
-  if (template.show_qr_code) {
-    const verificationUrl = `${window.location.origin}/verify-certificate?cert=${encodeURIComponent(data.certificateNumber)}`;
-    try {
-      qrCodeDataUrl = await QRCode.toDataURL(verificationUrl, {
-        width: 200,
-        margin: 1,
-        color: {
-          dark: template.primary_color,
-          light: template.background_style === "elegant" ? "#1e3a5f" : "#FDF5E6",
-        },
-      });
-    } catch (err) {
-      console.error("Failed to generate QR code:", err);
-    }
+// Draw watermark logo in center
+const drawWatermark = (doc: jsPDF, logoDataUrl: string, pageWidth: number, pageHeight: number) => {
+  if (!logoDataUrl) return;
+  
+  try {
+    const watermarkSize = 80;
+    const watermarkX = (pageWidth - watermarkSize) / 2;
+    const watermarkY = (pageHeight - watermarkSize) / 2;
+    
+    // Set low opacity for watermark effect
+    doc.setGState(doc.GState({ opacity: 0.08 }));
+    doc.addImage(logoDataUrl, "PNG", watermarkX, watermarkY, watermarkSize, watermarkSize);
+    doc.setGState(doc.GState({ opacity: 1 }));
+  } catch (err) {
+    console.error("Failed to add watermark:", err);
   }
+};
 
-  // Load logo image if URL exists
-  let logoDataUrl = "";
-  if (template.logo_url) {
-    try {
-      const response = await fetch(template.logo_url);
-      const blob = await response.blob();
-      logoDataUrl = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.readAsDataURL(blob);
-      });
-    } catch (err) {
-      console.error("Failed to load logo:", err);
-    }
-  }
-
-  // Load signature image if URL exists
-  let signatureDataUrl = "";
-  if (template.signature_image_url) {
-    try {
-      const response = await fetch(template.signature_image_url);
-      const blob = await response.blob();
-      signatureDataUrl = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.readAsDataURL(blob);
-      });
-    } catch (err) {
-      console.error("Failed to load signature:", err);
-    }
-  }
-
-  // Background
-  doc.setFillColor(...colors.bg);
+// Style: Classic (default - cream background with gold accents)
+const drawClassicStyle = (
+  doc: jsPDF,
+  pageWidth: number,
+  pageHeight: number,
+  primaryRgb: [number, number, number],
+  secondaryRgb: [number, number, number]
+) => {
+  // Cream background
+  doc.setFillColor(253, 245, 230);
   doc.rect(0, 0, pageWidth, pageHeight, "F");
 
   // Decorative border
@@ -188,16 +149,268 @@ export const generateCertificatePDF = async (data: CertificateData) => {
   // Corner decorations
   const cornerSize = 20;
   doc.setFillColor(...secondaryRgb);
-  // Top left
   doc.triangle(10, 10, 10 + cornerSize, 10, 10, 10 + cornerSize, "F");
-  // Top right
   doc.triangle(pageWidth - 10, 10, pageWidth - 10 - cornerSize, 10, pageWidth - 10, 10 + cornerSize, "F");
-  // Bottom left
   doc.triangle(10, pageHeight - 10, 10 + cornerSize, pageHeight - 10, 10, pageHeight - 10 - cornerSize, "F");
-  // Bottom right
   doc.triangle(pageWidth - 10, pageHeight - 10, pageWidth - 10 - cornerSize, pageHeight - 10, pageWidth - 10, pageHeight - 10 - cornerSize, "F");
 
-  // Logo in top left
+  return { bg: [253, 245, 230] as [number, number, number], text: [33, 33, 33] as [number, number, number], muted: [100, 100, 100] as [number, number, number] };
+};
+
+// Style: Modern Blue & Gold (like the reference image 2)
+const drawModernBlueGoldStyle = (
+  doc: jsPDF,
+  pageWidth: number,
+  pageHeight: number,
+  primaryRgb: [number, number, number],
+  secondaryRgb: [number, number, number]
+) => {
+  // Dark blue background
+  doc.setFillColor(0, 31, 84);
+  doc.rect(0, 0, pageWidth, pageHeight, "F");
+
+  // White content area
+  doc.setFillColor(255, 255, 255);
+  doc.rect(25, 20, pageWidth - 50, pageHeight - 40, "F");
+
+  // Gold inner border
+  doc.setDrawColor(201, 162, 39);
+  doc.setLineWidth(2);
+  doc.rect(30, 25, pageWidth - 60, pageHeight - 50);
+
+  // Curved gold accents in corners
+  doc.setFillColor(201, 162, 39);
+  
+  // Top-left accent
+  doc.ellipse(25, 20, 30, 20, "F");
+  
+  // Bottom-right accent
+  doc.ellipse(pageWidth - 25, pageHeight - 20, 30, 20, "F");
+
+  // Gradient overlays (purple/blue tones)
+  doc.setFillColor(100, 100, 180);
+  doc.setGState(doc.GState({ opacity: 0.3 }));
+  doc.ellipse(25, pageHeight / 2, 20, 40, "F");
+  doc.ellipse(pageWidth - 25, pageHeight / 2, 20, 40, "F");
+  doc.setGState(doc.GState({ opacity: 1 }));
+
+  return { bg: [255, 255, 255] as [number, number, number], text: [0, 31, 84] as [number, number, number], muted: [100, 100, 120] as [number, number, number] };
+};
+
+// Style: Teal/Turquoise (like reference image 3)
+const drawTealStyle = (
+  doc: jsPDF,
+  pageWidth: number,
+  pageHeight: number,
+  primaryRgb: [number, number, number],
+  secondaryRgb: [number, number, number]
+) => {
+  const tealColor: [number, number, number] = [0, 172, 193];
+  
+  // White background
+  doc.setFillColor(255, 255, 255);
+  doc.rect(0, 0, pageWidth, pageHeight, "F");
+
+  // Teal border
+  doc.setDrawColor(...tealColor);
+  doc.setLineWidth(4);
+  doc.rect(8, 8, pageWidth - 16, pageHeight - 16);
+  
+  // Inner lighter teal border
+  doc.setDrawColor(200, 240, 245);
+  doc.setLineWidth(2);
+  doc.rect(12, 12, pageWidth - 24, pageHeight - 24);
+
+  // Corner decorative circles
+  doc.setFillColor(...tealColor);
+  doc.circle(15, 15, 5, "F");
+  doc.circle(pageWidth - 15, 15, 5, "F");
+  doc.circle(15, pageHeight - 15, 5, "F");
+  doc.circle(pageWidth - 15, pageHeight - 15, 5, "F");
+
+  // Decorative dots
+  doc.setFillColor(...tealColor);
+  doc.setGState(doc.GState({ opacity: 0.5 }));
+  for (let i = 0; i < 5; i++) {
+    doc.circle(pageWidth - 30 - i * 3, 25 + i * 2, 1.5, "F");
+  }
+  doc.setGState(doc.GState({ opacity: 1 }));
+
+  return { bg: [255, 255, 255] as [number, number, number], text: [0, 150, 170] as [number, number, number], muted: [100, 100, 100] as [number, number, number] };
+};
+
+// Style: Formal Gray (like reference image 1)
+const drawFormalGrayStyle = (
+  doc: jsPDF,
+  pageWidth: number,
+  pageHeight: number,
+  primaryRgb: [number, number, number],
+  secondaryRgb: [number, number, number]
+) => {
+  const darkGray: [number, number, number] = [70, 80, 90];
+  const lightGray: [number, number, number] = [200, 205, 215];
+  
+  // Light blue-gray background
+  doc.setFillColor(220, 230, 240);
+  doc.rect(0, 0, pageWidth, pageHeight, "F");
+
+  // White content area with gray border pattern
+  doc.setFillColor(250, 248, 245);
+  doc.rect(15, 15, pageWidth - 30, pageHeight - 30, "F");
+
+  // Decorative border pattern (ornate frame style)
+  doc.setDrawColor(...darkGray);
+  doc.setLineWidth(2);
+  doc.rect(20, 20, pageWidth - 40, pageHeight - 40);
+  
+  // Inner border
+  doc.setLineWidth(0.5);
+  doc.rect(25, 25, pageWidth - 50, pageHeight - 50);
+
+  // Corner ornaments
+  const drawCornerOrnament = (x: number, y: number, flipX: number, flipY: number) => {
+    doc.setDrawColor(...darkGray);
+    doc.setLineWidth(0.5);
+    doc.line(x, y, x + 15 * flipX, y);
+    doc.line(x, y, x, y + 15 * flipY);
+    doc.line(x + 5 * flipX, y + 5 * flipY, x + 10 * flipX, y + 5 * flipY);
+    doc.line(x + 5 * flipX, y + 5 * flipY, x + 5 * flipX, y + 10 * flipY);
+  };
+
+  drawCornerOrnament(25, 25, 1, 1);
+  drawCornerOrnament(pageWidth - 25, 25, -1, 1);
+  drawCornerOrnament(25, pageHeight - 25, 1, -1);
+  drawCornerOrnament(pageWidth - 25, pageHeight - 25, -1, -1);
+
+  return { bg: [250, 248, 245] as [number, number, number], text: [50, 60, 70] as [number, number, number], muted: [100, 110, 120] as [number, number, number] };
+};
+
+// Style: Elegant Dark (dark background with light text)
+const drawElegantStyle = (
+  doc: jsPDF,
+  pageWidth: number,
+  pageHeight: number,
+  primaryRgb: [number, number, number],
+  secondaryRgb: [number, number, number]
+) => {
+  // Dark blue background
+  doc.setFillColor(30, 58, 95);
+  doc.rect(0, 0, pageWidth, pageHeight, "F");
+
+  // Decorative gold border
+  doc.setDrawColor(...secondaryRgb);
+  doc.setLineWidth(3);
+  doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
+  doc.setLineWidth(1);
+  doc.rect(15, 15, pageWidth - 30, pageHeight - 30);
+
+  // Corner decorations
+  const cornerSize = 20;
+  doc.setFillColor(...secondaryRgb);
+  doc.triangle(10, 10, 10 + cornerSize, 10, 10, 10 + cornerSize, "F");
+  doc.triangle(pageWidth - 10, 10, pageWidth - 10 - cornerSize, 10, pageWidth - 10, 10 + cornerSize, "F");
+  doc.triangle(10, pageHeight - 10, 10 + cornerSize, pageHeight - 10, 10, pageHeight - 10 - cornerSize, "F");
+  doc.triangle(pageWidth - 10, pageHeight - 10, pageWidth - 10 - cornerSize, pageHeight - 10, pageWidth - 10, pageHeight - 10 - cornerSize, "F");
+
+  return { bg: [30, 58, 95] as [number, number, number], text: [255, 255, 255] as [number, number, number], muted: [180, 180, 200] as [number, number, number] };
+};
+
+// Style: Minimal (clean white with subtle accents)
+const drawMinimalStyle = (
+  doc: jsPDF,
+  pageWidth: number,
+  pageHeight: number,
+  primaryRgb: [number, number, number],
+  secondaryRgb: [number, number, number]
+) => {
+  // Pure white background
+  doc.setFillColor(255, 255, 255);
+  doc.rect(0, 0, pageWidth, pageHeight, "F");
+
+  // Simple thin border
+  doc.setDrawColor(...primaryRgb);
+  doc.setLineWidth(1);
+  doc.rect(15, 15, pageWidth - 30, pageHeight - 30);
+
+  // Accent line at top
+  doc.setFillColor(...secondaryRgb);
+  doc.rect(15, 15, pageWidth - 30, 3, "F");
+
+  return { bg: [255, 255, 255] as [number, number, number], text: [33, 33, 33] as [number, number, number], muted: [120, 120, 120] as [number, number, number] };
+};
+
+export const generateCertificatePDF = async (data: CertificateData) => {
+  // Fetch template settings
+  const template = await getTemplateSettings();
+  const primaryRgb = hexToRgb(template.primary_color);
+  const secondaryRgb = hexToRgb(template.secondary_color);
+
+  const doc = new jsPDF({
+    orientation: "landscape",
+    unit: "mm",
+    format: "a4",
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+
+  // Apply background style
+  let colors: { bg: [number, number, number]; text: [number, number, number]; muted: [number, number, number] };
+  
+  switch (template.background_style) {
+    case "modern_blue_gold":
+      colors = drawModernBlueGoldStyle(doc, pageWidth, pageHeight, primaryRgb, secondaryRgb);
+      break;
+    case "teal":
+      colors = drawTealStyle(doc, pageWidth, pageHeight, primaryRgb, secondaryRgb);
+      break;
+    case "formal_gray":
+      colors = drawFormalGrayStyle(doc, pageWidth, pageHeight, primaryRgb, secondaryRgb);
+      break;
+    case "elegant":
+      colors = drawElegantStyle(doc, pageWidth, pageHeight, primaryRgb, secondaryRgb);
+      break;
+    case "minimal":
+      colors = drawMinimalStyle(doc, pageWidth, pageHeight, primaryRgb, secondaryRgb);
+      break;
+    case "classic":
+    default:
+      colors = drawClassicStyle(doc, pageWidth, pageHeight, primaryRgb, secondaryRgb);
+      break;
+  }
+
+  // Load and add watermark logo if available
+  let logoDataUrl = "";
+  if (template.logo_url) {
+    logoDataUrl = await loadImageAsDataUrl(template.logo_url);
+    drawWatermark(doc, logoDataUrl, pageWidth, pageHeight);
+  }
+
+  // Generate QR code
+  let qrCodeDataUrl = "";
+  if (template.show_qr_code) {
+    const verificationUrl = `${window.location.origin}/verify-certificate?cert=${encodeURIComponent(data.certificateNumber)}`;
+    try {
+      qrCodeDataUrl = await QRCode.toDataURL(verificationUrl, {
+        width: 200,
+        margin: 1,
+        color: {
+          dark: template.background_style === "elegant" ? "#c9a227" : template.primary_color,
+          light: template.background_style === "elegant" ? "#1e3a5f" : "#FFFFFF",
+        },
+      });
+    } catch (err) {
+      console.error("Failed to generate QR code:", err);
+    }
+  }
+
+  // Load signature image
+  let signatureDataUrl = "";
+  if (template.signature_image_url) {
+    signatureDataUrl = await loadImageAsDataUrl(template.signature_image_url);
+  }
+
+  // Logo in top left (visible logo, not watermark)
   if (logoDataUrl) {
     const logoSize = 20;
     const logoX = 25;
@@ -210,13 +423,14 @@ export const generateCertificatePDF = async (data: CertificateData) => {
   }
 
   // Header text
-  doc.setTextColor(...primaryRgb);
+  doc.setTextColor(...colors.text);
   doc.setFontSize(14);
   doc.setFont(template.font_family, "normal");
   doc.text(template.header_text.toUpperCase(), pageWidth / 2, 35, { align: "center" });
 
   // Certificate title
-  doc.setTextColor(...secondaryRgb);
+  const titleColor: [number, number, number] = template.background_style === "teal" ? [0, 150, 170] : secondaryRgb;
+  doc.setTextColor(...titleColor);
   doc.setFontSize(36);
   doc.setFont(template.font_family, "bold");
   doc.text("CERTIFICATE", pageWidth / 2, 52, { align: "center" });
@@ -235,10 +449,10 @@ export const generateCertificatePDF = async (data: CertificateData) => {
   doc.setFontSize(12);
   doc.text("This is to certify that", pageWidth / 2, 82, { align: "center" });
 
-  // Student name
+  // Student name (script-like appearance for formal look)
   doc.setTextColor(...colors.text);
   doc.setFontSize(28);
-  doc.setFont(template.font_family, "bold");
+  doc.setFont(template.font_family, "bolditalic");
   doc.text(data.studentName, pageWidth / 2, 95, { align: "center" });
 
   // Decorative line under name
@@ -304,7 +518,7 @@ export const generateCertificatePDF = async (data: CertificateData) => {
   doc.setFont(template.font_family, "normal");
   doc.text(`Issued on ${format(new Date(data.issueDate), "MMMM d, yyyy")}`, pageWidth / 2, yPos + 5, { align: "center" });
 
-  // Footer section - Certificate number and signature lines
+  // Footer section
   const footerY = pageHeight - 40;
 
   // Certificate number
@@ -316,9 +530,8 @@ export const generateCertificatePDF = async (data: CertificateData) => {
   doc.setDrawColor(150, 150, 150);
   doc.setLineWidth(0.3);
   
-  // Left signature with optional signature image
+  // Left signature
   if (signatureDataUrl) {
-    // Add signature image above the line
     const sigWidth = 40;
     const sigHeight = 15;
     const sigX = 80 - sigWidth / 2;
@@ -331,6 +544,7 @@ export const generateCertificatePDF = async (data: CertificateData) => {
   }
   doc.line(50, footerY, 110, footerY);
   doc.setFontSize(10);
+  doc.setTextColor(...colors.muted);
   doc.text(template.signature_title, 80, footerY + 6, { align: "center" });
   doc.setFontSize(8);
   doc.text("NCTC", 80, footerY + 11, { align: "center" });
@@ -339,29 +553,26 @@ export const generateCertificatePDF = async (data: CertificateData) => {
   doc.line(pageWidth - 110, footerY, pageWidth - 50, footerY);
   doc.text("Course Instructor", pageWidth - 80, footerY + 6, { align: "center" });
 
-  // QR Code in bottom right corner
+  // QR Code
   if (qrCodeDataUrl && template.show_qr_code) {
     const qrSize = 25;
     const qrX = pageWidth - 45;
     const qrY = pageHeight - 50;
     
-    // QR code background
     doc.setFillColor(...colors.bg);
     doc.roundedRect(qrX - 2, qrY - 2, qrSize + 4, qrSize + 10, 2, 2, "F");
     doc.setDrawColor(...secondaryRgb);
     doc.setLineWidth(0.5);
     doc.roundedRect(qrX - 2, qrY - 2, qrSize + 4, qrSize + 10, 2, 2, "S");
     
-    // Add QR code image
     doc.addImage(qrCodeDataUrl, "PNG", qrX, qrY, qrSize, qrSize);
     
-    // Label under QR code
     doc.setFontSize(5);
-    doc.setTextColor(...primaryRgb);
+    doc.setTextColor(...colors.muted);
     doc.text("Scan to verify", qrX + qrSize / 2, qrY + qrSize + 4, { align: "center" });
   }
 
-  // Verification text
+  // Footer text
   doc.setFontSize(7);
   doc.setTextColor(150, 150, 150);
   doc.text(template.footer_text, pageWidth / 2, pageHeight - 15, { align: "center" });

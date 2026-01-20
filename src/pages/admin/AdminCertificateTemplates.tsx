@@ -63,7 +63,9 @@ const fontOptions = [
 
 const backgroundStyles = [
   { value: "classic", label: "Classic (Cream with Gold)" },
-  { value: "modern", label: "Modern (White with Blue)" },
+  { value: "modern_blue_gold", label: "Modern Blue & Gold" },
+  { value: "teal", label: "Teal/Turquoise" },
+  { value: "formal_gray", label: "Formal Gray" },
   { value: "elegant", label: "Elegant (Navy with Gold)" },
   { value: "minimal", label: "Minimal (White)" },
 ];

@@ -21,6 +21,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line, CartesianGrid, Legend, Tooltip } from "recharts";
 import { format, subMonths, startOfMonth, endOfMonth } from "date-fns";
+import { 
+  RecentRegistrationsWidget, 
+  PendingPaymentsWidget, 
+  UpcomingLiveClassesWidget,
+  QuickStatsWidget 
+} from "@/components/admin/DashboardWidgets";
 
 interface StudentWithEnrollment {
   id: string;
@@ -360,9 +366,18 @@ const AdminDashboard = () => {
           ))}
         </div>
 
+        {/* Today's Quick Stats */}
+        <QuickStatsWidget />
+
+        {/* Activity Widgets */}
+        <div className="grid lg:grid-cols-3 gap-6">
+          <RecentRegistrationsWidget />
+          <PendingPaymentsWidget />
+          <UpcomingLiveClassesWidget />
+        </div>
+
         {/* Charts Section */}
         <div className="grid lg:grid-cols-2 gap-6">
-          {/* Revenue & Enrollment Trends */}
           <Card className="border-border/50">
             <CardHeader>
               <CardTitle className="font-display">Monthly Trends</CardTitle>
