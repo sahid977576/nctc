@@ -9,13 +9,15 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Search, Eye, Edit, Trash2, BookOpen, IdCard, Printer, CheckSquare } from "lucide-react";
+import { Users, Search, Eye, Edit, Trash2, BookOpen, Printer } from "lucide-react";
 import { generateBatchIDCards } from "@/lib/generateBatchIDCards";
+import IDCardPreview from "@/components/admin/IDCardPreview";
 
 interface Student {
   id: string;
@@ -61,6 +63,15 @@ const AdminStudents = () => {
   const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
   const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0 });
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [previewData, setPreviewData] = useState<Array<{
+    studentName: string;
+    rollNumber: string;
+    registrationNumber?: string;
+    courseName?: string;
+    photoUrl?: string;
+    validUntil?: string;
+  }>>([]);
 
   useEffect(() => {
     fetchStudents();
@@ -198,7 +209,7 @@ const AdminStudents = () => {
     }
   };
 
-  const handleBatchGenerateIDCards = async () => {
+  const preparePreviewData = async () => {
     const selectedStudentsList = filteredStudents.filter(s => selectedStudents.has(s.id) && s.roll_number);
     
     if (selectedStudentsList.length === 0) {
@@ -206,42 +217,58 @@ const AdminStudents = () => {
       return;
     }
 
+    // Fetch enrollments for selected students to get course names
+    const studentUserIds = selectedStudentsList.map(s => s.user_id);
+    const { data: enrollmentsData } = await supabase
+      .from("enrollments")
+      .select("student_id, courses (title)")
+      .in("student_id", studentUserIds)
+      .eq("status", "active");
+
+    const courseMap = new Map<string, string>();
+    enrollmentsData?.forEach((e: any) => {
+      if (e.courses?.title) {
+        courseMap.set(e.student_id, e.courses.title);
+      }
+    });
+
+    const cardData = selectedStudentsList.map(student => ({
+      studentName: student.full_name,
+      rollNumber: student.roll_number!,
+      registrationNumber: student.registration_number || undefined,
+      courseName: courseMap.get(student.user_id),
+      photoUrl: student.avatar_url || undefined,
+      validUntil: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toLocaleDateString("en-IN"),
+    }));
+
+    setPreviewData(cardData);
+    setIsPreviewOpen(true);
+  };
+
+  const handleBatchGenerateIDCards = async () => {
+    if (previewData.length === 0) {
+      toast({ title: "No preview data", description: "Please preview first", variant: "destructive" });
+      return;
+    }
+
+    setIsPreviewOpen(false);
     setIsGeneratingBatch(true);
-    setBatchProgress({ current: 0, total: selectedStudentsList.length });
+    setBatchProgress({ current: 0, total: previewData.length });
 
     try {
-      // Fetch enrollments for selected students to get course names
-      const studentUserIds = selectedStudentsList.map(s => s.user_id);
-      const { data: enrollmentsData } = await supabase
-        .from("enrollments")
-        .select("student_id, courses (title)")
-        .in("student_id", studentUserIds)
-        .eq("status", "active");
-
-      const courseMap = new Map<string, string>();
-      enrollmentsData?.forEach((e: any) => {
-        if (e.courses?.title) {
-          courseMap.set(e.student_id, e.courses.title);
-        }
-      });
-
-      const cardData = selectedStudentsList.map(student => ({
-        studentName: student.full_name,
-        rollNumber: student.roll_number!,
-        registrationNumber: student.registration_number || undefined,
-        email: student.email || undefined,
-        phone: student.phone || undefined,
-        courseName: courseMap.get(student.user_id),
-        photoUrl: student.avatar_url || undefined,
-        validUntil: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toLocaleDateString("en-IN"),
+      const cardDataWithExtras = previewData.map(p => ({
+        ...p,
+        email: undefined,
+        phone: undefined,
       }));
 
-      await generateBatchIDCards(cardData, (current, total) => {
+      await generateBatchIDCards(cardDataWithExtras, (current, total) => {
         setBatchProgress({ current, total });
       });
 
-      toast({ title: "ID Cards Generated!", description: `Successfully generated ${cardData.length} ID cards` });
+      toast({ title: "ID Cards Generated!", description: `Successfully generated ${previewData.length} ID cards` });
       setSelectedStudents(new Set());
+      setPreviewData([]);
     } catch (error: any) {
       toast({ title: "Error generating ID cards", description: error.message, variant: "destructive" });
     } finally {
@@ -253,7 +280,7 @@ const AdminStudents = () => {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "active":
-        return <Badge variant="default" className="bg-green-600">Active</Badge>;
+        return <Badge className="bg-primary text-primary-foreground">Active</Badge>;
       case "completed":
         return <Badge variant="secondary">Completed</Badge>;
       case "pending_payment":
@@ -300,12 +327,12 @@ const AdminStudents = () => {
                         {selectedStudents.size} selected
                       </span>
                       <Button 
-                        onClick={handleBatchGenerateIDCards} 
+                        onClick={preparePreviewData} 
                         disabled={isGeneratingBatch}
                         className="gap-2"
                       >
-                        <Printer className="w-4 h-4" />
-                        {isGeneratingBatch ? "Generating..." : "Generate ID Cards"}
+                        <Eye className="w-4 h-4" />
+                        Preview ID Cards
                       </Button>
                     </div>
                   )}
@@ -359,7 +386,7 @@ const AdminStudents = () => {
                           <TableCell className="font-medium">{student.full_name}</TableCell>
                           <TableCell>{student.email || "N/A"}</TableCell>
                           <TableCell>{student.phone || "N/A"}</TableCell>
-                          <TableCell><Badge variant="default" className="bg-green-600">Active</Badge></TableCell>
+                          <TableCell><Badge className="bg-primary text-primary-foreground">Active</Badge></TableCell>
                           <TableCell className="text-right space-x-1">
                             <Button variant="ghost" size="sm" onClick={() => handleView(student)}><Eye className="w-4 h-4" /></Button>
                             <Button variant="ghost" size="sm" onClick={() => handleEditOpen(student)}><Edit className="w-4 h-4" /></Button>
@@ -491,6 +518,46 @@ const AdminStudents = () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        {/* ID Card Preview Dialog */}
+        <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
+          <DialogContent className="max-w-4xl max-h-[90vh]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Eye className="w-5 h-5" />
+                ID Card Preview ({previewData.length} cards)
+              </DialogTitle>
+              <DialogDescription>
+                Review how the ID cards will look before generating the PDF
+              </DialogDescription>
+            </DialogHeader>
+            <ScrollArea className="h-[60vh] pr-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
+                {previewData.map((card, index) => (
+                  <div key={index} className="flex justify-center">
+                    <IDCardPreview
+                      studentName={card.studentName}
+                      rollNumber={card.rollNumber}
+                      registrationNumber={card.registrationNumber}
+                      courseName={card.courseName}
+                      photoUrl={card.photoUrl}
+                      validUntil={card.validUntil}
+                    />
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleBatchGenerateIDCards} className="gap-2">
+                <Printer className="w-4 h-4" />
+                Generate PDF ({previewData.length} cards)
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
