@@ -44,7 +44,7 @@ const StudentLiveClasses = () => {
       // Build query to get classes for enrolled courses OR public classes (no course linked)
       let query = supabase
         .from("live_classes")
-        .select("*, courses(title), host:host_id(full_name)")
+        .select("*, courses(title)")
         .in("status", ["scheduled", "live"])
         .order("scheduled_at", { ascending: true });
       
