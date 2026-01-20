@@ -200,18 +200,46 @@ const Verify = () => {
     setStudentSearched(true);
 
     try {
-      const { data, error } = await supabase
+      // First get the profile by roll number
+      const { data: profileData, error: profileError } = await supabase
         .from("profiles")
-        .select(`
-          full_name, roll_number, registration_number, avatar_url, email, created_at,
-          enrollments!enrollments_student_id_fkey (status, courses (title))
-        `)
+        .select("id, user_id, full_name, roll_number, registration_number, avatar_url, email, created_at")
         .eq("roll_number", rollNum.trim())
         .maybeSingle();
 
-      if (error) throw error;
-      if (data) {
-        setStudentResult(data as unknown as StudentData);
+      if (profileError) throw profileError;
+      
+      if (profileData) {
+        // Fetch enrollments separately using user_id
+        const { data: enrollmentsData } = await supabase
+          .from("enrollments")
+          .select("status, course_id")
+          .eq("student_id", profileData.user_id);
+
+        // Fetch course titles for each enrollment
+        let enrollmentsWithCourses: { status: string; courses: { title: string } }[] = [];
+        if (enrollmentsData && enrollmentsData.length > 0) {
+          const courseIds = enrollmentsData.map(e => e.course_id);
+          const { data: coursesData } = await supabase
+            .from("courses")
+            .select("id, title")
+            .in("id", courseIds);
+          
+          enrollmentsWithCourses = enrollmentsData.map(enrollment => ({
+            status: enrollment.status,
+            courses: { title: coursesData?.find(c => c.id === enrollment.course_id)?.title || "" }
+          }));
+        }
+
+        setStudentResult({
+          full_name: profileData.full_name,
+          roll_number: profileData.roll_number,
+          registration_number: profileData.registration_number,
+          avatar_url: profileData.avatar_url,
+          email: profileData.email,
+          created_at: profileData.created_at,
+          enrollments: enrollmentsWithCourses
+        });
       } else {
         setStudentError("No student found with this roll number");
       }
