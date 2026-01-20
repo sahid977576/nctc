@@ -124,6 +124,7 @@ const StudentLiveClasses = () => {
           liveClass={activeClass}
           userName={profile?.full_name || "Student"}
           userEmail={profile?.email || undefined}
+          userId={profile?.id}
           isHost={false}
           onLeave={handleLeaveClass}
         />

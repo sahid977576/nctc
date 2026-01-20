@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Maximize2, Minimize2, PhoneOff, Video, Users } from "lucide-react";
+import { Maximize2, Minimize2, PhoneOff, Video, Users, Circle } from "lucide-react";
 
 interface JitsiMeetingProps {
   roomName: string;
@@ -13,6 +13,8 @@ interface JitsiMeetingProps {
   onLeave?: () => void;
   onParticipantJoined?: (participant: any) => void;
   onParticipantLeft?: (participant: any) => void;
+  onRecordingStarted?: () => void;
+  onRecordingStopped?: (recordingUrl?: string) => void;
 }
 
 declare global {
@@ -36,6 +38,8 @@ const JitsiMeeting = ({
   onLeave,
   onParticipantJoined,
   onParticipantLeft,
+  onRecordingStarted,
+  onRecordingStopped,
 }: JitsiMeetingProps) => {
   const jitsiContainerRef = useRef<HTMLDivElement>(null);
   const apiRef = useRef<any>(null);
@@ -43,6 +47,7 @@ const JitsiMeeting = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [participantCount, setParticipantCount] = useState(1);
   const [error, setError] = useState<string | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
 
   useEffect(() => {
     // Load Jitsi Meet API script
@@ -204,6 +209,17 @@ const JitsiMeeting = ({
           setParticipantCount(participants.length);
         });
 
+        // Recording events (for hosts with Dropbox/YouTube integration)
+        apiRef.current.addListener("recordingStatusChanged", (status: any) => {
+          if (status.on) {
+            setIsRecording(true);
+            onRecordingStarted?.();
+          } else {
+            setIsRecording(false);
+            onRecordingStopped?.(status.link);
+          }
+        });
+
       } catch (err: any) {
         console.error("Failed to initialize Jitsi:", err);
         setError(err.message || "Failed to load video conference");
@@ -219,7 +235,7 @@ const JitsiMeeting = ({
         apiRef.current = null;
       }
     };
-  }, [roomName, displayName, email, isHost, classTitle, onLeave, onParticipantJoined, onParticipantLeft]);
+  }, [roomName, displayName, email, isHost, classTitle, onLeave, onParticipantJoined, onParticipantLeft, onRecordingStarted, onRecordingStopped]);
 
   const handleLeave = () => {
     if (apiRef.current) {
@@ -267,13 +283,19 @@ const JitsiMeeting = ({
           {classTitle && (
             <h2 className="text-white font-semibold text-lg">{classTitle}</h2>
           )}
-          <Badge className="bg-red-500 animate-pulse">🔴 LIVE</Badge>
+          <Badge className="bg-destructive animate-pulse">🔴 LIVE</Badge>
           <Badge variant="secondary" className="flex items-center gap-1">
             <Users className="w-3 h-3" />
             {participantCount}
           </Badge>
+          {isRecording && (
+            <Badge className="bg-destructive flex items-center gap-1">
+              <Circle className="w-2 h-2 fill-current" />
+              REC
+            </Badge>
+          )}
           {isHost && (
-            <Badge variant="outline" className="border-yellow-500 text-yellow-500">
+            <Badge variant="outline" className="border-primary text-primary">
               Host
             </Badge>
           )}
