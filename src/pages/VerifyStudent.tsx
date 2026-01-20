@@ -53,7 +53,7 @@ const VerifyStudent = () => {
           avatar_url,
           email,
           created_at,
-          enrollments (
+          enrollments!enrollments_student_id_fkey (
             status,
             courses (
               title

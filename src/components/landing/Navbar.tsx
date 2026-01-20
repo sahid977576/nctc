@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Menu, X } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Menu, X, Shield, ChevronDown, Award, FileText, User } from "lucide-react";
 import nctcLogo from "@/assets/nctc-logo.png";
 
 const Navbar = () => {
@@ -38,6 +44,35 @@ const Navbar = () => {
             <Link to="/contact" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">
               Contact
             </Link>
+            
+            {/* Verify Dropdown */}
+            <DropdownMenu>
+              <DropdownMenuTrigger className="flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-primary transition-colors outline-none">
+                <Shield className="w-4 h-4" />
+                Verify
+                <ChevronDown className="w-3 h-3" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48 bg-background border border-border shadow-lg z-50">
+                <DropdownMenuItem asChild>
+                  <Link to="/verify-certificate" className="flex items-center gap-2 cursor-pointer">
+                    <Award className="w-4 h-4 text-primary" />
+                    Verify Certificate
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/verify-marksheet" className="flex items-center gap-2 cursor-pointer">
+                    <FileText className="w-4 h-4 text-primary" />
+                    Verify Marksheet
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/verify-student" className="flex items-center gap-2 cursor-pointer">
+                    <User className="w-4 h-4 text-primary" />
+                    Verify Student ID
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
 
           {/* Auth Buttons */}
@@ -75,6 +110,25 @@ const Navbar = () => {
               <Link to="/contact" className="px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-accent rounded-lg transition-colors">
                 Contact
               </Link>
+              
+              {/* Verify Section - Mobile */}
+              <div className="px-4 py-2">
+                <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1">
+                  <Shield className="w-3 h-3" /> Verification
+                </p>
+                <div className="flex flex-col gap-1 ml-4">
+                  <Link to="/verify-certificate" className="py-1.5 text-sm text-muted-foreground hover:text-primary transition-colors flex items-center gap-2">
+                    <Award className="w-4 h-4" /> Verify Certificate
+                  </Link>
+                  <Link to="/verify-marksheet" className="py-1.5 text-sm text-muted-foreground hover:text-primary transition-colors flex items-center gap-2">
+                    <FileText className="w-4 h-4" /> Verify Marksheet
+                  </Link>
+                  <Link to="/verify-student" className="py-1.5 text-sm text-muted-foreground hover:text-primary transition-colors flex items-center gap-2">
+                    <User className="w-4 h-4" /> Verify Student ID
+                  </Link>
+                </div>
+              </div>
+              
               <div className="flex flex-col gap-2 pt-3 border-t border-border/50">
                 <Button variant="outline" asChild className="w-full">
                   <Link to="/login">Login</Link>
