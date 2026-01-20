@@ -174,7 +174,7 @@ export const generateStudentIDCard = async (data: StudentIDCardData) => {
   // Footer text
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(5);
-  doc.text("If found, please return to NCTC | Contact: support@nctc.edu", cardWidth / 2, cardHeight - 2.5, { align: "center" });
+  doc.text("If found, please return to NCTC | Contact: nctcon6@gmail.com", cardWidth / 2, cardHeight - 2.5, { align: "center" });
 
   // Decorative corner accents
   doc.setFillColor(...primaryRgb);

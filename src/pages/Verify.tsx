@@ -844,8 +844,8 @@ const Verify = () => {
           <div className="mt-8 text-center text-muted-foreground text-sm">
             <p>
               If you need assistance, please contact{" "}
-              <a href="mailto:support@nctc.edu" className="text-primary hover:underline">
-                support@nctc.edu
+              <a href="mailto:nctcon6@gmail.com" className="text-primary hover:underline">
+                nctcon6@gmail.com
               </a>
             </p>
           </div>

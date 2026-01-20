@@ -318,8 +318,8 @@ const VerifyCertificate = () => {
             </p>
             <p className="mt-2">
               If you need assistance, please contact{" "}
-              <a href="mailto:support@nctc.edu" className="text-amber-600 hover:underline">
-                support@nctc.edu
+              <a href="mailto:nctcon6@gmail.com" className="text-amber-600 hover:underline">
+                nctcon6@gmail.com
               </a>
             </p>
           </div>

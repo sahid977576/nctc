@@ -16,6 +16,7 @@ import AdminCourses from "./pages/admin/AdminCourses";
 import AdminTeachers from "./pages/admin/AdminTeachers";
 import AdminCertificates from "./pages/admin/AdminCertificates";
 import AdminCertificateTemplates from "./pages/admin/AdminCertificateTemplates";
+import AdminIDCardTemplates from "./pages/admin/AdminIDCardTemplates";
 import AdminPayments from "./pages/admin/AdminPayments";
 import AdminPaymentSettings from "./pages/admin/AdminPaymentSettings";
 import AdminSettings from "./pages/admin/AdminSettings";
@@ -76,6 +77,7 @@ const App = () => (
             <Route path="/admin/teachers" element={<AdminTeachers />} />
             <Route path="/admin/certificates" element={<AdminCertificates />} />
             <Route path="/admin/certificates/templates" element={<AdminCertificateTemplates />} />
+            <Route path="/admin/id-cards/templates" element={<AdminIDCardTemplates />} />
             <Route path="/admin/payments" element={<AdminPayments />} />
             <Route path="/admin/payments/settings" element={<AdminPaymentSettings />} />
             <Route path="/admin/avatars" element={<AdminAvatars />} />
