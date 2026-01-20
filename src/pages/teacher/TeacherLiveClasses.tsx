@@ -56,18 +56,35 @@ const TeacherLiveClasses = () => {
 
   const createClass = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("live_classes").insert({
+      const { data: classData, error } = await supabase.from("live_classes").insert({
         ...form,
         host_id: profile?.id,
         course_id: form.course_id || null,
-      });
+      }).select().single();
       if (error) throw error;
+      return classData;
     },
-    onSuccess: () => {
+    onSuccess: async (classData) => {
       queryClient.invalidateQueries({ queryKey: ["teacher-live-classes"] });
       setIsOpen(false);
       setForm({ title: "", description: "", course_id: "", scheduled_at: "", duration_minutes: 60, meeting_url: "" });
       toast({ title: "Live class scheduled!" });
+
+      // Send email notification to enrolled students
+      try {
+        await supabase.functions.invoke('send-live-class-notification', {
+          body: {
+            liveClassId: classData.id,
+            notificationType: "scheduled",
+          },
+        });
+        toast({ 
+          title: "Notification Sent",
+          description: "Students have been notified about the live class.",
+        });
+      } catch (notifyError) {
+        console.error("Failed to send notification:", notifyError);
+      }
     },
     onError: (err: any) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });

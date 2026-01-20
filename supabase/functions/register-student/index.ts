@@ -126,23 +126,34 @@ Deno.serve(async (req) => {
 
     // 5. Create enrollment for students only
     let courseName = "";
+    let isFreeEnrollment = false;
     if (role === 'student' && courseId) {
       const { data: courseData } = await supabase
         .from("courses")
-        .select("id, title")
+        .select("id, title, price, offer_price")
         .eq("id", courseId)
         .maybeSingle();
 
       if (courseData) {
         courseName = courseData.title;
+        
+        // Determine effective price - check if course is free
+        const effectivePrice = courseData.offer_price !== null ? courseData.offer_price : courseData.price;
+        isFreeEnrollment = effectivePrice === 0;
+        
+        // Set status to 'active' for free courses, 'pending_payment' for paid
+        const enrollmentStatus = isFreeEnrollment ? "active" : "pending_payment";
+        
         const { error: enrollError } = await supabase.from("enrollments").insert({
           student_id: profileId,
           course_id: courseId,
-          status: "pending_payment",
+          status: enrollmentStatus,
         });
 
         if (enrollError) {
           console.error("Enrollment error:", enrollError);
+        } else if (isFreeEnrollment) {
+          console.log("Free course enrolled with active status for:", fullName);
         }
       }
     }
@@ -161,6 +172,7 @@ Deno.serve(async (req) => {
             studentEmail: email,
             rollNumber: rollNumber,
             courseName: courseName,
+            isFreeEnrollment: isFreeEnrollment,
           }),
         });
         console.log("Student welcome email sent");
@@ -184,6 +196,7 @@ Deno.serve(async (req) => {
             studentEmail: email,
             rollNumber: rollNumber,
             courseName: courseName,
+            isFreeEnrollment: isFreeEnrollment,
           }),
         });
         console.log("Admin notification sent for student registration");
@@ -192,8 +205,12 @@ Deno.serve(async (req) => {
       }
     }
 
+    const enrollmentMessage = isFreeEnrollment 
+      ? " Your enrollment is now active!"
+      : " Please complete payment to activate your course.";
+
     const responseMessage = role === 'student' 
-      ? `Registration successful! Your Roll Number is ${rollNumber}`
+      ? `Registration successful! Your Roll Number is ${rollNumber}.${enrollmentMessage}`
       : `Teacher account created successfully for ${fullName}`;
 
     return new Response(
@@ -202,6 +219,7 @@ Deno.serve(async (req) => {
         rollNumber,
         profileId,
         role,
+        isFreeEnrollment,
         message: responseMessage
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
