@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 interface MarksheetData {
   studentName: string;
   rollNumber?: string;
+  registrationNumber?: string;
   courseName: string;
   examTitle: string;
   score: number;
@@ -16,6 +17,7 @@ interface MarksheetData {
   submittedAt: string;
   gradedAt?: string;
   feedback?: string;
+  marksheetNumber?: string;
 }
 
 interface TemplateSettings {
@@ -83,19 +85,12 @@ export const generateMarksheetPDF = async (data: MarksheetData) => {
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
 
-  // Generate QR code for verification
+  // Generate QR code for verification - positioned top right
   let qrCodeDataUrl = "";
-  const verificationData = JSON.stringify({
-    student: data.studentName,
-    roll: data.rollNumber,
-    exam: data.examTitle,
-    score: `${data.score}/${data.totalMarks}`,
-    grade: data.grade,
-    date: data.gradedAt || data.submittedAt,
-  });
+  const verificationUrl = `${window.location.origin}/verify-marksheet?marksheet=${encodeURIComponent(data.marksheetNumber || "")}`;
   
   try {
-    qrCodeDataUrl = await QRCode.toDataURL(verificationData, {
+    qrCodeDataUrl = await QRCode.toDataURL(verificationUrl, {
       width: 150,
       margin: 1,
       color: { dark: template.primary_color, light: "#FFFFFF" },
@@ -145,6 +140,25 @@ export const generateMarksheetPDF = async (data: MarksheetData) => {
   doc.setFont("helvetica", "normal");
   doc.text("EXAMINATION MARKSHEET", pageWidth / 2, 40, { align: "center" });
 
+  // QR Code - TOP RIGHT under headline
+  if (qrCodeDataUrl) {
+    const qrSize = 22;
+    const qrX = pageWidth - 12 - qrSize - 5; // Right side with padding
+    const qrY = 50; // Just below the header
+    doc.addImage(qrCodeDataUrl, "PNG", qrX, qrY, qrSize, qrSize);
+    doc.setFontSize(6);
+    doc.setTextColor(100, 100, 100);
+    doc.text("Scan to verify", qrX + qrSize / 2, qrY + qrSize + 4, { align: "center" });
+  }
+
+  // Marksheet Number - TOP RIGHT under QR
+  if (data.marksheetNumber) {
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...primaryRgb);
+    doc.text(`Marksheet No: ${data.marksheetNumber}`, pageWidth - 17, 80, { align: "right" });
+  }
+
   // Student Info Section
   let yPos = 60;
   doc.setTextColor(0, 0, 0);
@@ -153,7 +167,7 @@ export const generateMarksheetPDF = async (data: MarksheetData) => {
   doc.text("STUDENT INFORMATION", 20, yPos);
   
   doc.setDrawColor(...secondaryRgb);
-  doc.line(20, yPos + 2, pageWidth - 20, yPos + 2);
+  doc.line(20, yPos + 2, 120, yPos + 2);
 
   yPos += 12;
   doc.setFont("helvetica", "normal");
@@ -164,19 +178,29 @@ export const generateMarksheetPDF = async (data: MarksheetData) => {
   doc.setFont("helvetica", "bold");
   doc.text(data.studentName, 55, yPos);
 
+  yPos += 8;
   doc.setFont("helvetica", "normal");
-  doc.text("Roll Number:", 110, yPos);
+  doc.text("Roll Number:", 20, yPos);
   doc.setFont("helvetica", "bold");
-  doc.text(data.rollNumber || "N/A", 140, yPos);
+  doc.text(data.rollNumber || "N/A", 55, yPos);
 
-  yPos += 10;
+  // Registration Number
+  if (data.registrationNumber) {
+    yPos += 8;
+    doc.setFont("helvetica", "normal");
+    doc.text("Reg. Number:", 20, yPos);
+    doc.setFont("helvetica", "bold");
+    doc.text(data.registrationNumber, 55, yPos);
+  }
+
+  yPos += 8;
   doc.setFont("helvetica", "normal");
   doc.text("Course:", 20, yPos);
   doc.setFont("helvetica", "bold");
   doc.text(data.courseName, 55, yPos);
 
   // Exam Info Section
-  yPos += 20;
+  yPos += 16;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   doc.text("EXAMINATION DETAILS", 20, yPos);
@@ -200,7 +224,7 @@ export const generateMarksheetPDF = async (data: MarksheetData) => {
   }
 
   // Score Section - Styled box
-  yPos += 20;
+  yPos += 18;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   doc.text("SCORE SUMMARY", 20, yPos);
@@ -302,7 +326,6 @@ export const generateMarksheetPDF = async (data: MarksheetData) => {
     doc.setFontSize(9);
     doc.setTextColor(80, 80, 80);
     
-    // Word wrap feedback
     const feedbackLines = doc.splitTextToSize(data.feedback, pageWidth - 45);
     doc.text(feedbackLines, 20, yPos);
     yPos += feedbackLines.length * 5;
@@ -310,15 +333,6 @@ export const generateMarksheetPDF = async (data: MarksheetData) => {
 
   // Footer Section
   const footerY = pageHeight - 55;
-
-  // QR Code
-  if (qrCodeDataUrl) {
-    const qrSize = 25;
-    doc.addImage(qrCodeDataUrl, "PNG", 20, footerY - 5, qrSize, qrSize);
-    doc.setFontSize(6);
-    doc.setTextColor(100, 100, 100);
-    doc.text("Scan to verify", 20 + qrSize / 2, footerY + qrSize, { align: "center" });
-  }
 
   // Signature
   if (signatureDataUrl) {
@@ -344,6 +358,6 @@ export const generateMarksheetPDF = async (data: MarksheetData) => {
   doc.text(`Generated on: ${format(new Date(), "MMMM d, yyyy 'at' h:mm a")}`, pageWidth / 2, pageHeight - 13, { align: "center" });
 
   // Save PDF
-  const fileName = `Marksheet_${data.rollNumber || data.studentName.replace(/\s+/g, "_")}_${data.examTitle.replace(/\s+/g, "_")}.pdf`;
+  const fileName = `Marksheet_${data.marksheetNumber || data.rollNumber || data.studentName.replace(/\s+/g, "_")}_${data.examTitle.replace(/\s+/g, "_")}.pdf`;
   doc.save(fileName);
 };

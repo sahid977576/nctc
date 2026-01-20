@@ -72,6 +72,7 @@ const StudentResults = () => {
     await generateMarksheetPDF({
       studentName: profile?.full_name || "Student",
       rollNumber: profile?.roll_number,
+      registrationNumber: (profile as any)?.registration_number,
       courseName: result.exams?.courses?.title || "Course",
       examTitle: result.exams?.title || "Exam",
       score: result.score || 0,
@@ -82,6 +83,7 @@ const StudentResults = () => {
       submittedAt: result.submitted_at,
       gradedAt: result.graded_at,
       feedback: result.feedback,
+      marksheetNumber: result.marksheet_number,
     });
     
     toast({ title: "Marksheet downloaded!" });

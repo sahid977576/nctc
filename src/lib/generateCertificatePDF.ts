@@ -13,6 +13,7 @@ interface CertificateData {
   grade?: string | null;
   finalScore?: number | null;
   rollNumber?: string;
+  registrationNumber?: string;
 }
 
 interface TemplateSettings {
