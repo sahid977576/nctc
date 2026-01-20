@@ -41,15 +41,29 @@ const TeacherLiveClasses = () => {
     enabled: !!profile?.id,
   });
 
+  // Get course IDs for the teacher
+  const teacherCourseIds = courses.map((c: any) => c.id);
+
   const { data: liveClasses = [], isLoading } = useQuery({
-    queryKey: ["teacher-live-classes", profile?.id],
+    queryKey: ["teacher-live-classes", profile?.id, teacherCourseIds],
     queryFn: async () => {
       if (!profile?.id) return [];
-      const { data, error } = await supabase
+      
+      // Build query - get classes where teacher is host OR course belongs to teacher
+      let query = supabase
         .from("live_classes")
-        .select("*, courses(title)")
-        .eq("host_id", profile.id)
+        .select("*, courses(title), host:host_id(full_name)")
         .order("scheduled_at", { ascending: false });
+      
+      if (teacherCourseIds.length > 0) {
+        // Get classes hosted by teacher OR linked to their courses
+        query = query.or(`host_id.eq.${profile.id},course_id.in.(${teacherCourseIds.join(",")})`);
+      } else {
+        // No courses, only get classes hosted by teacher
+        query = query.eq("host_id", profile.id);
+      }
+      
+      const { data, error } = await query;
       if (error) throw error;
       return data || [];
     },

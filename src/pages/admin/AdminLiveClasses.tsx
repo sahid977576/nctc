@@ -28,6 +28,7 @@ const AdminLiveClasses = () => {
     title: "",
     description: "",
     course_id: "",
+    host_id: "",
     scheduled_at: "",
     duration_minutes: 60,
   });
@@ -37,6 +38,27 @@ const AdminLiveClasses = () => {
     queryFn: async () => {
       const { data } = await supabase.from("courses").select("id, title").eq("is_active", true);
       return data || [];
+    },
+  });
+
+  // Fetch teachers for host selection
+  const { data: teachers = [] } = useQuery({
+    queryKey: ["teachers-for-live"],
+    queryFn: async () => {
+      const { data: teacherRoles } = await supabase
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "teacher");
+      
+      if (!teacherRoles || teacherRoles.length === 0) return [];
+      
+      const teacherIds = teacherRoles.map(r => r.user_id);
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("id, full_name")
+        .in("user_id", teacherIds);
+      
+      return profiles || [];
     },
   });
 
@@ -101,7 +123,7 @@ const AdminLiveClasses = () => {
         course_id: form.course_id || null,
         scheduled_at: form.scheduled_at,
         duration_minutes: form.duration_minutes,
-        host_id: profile?.id,
+        host_id: form.host_id || profile?.id, // Use selected teacher or fallback to admin
         meeting_url: jitsiRoomName, // Store the Jitsi room name
       }).select().single();
       if (error) throw error;
@@ -110,7 +132,7 @@ const AdminLiveClasses = () => {
     onSuccess: async (classData) => {
       queryClient.invalidateQueries({ queryKey: ["admin-live-classes"] });
       setIsOpen(false);
-      setForm({ title: "", description: "", course_id: "", scheduled_at: "", duration_minutes: 60 });
+      setForm({ title: "", description: "", course_id: "", host_id: "", scheduled_at: "", duration_minutes: 60 });
       toast({ title: "Live class scheduled!", description: "In-built video room created automatically." });
 
       // Send email notification to enrolled students
@@ -244,6 +266,16 @@ const AdminLiveClasses = () => {
                       {courses.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
                     </SelectContent>
                   </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Assign Host/Teacher (optional)</Label>
+                  <Select value={form.host_id} onValueChange={(v) => setForm({ ...form, host_id: v })}>
+                    <SelectTrigger><SelectValue placeholder="Select teacher (defaults to you)" /></SelectTrigger>
+                    <SelectContent>
+                      {teachers.map((t: any) => <SelectItem key={t.id} value={t.id}>{t.full_name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">If not selected, you (admin) will be the host</p>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
