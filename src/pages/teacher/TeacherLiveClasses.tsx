@@ -12,21 +12,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Video, Plus, Calendar, Clock, Users, Trash2, Play, ExternalLink } from "lucide-react";
+import { Video, Plus, Calendar, Clock, Trash2, Play, Users } from "lucide-react";
 import { format } from "date-fns";
+import LiveClassRoom from "@/components/live-class/LiveClassRoom";
+import { generateSecureRoomName } from "@/components/live-class/JitsiMeeting";
 
 const TeacherLiveClasses = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
+  const [activeClass, setActiveClass] = useState<any>(null);
   const [form, setForm] = useState({
     title: "",
     description: "",
     course_id: "",
     scheduled_at: "",
     duration_minutes: 60,
-    meeting_url: "",
   });
 
   const { data: courses = [] } = useQuery({
@@ -56,10 +58,18 @@ const TeacherLiveClasses = () => {
 
   const createClass = useMutation({
     mutationFn: async () => {
+      // Auto-generate a secure room name for Jitsi
+      const tempId = crypto.randomUUID();
+      const jitsiRoomName = generateSecureRoomName(tempId);
+      
       const { data: classData, error } = await supabase.from("live_classes").insert({
-        ...form,
-        host_id: profile?.id,
+        title: form.title,
+        description: form.description,
         course_id: form.course_id || null,
+        scheduled_at: form.scheduled_at,
+        duration_minutes: form.duration_minutes,
+        host_id: profile?.id,
+        meeting_url: jitsiRoomName, // Store the Jitsi room name
       }).select().single();
       if (error) throw error;
       return classData;
@@ -67,8 +77,8 @@ const TeacherLiveClasses = () => {
     onSuccess: async (classData) => {
       queryClient.invalidateQueries({ queryKey: ["teacher-live-classes"] });
       setIsOpen(false);
-      setForm({ title: "", description: "", course_id: "", scheduled_at: "", duration_minutes: 60, meeting_url: "" });
-      toast({ title: "Live class scheduled!" });
+      setForm({ title: "", description: "", course_id: "", scheduled_at: "", duration_minutes: 60 });
+      toast({ title: "Live class scheduled!", description: "An in-built video room has been created automatically." });
 
       // Send email notification to enrolled students
       try {
@@ -93,10 +103,20 @@ const TeacherLiveClasses = () => {
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
       const { error } = await supabase.from("live_classes").update({ status }).eq("id", id);
       if (error) throw error;
+      return { id, status };
     },
-    onSuccess: () => {
+    onSuccess: ({ id, status }) => {
       queryClient.invalidateQueries({ queryKey: ["teacher-live-classes"] });
-      toast({ title: "Status updated!" });
+      if (status === "live") {
+        // Find the class and open it
+        const liveClass = liveClasses.find((lc: any) => lc.id === id);
+        if (liveClass) {
+          setActiveClass({ ...liveClass, status: "live" });
+        }
+        toast({ title: "Class is now live!", description: "Students can now join the session." });
+      } else {
+        toast({ title: "Class ended" });
+      }
     },
   });
 
@@ -120,13 +140,48 @@ const TeacherLiveClasses = () => {
     }
   };
 
+  const handleStartClass = (lc: any) => {
+    updateStatus.mutate({ id: lc.id, status: "live" });
+  };
+
+  const handleJoinLiveClass = (lc: any) => {
+    setActiveClass(lc);
+  };
+
+  const handleLeaveClass = () => {
+    setActiveClass(null);
+  };
+
+  const handleEndClass = () => {
+    if (activeClass) {
+      updateStatus.mutate({ id: activeClass.id, status: "completed" });
+      setActiveClass(null);
+    }
+  };
+
+  // If viewing an active class, show the live room
+  if (activeClass) {
+    return (
+      <DashboardLayout role="teacher" userName={profile?.full_name || "Teacher"}>
+        <LiveClassRoom
+          liveClass={activeClass}
+          userName={profile?.full_name || "Teacher"}
+          userEmail={profile?.email || undefined}
+          isHost={true}
+          onLeave={handleLeaveClass}
+          onEndClass={handleEndClass}
+        />
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout role="teacher" userName={profile?.full_name || "Teacher"}>
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <div>
             <h1 className="text-2xl font-bold">My Live Classes</h1>
-            <p className="text-muted-foreground">Schedule and manage your live video sessions</p>
+            <p className="text-muted-foreground">Schedule and host live video sessions directly in the app</p>
           </div>
           <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
@@ -135,7 +190,7 @@ const TeacherLiveClasses = () => {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Schedule Live Class</DialogTitle>
-                <DialogDescription>Create a new live video session for your students</DialogDescription>
+                <DialogDescription>Create a new live video session. A virtual room will be created automatically.</DialogDescription>
               </DialogHeader>
               <div className="space-y-4 pt-4">
                 <div className="space-y-2">
@@ -165,14 +220,16 @@ const TeacherLiveClasses = () => {
                     <Input type="number" value={form.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: parseInt(e.target.value) })} />
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <Label>Meeting URL *</Label>
-                  <Input value={form.meeting_url} onChange={(e) => setForm({ ...form, meeting_url: e.target.value })} placeholder="Paste your Zoom/Google Meet link" />
-                  <p className="text-xs text-muted-foreground">Create a meeting on Zoom, Google Meet, or similar and paste the link here</p>
+                <div className="bg-muted/50 rounded-lg p-3 flex items-start gap-2">
+                  <Video className="w-5 h-5 text-primary mt-0.5" />
+                  <div className="text-sm">
+                    <p className="font-medium">In-built Video Conferencing</p>
+                    <p className="text-muted-foreground">No external links needed. Video, audio, screen sharing, whiteboard, and chat are all included.</p>
+                  </div>
                 </div>
                 <div className="flex justify-end gap-2 pt-4">
                   <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
-                  <Button onClick={() => createClass.mutate()} disabled={!form.title || !form.scheduled_at || !form.meeting_url}>Schedule</Button>
+                  <Button onClick={() => createClass.mutate()} disabled={!form.title || !form.scheduled_at}>Schedule</Button>
                 </div>
               </div>
             </DialogContent>
@@ -190,7 +247,7 @@ const TeacherLiveClasses = () => {
           </Card>
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Completed</CardTitle></CardHeader>
-            <CardContent><div className="text-2xl font-bold text-gray-600">{liveClasses.filter((c: any) => c.status === "completed").length}</div></CardContent>
+            <CardContent><div className="text-2xl font-bold text-muted-foreground">{liveClasses.filter((c: any) => c.status === "completed").length}</div></CardContent>
           </Card>
         </div>
 
@@ -207,11 +264,11 @@ const TeacherLiveClasses = () => {
         ) : (
           <div className="grid gap-4">
             {liveClasses.map((lc: any) => (
-              <Card key={lc.id}>
+              <Card key={lc.id} className={lc.status === "live" ? "border-green-500/50 bg-green-500/5" : ""}>
                 <CardContent className="flex items-center justify-between p-6">
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                      <Video className="w-6 h-6 text-primary" />
+                    <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${lc.status === "live" ? "bg-green-500/20" : "bg-primary/10"}`}>
+                      <Video className={`w-6 h-6 ${lc.status === "live" ? "text-green-600" : "text-primary"}`} />
                     </div>
                     <div>
                       <h3 className="font-semibold">{lc.title}</h3>
@@ -221,30 +278,33 @@ const TeacherLiveClasses = () => {
                         <span>{lc.duration_minutes} min</span>
                         {lc.courses?.title && <span>• {lc.courses.title}</span>}
                       </div>
+                      {lc.status === "live" && (
+                        <p className="text-sm text-green-600 mt-1">Class is currently in session</p>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
                     {getStatusBadge(lc.status)}
                     {lc.status === "scheduled" && (
-                      <Button size="sm" onClick={() => updateStatus.mutate({ id: lc.id, status: "live" })}>
+                      <Button size="sm" onClick={() => handleStartClass(lc)}>
                         <Play className="w-3 h-3 mr-1" />Go Live
                       </Button>
                     )}
                     {lc.status === "live" && (
                       <>
-                        <Button size="sm" asChild>
-                          <a href={lc.meeting_url} target="_blank" rel="noopener noreferrer">
-                            <ExternalLink className="w-3 h-3 mr-1" />Join
-                          </a>
+                        <Button size="sm" onClick={() => handleJoinLiveClass(lc)}>
+                          <Video className="w-3 h-3 mr-1" />Enter Class
                         </Button>
                         <Button size="sm" variant="outline" onClick={() => updateStatus.mutate({ id: lc.id, status: "completed" })}>
                           End Class
                         </Button>
                       </>
                     )}
-                    <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteClass.mutate(lc.id)}>
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                    {lc.status !== "live" && (
+                      <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteClass.mutate(lc.id)}>
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    )}
                   </div>
                 </CardContent>
               </Card>

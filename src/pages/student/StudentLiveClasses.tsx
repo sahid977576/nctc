@@ -1,18 +1,21 @@
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Video, Calendar, Clock, ExternalLink, Users } from "lucide-react";
-import { format, isAfter, isBefore, addMinutes } from "date-fns";
+import { Video, Calendar, Clock } from "lucide-react";
+import { format, isAfter, addMinutes } from "date-fns";
+import LiveClassRoom from "@/components/live-class/LiveClassRoom";
 
 const StudentLiveClasses = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [activeClass, setActiveClass] = useState<any>(null);
 
   // Get student's enrolled course IDs
   const { data: enrolledCourseIds = [] } = useQuery({
@@ -56,30 +59,35 @@ const StudentLiveClasses = () => {
     enabled: !!profile?.id,
   });
 
-  const joinClass = useMutation({
-    mutationFn: async (liveClass: any) => {
-      // Record attendance with automatic marking
+  const recordAttendance = useMutation({
+    mutationFn: async (liveClassId: string) => {
       const { error } = await supabase.from("live_class_attendees").upsert({
-        live_class_id: liveClass.id,
+        live_class_id: liveClassId,
         student_id: profile?.id,
         joined_at: new Date().toISOString(),
       }, { onConflict: "live_class_id,student_id" });
       
       if (error) throw error;
-      
-      // Open meeting URL
-      if (liveClass.meeting_url) {
-        window.open(liveClass.meeting_url, "_blank");
-      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["student-live-classes"] });
-      toast({ title: "✅ Attendance recorded", description: "Joining class..." });
     },
     onError: (error: any) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
+
+  const handleJoinClass = (lc: any) => {
+    // Record attendance
+    recordAttendance.mutate(lc.id);
+    // Open the live class room
+    setActiveClass(lc);
+    toast({ title: "✅ Attendance recorded", description: "Joining class..." });
+  };
+
+  const handleLeaveClass = () => {
+    setActiveClass(null);
+  };
 
   const getStatusBadge = (liveClass: any) => {
     if (liveClass.status === "live") {
@@ -107,6 +115,21 @@ const StudentLiveClasses = () => {
     
     return isAfter(now, startWindow);
   };
+
+  // If viewing an active class, show the live room
+  if (activeClass) {
+    return (
+      <DashboardLayout role="student" userName={profile?.full_name || "Student"}>
+        <LiveClassRoom
+          liveClass={activeClass}
+          userName={profile?.full_name || "Student"}
+          userEmail={profile?.email || undefined}
+          isHost={false}
+          onLeave={handleLeaveClass}
+        />
+      </DashboardLayout>
+    );
+  }
 
   const upcomingClasses = liveClasses.filter((lc: any) => lc.status === "scheduled");
   const liveNowClasses = liveClasses.filter((lc: any) => lc.status === "live");
@@ -143,8 +166,8 @@ const StudentLiveClasses = () => {
                         </div>
                       </div>
                     </div>
-                    <Button size="lg" onClick={() => joinClass.mutate(lc)} className="bg-green-600 hover:bg-green-700">
-                      <ExternalLink className="w-4 h-4 mr-2" />
+                    <Button size="lg" onClick={() => handleJoinClass(lc)} className="bg-green-600 hover:bg-green-700">
+                      <Video className="w-4 h-4 mr-2" />
                       Join Now
                     </Button>
                   </CardContent>
@@ -198,8 +221,8 @@ const StudentLiveClasses = () => {
                     <div className="flex items-center gap-2">
                       {getStatusBadge(lc)}
                       {canJoin(lc) ? (
-                        <Button onClick={() => joinClass.mutate(lc)}>
-                          <ExternalLink className="w-4 h-4 mr-2" />
+                        <Button onClick={() => handleJoinClass(lc)}>
+                          <Video className="w-4 h-4 mr-2" />
                           Join
                         </Button>
                       ) : (

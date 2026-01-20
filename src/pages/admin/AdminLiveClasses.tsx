@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,21 +13,23 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Video, Plus, Calendar, Clock, Users, Trash2, Play, XCircle } from "lucide-react";
+import { Video, Plus, Users, Trash2, Play } from "lucide-react";
 import { format } from "date-fns";
+import LiveClassRoom from "@/components/live-class/LiveClassRoom";
+import { generateSecureRoomName } from "@/components/live-class/JitsiMeeting";
 
 const AdminLiveClasses = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
+  const [activeClass, setActiveClass] = useState<any>(null);
   const [form, setForm] = useState({
     title: "",
     description: "",
     course_id: "",
     scheduled_at: "",
     duration_minutes: 60,
-    meeting_url: "",
   });
 
   const { data: courses = [] } = useQuery({
@@ -89,10 +91,18 @@ const AdminLiveClasses = () => {
 
   const createClass = useMutation({
     mutationFn: async () => {
+      // Auto-generate a secure room name for Jitsi
+      const tempId = crypto.randomUUID();
+      const jitsiRoomName = generateSecureRoomName(tempId);
+      
       const { data: classData, error } = await supabase.from("live_classes").insert({
-        ...form,
-        host_id: profile?.id,
+        title: form.title,
+        description: form.description,
         course_id: form.course_id || null,
+        scheduled_at: form.scheduled_at,
+        duration_minutes: form.duration_minutes,
+        host_id: profile?.id,
+        meeting_url: jitsiRoomName, // Store the Jitsi room name
       }).select().single();
       if (error) throw error;
       return classData;
@@ -100,8 +110,8 @@ const AdminLiveClasses = () => {
     onSuccess: async (classData) => {
       queryClient.invalidateQueries({ queryKey: ["admin-live-classes"] });
       setIsOpen(false);
-      setForm({ title: "", description: "", course_id: "", scheduled_at: "", duration_minutes: 60, meeting_url: "" });
-      toast({ title: "Live class scheduled!" });
+      setForm({ title: "", description: "", course_id: "", scheduled_at: "", duration_minutes: 60 });
+      toast({ title: "Live class scheduled!", description: "In-built video room created automatically." });
 
       // Send email notification to enrolled students
       try {
@@ -126,10 +136,19 @@ const AdminLiveClasses = () => {
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
       const { error } = await supabase.from("live_classes").update({ status }).eq("id", id);
       if (error) throw error;
+      return { id, status };
     },
-    onSuccess: () => {
+    onSuccess: ({ id, status }) => {
       queryClient.invalidateQueries({ queryKey: ["admin-live-classes"] });
-      toast({ title: "Status updated!" });
+      if (status === "live") {
+        const liveClass = liveClasses.find((lc: any) => lc.id === id);
+        if (liveClass) {
+          setActiveClass({ ...liveClass, status: "live" });
+        }
+        toast({ title: "Class is now live!" });
+      } else {
+        toast({ title: "Status updated!" });
+      }
     },
   });
 
@@ -153,13 +172,44 @@ const AdminLiveClasses = () => {
     }
   };
 
+  const handleJoinClass = (lc: any) => {
+    setActiveClass(lc);
+  };
+
+  const handleLeaveClass = () => {
+    setActiveClass(null);
+  };
+
+  const handleEndClass = () => {
+    if (activeClass) {
+      updateStatus.mutate({ id: activeClass.id, status: "completed" });
+      setActiveClass(null);
+    }
+  };
+
+  // If viewing an active class, show the live room
+  if (activeClass) {
+    return (
+      <DashboardLayout role="admin" userName={profile?.full_name || "Admin"}>
+        <LiveClassRoom
+          liveClass={activeClass}
+          userName={profile?.full_name || "Admin"}
+          userEmail={profile?.email || undefined}
+          isHost={true}
+          onLeave={handleLeaveClass}
+          onEndClass={handleEndClass}
+        />
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout role="admin" userName={profile?.full_name || "Admin"}>
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <div>
             <h1 className="text-2xl font-bold">Live Classes</h1>
-            <p className="text-muted-foreground">Manage and schedule live video classes</p>
+            <p className="text-muted-foreground">Manage and schedule live video classes with in-built conferencing</p>
           </div>
           <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
@@ -168,7 +218,7 @@ const AdminLiveClasses = () => {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Schedule Live Class</DialogTitle>
-                <DialogDescription>Create a new live video session</DialogDescription>
+                <DialogDescription>Create a new live video session. A virtual room will be created automatically.</DialogDescription>
               </DialogHeader>
               <div className="space-y-4 pt-4">
                 <div className="space-y-2">
@@ -198,9 +248,12 @@ const AdminLiveClasses = () => {
                     <Input type="number" value={form.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: parseInt(e.target.value) })} />
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <Label>Meeting URL (Zoom, Meet, etc.)</Label>
-                  <Input value={form.meeting_url} onChange={(e) => setForm({ ...form, meeting_url: e.target.value })} placeholder="https://zoom.us/j/..." />
+                <div className="bg-muted/50 rounded-lg p-3 flex items-start gap-2">
+                  <Video className="w-5 h-5 text-primary mt-0.5" />
+                  <div className="text-sm">
+                    <p className="font-medium">In-built Video Conferencing</p>
+                    <p className="text-muted-foreground">No external links needed. Video, audio, screen sharing, whiteboard, and chat are all included.</p>
+                  </div>
                 </div>
                 <div className="flex justify-end gap-2 pt-4">
                   <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
@@ -226,7 +279,7 @@ const AdminLiveClasses = () => {
           </Card>
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Completed</CardTitle></CardHeader>
-            <CardContent><div className="text-2xl font-bold text-gray-600">{liveClasses.filter((c: any) => c.status === "completed").length}</div></CardContent>
+            <CardContent><div className="text-2xl font-bold text-muted-foreground">{liveClasses.filter((c: any) => c.status === "completed").length}</div></CardContent>
           </Card>
         </div>
 
@@ -279,9 +332,14 @@ const AdminLiveClasses = () => {
                             </Button>
                           )}
                           {lc.status === "live" && (
-                            <Button size="sm" variant="outline" onClick={() => updateStatus.mutate({ id: lc.id, status: "completed" })}>
-                              End
-                            </Button>
+                            <>
+                              <Button size="sm" variant="outline" onClick={() => handleJoinClass(lc)}>
+                                <Video className="w-3 h-3 mr-1" />Join
+                              </Button>
+                              <Button size="sm" variant="outline" onClick={() => updateStatus.mutate({ id: lc.id, status: "completed" })}>
+                                End
+                              </Button>
+                            </>
                           )}
                           <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteClass.mutate(lc.id)}>
                             <Trash2 className="w-4 h-4" />
