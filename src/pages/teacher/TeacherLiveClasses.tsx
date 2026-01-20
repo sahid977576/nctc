@@ -31,7 +31,7 @@ const TeacherLiveClasses = () => {
     duration_minutes: 60,
   });
 
-  const { data: courses = [] } = useQuery({
+  const { data: courses = [], isLoading: coursesLoading } = useQuery({
     queryKey: ["teacher-courses-for-live", profile?.id],
     queryFn: async () => {
       if (!profile?.id) return [];
@@ -41,10 +41,10 @@ const TeacherLiveClasses = () => {
     enabled: !!profile?.id,
   });
 
-  // Get course IDs for the teacher
+  // Get course IDs for the teacher - only use when courses have loaded
   const teacherCourseIds = courses.map((c: any) => c.id);
 
-  const { data: liveClasses = [], isLoading } = useQuery({
+  const { data: liveClasses = [], isLoading: classesLoading } = useQuery({
     queryKey: ["teacher-live-classes", profile?.id, teacherCourseIds],
     queryFn: async () => {
       if (!profile?.id) return [];
@@ -67,8 +67,11 @@ const TeacherLiveClasses = () => {
       if (error) throw error;
       return data || [];
     },
-    enabled: !!profile?.id,
+    // CRITICAL: Wait for courses to load before fetching live classes
+    enabled: !!profile?.id && !coursesLoading,
   });
+
+  const isLoading = coursesLoading || classesLoading;
 
   const createClass = useMutation({
     mutationFn: async () => {
