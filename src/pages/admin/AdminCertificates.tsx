@@ -111,17 +111,46 @@ const AdminCertificates = () => {
   const { data: certificates = [], isLoading } = useQuery({
     queryKey: ["admin-certificates"],
     queryFn: async () => {
-      const { data, error } = await supabase
+      // First fetch certificates
+      const { data: certsData, error } = await supabase
         .from("certificates")
-        .select(`
-          *,
-          courses (title, duration_months, profiles:teacher_id (full_name)),
-          profiles:student_id (full_name, email, roll_number),
-          issuer:issued_by (full_name)
-        `)
+        .select("*")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return data;
+      
+      if (!certsData || certsData.length === 0) return [];
+      
+      // Get unique IDs
+      const courseIds = [...new Set(certsData.map(c => c.course_id))];
+      const studentIds = [...new Set(certsData.map(c => c.student_id))];
+      const issuerIds = [...new Set(certsData.filter(c => c.issued_by).map(c => c.issued_by))];
+      
+      // Fetch related data
+      const [coursesRes, studentsRes, issuersRes] = await Promise.all([
+        supabase.from("courses").select("id, title, duration_months, teacher_id").in("id", courseIds),
+        supabase.from("profiles").select("id, full_name, email, roll_number").in("id", studentIds),
+        issuerIds.length > 0 
+          ? supabase.from("profiles").select("id, full_name").in("id", issuerIds)
+          : Promise.resolve({ data: [] })
+      ]);
+      
+      // Create lookup maps
+      const courseMap: Record<string, any> = {};
+      coursesRes.data?.forEach(c => { courseMap[c.id] = c; });
+      
+      const studentMap: Record<string, any> = {};
+      studentsRes.data?.forEach(s => { studentMap[s.id] = s; });
+      
+      const issuerMap: Record<string, any> = {};
+      (issuersRes.data || []).forEach((i: any) => { issuerMap[i.id] = i; });
+      
+      // Combine data
+      return certsData.map(cert => ({
+        ...cert,
+        courses: courseMap[cert.course_id] || null,
+        profiles: studentMap[cert.student_id] || null,
+        issuer: cert.issued_by ? issuerMap[cert.issued_by] : null,
+      }));
     },
   });
 
