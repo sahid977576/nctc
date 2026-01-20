@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Video, Plus, Users, Trash2, Play } from "lucide-react";
+import { Video, Plus, Users, Trash2, Play, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import LiveClassRoom from "@/components/live-class/LiveClassRoom";
 import { generateSecureRoomName } from "@/components/live-class/JitsiMeeting";
@@ -23,6 +23,8 @@ const AdminLiveClasses = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editingClass, setEditingClass] = useState<any>(null);
   const [activeClass, setActiveClass] = useState<any>(null);
   const [form, setForm] = useState({
     title: "",
@@ -174,6 +176,27 @@ const AdminLiveClasses = () => {
     },
   });
 
+  const updateClass = useMutation({
+    mutationFn: async (data: { id: string; title: string; description: string; course_id: string | null; host_id: string; scheduled_at: string; duration_minutes: number }) => {
+      const { error } = await supabase.from("live_classes").update({
+        title: data.title,
+        description: data.description,
+        course_id: data.course_id,
+        host_id: data.host_id,
+        scheduled_at: data.scheduled_at,
+        duration_minutes: data.duration_minutes,
+      }).eq("id", data.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-live-classes"] });
+      setIsEditOpen(false);
+      setEditingClass(null);
+      toast({ title: "Live class updated!" });
+    },
+    onError: (err: any) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+
   const deleteClass = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("live_classes").delete().eq("id", id);
@@ -196,6 +219,32 @@ const AdminLiveClasses = () => {
 
   const handleJoinClass = (lc: any) => {
     setActiveClass(lc);
+  };
+
+  const handleEditClass = (lc: any) => {
+    setEditingClass({
+      id: lc.id,
+      title: lc.title,
+      description: lc.description || "",
+      course_id: lc.course_id || "",
+      host_id: lc.host_id || "",
+      scheduled_at: lc.scheduled_at ? new Date(lc.scheduled_at).toISOString().slice(0, 16) : "",
+      duration_minutes: lc.duration_minutes,
+    });
+    setIsEditOpen(true);
+  };
+
+  const handleSaveEdit = () => {
+    if (!editingClass) return;
+    updateClass.mutate({
+      id: editingClass.id,
+      title: editingClass.title,
+      description: editingClass.description,
+      course_id: editingClass.course_id || null,
+      host_id: editingClass.host_id,
+      scheduled_at: editingClass.scheduled_at,
+      duration_minutes: editingClass.duration_minutes,
+    });
   };
 
   const handleLeaveClass = () => {
@@ -304,6 +353,60 @@ const AdminLiveClasses = () => {
           </div>
         </div>
 
+        {/* Edit Live Class Dialog */}
+        <Dialog open={isEditOpen} onOpenChange={(open) => { setIsEditOpen(open); if (!open) setEditingClass(null); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Live Class</DialogTitle>
+              <DialogDescription>Update class details and reassign the host/teacher.</DialogDescription>
+            </DialogHeader>
+            {editingClass && (
+              <div className="space-y-4 pt-4">
+                <div className="space-y-2">
+                  <Label>Title *</Label>
+                  <Input value={editingClass.title} onChange={(e) => setEditingClass({ ...editingClass, title: e.target.value })} placeholder="Class title" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Description</Label>
+                  <Textarea value={editingClass.description} onChange={(e) => setEditingClass({ ...editingClass, description: e.target.value })} placeholder="What will be covered?" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Course (optional)</Label>
+                  <Select value={editingClass.course_id} onValueChange={(v) => setEditingClass({ ...editingClass, course_id: v })}>
+                    <SelectTrigger><SelectValue placeholder="Select course" /></SelectTrigger>
+                    <SelectContent>
+                      {courses.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Assign Host/Teacher *</Label>
+                  <Select value={editingClass.host_id} onValueChange={(v) => setEditingClass({ ...editingClass, host_id: v })}>
+                    <SelectTrigger><SelectValue placeholder="Select teacher" /></SelectTrigger>
+                    <SelectContent>
+                      {teachers.map((t: any) => <SelectItem key={t.id} value={t.id}>{t.full_name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Date & Time *</Label>
+                    <Input type="datetime-local" value={editingClass.scheduled_at} onChange={(e) => setEditingClass({ ...editingClass, scheduled_at: e.target.value })} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Duration (min)</Label>
+                    <Input type="number" value={editingClass.duration_minutes} onChange={(e) => setEditingClass({ ...editingClass, duration_minutes: parseInt(e.target.value) })} />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 pt-4">
+                  <Button variant="outline" onClick={() => { setIsEditOpen(false); setEditingClass(null); }}>Cancel</Button>
+                  <Button onClick={handleSaveEdit} disabled={!editingClass.title || !editingClass.scheduled_at || !editingClass.host_id}>Save Changes</Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Total Classes</CardTitle></CardHeader>
@@ -367,9 +470,14 @@ const AdminLiveClasses = () => {
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
                           {lc.status === "scheduled" && (
-                            <Button size="sm" variant="outline" onClick={() => updateStatus.mutate({ id: lc.id, status: "live" })}>
-                              <Play className="w-3 h-3 mr-1" />Start
-                            </Button>
+                            <>
+                              <Button size="sm" variant="outline" onClick={() => updateStatus.mutate({ id: lc.id, status: "live" })}>
+                                <Play className="w-3 h-3 mr-1" />Start
+                              </Button>
+                              <Button size="icon" variant="ghost" onClick={() => handleEditClass(lc)}>
+                                <Pencil className="w-4 h-4" />
+                              </Button>
+                            </>
                           )}
                           {lc.status === "live" && (
                             <>
@@ -381,9 +489,11 @@ const AdminLiveClasses = () => {
                               </Button>
                             </>
                           )}
-                          <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteClass.mutate(lc.id)}>
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                          {lc.status !== "live" && (
+                            <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteClass.mutate(lc.id)}>
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
