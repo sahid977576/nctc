@@ -317,7 +317,7 @@ const VerifyMarksheet = () => {
             <p>The marksheet number can be found at the top right corner of the marksheet document.</p>
             <p className="mt-2">
               If you need assistance, please contact{" "}
-              <a href="mailto:support@nctc.edu" className="text-blue-600 hover:underline">support@nctc.edu</a>
+              <a href="mailto:nctcon6@gmail.com" className="text-primary hover:underline">nctcon6@gmail.com</a>
             </p>
           </div>
         </div>

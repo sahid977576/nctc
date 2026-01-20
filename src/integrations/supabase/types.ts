@@ -466,6 +466,77 @@ export type Database = {
           },
         ]
       }
+      id_card_templates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          footer_text: string
+          header_text: string
+          id: string
+          is_default: boolean
+          logo_url: string | null
+          name: string
+          primary_color: string
+          secondary_color: string
+          show_course: boolean
+          show_dob: boolean
+          show_father_name: boolean
+          show_phone: boolean
+          show_photo: boolean
+          show_qr_code: boolean
+          show_validity: boolean
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          footer_text?: string
+          header_text?: string
+          id?: string
+          is_default?: boolean
+          logo_url?: string | null
+          name?: string
+          primary_color?: string
+          secondary_color?: string
+          show_course?: boolean
+          show_dob?: boolean
+          show_father_name?: boolean
+          show_phone?: boolean
+          show_photo?: boolean
+          show_qr_code?: boolean
+          show_validity?: boolean
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          footer_text?: string
+          header_text?: string
+          id?: string
+          is_default?: boolean
+          logo_url?: string | null
+          name?: string
+          primary_color?: string
+          secondary_color?: string
+          show_course?: boolean
+          show_dob?: boolean
+          show_father_name?: boolean
+          show_phone?: boolean
+          show_photo?: boolean
+          show_qr_code?: boolean
+          show_validity?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "id_card_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lessons: {
         Row: {
           content: string | null
@@ -715,7 +786,9 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
+          date_of_birth: string | null
           email: string | null
+          father_name: string | null
           full_name: string
           id: string
           phone: string | null
@@ -728,7 +801,9 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           created_at?: string
+          date_of_birth?: string | null
           email?: string | null
+          father_name?: string | null
           full_name: string
           id?: string
           phone?: string | null
@@ -741,7 +816,9 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           created_at?: string
+          date_of_birth?: string | null
           email?: string | null
+          father_name?: string | null
           full_name?: string
           id?: string
           phone?: string | null

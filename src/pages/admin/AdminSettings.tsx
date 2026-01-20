@@ -36,7 +36,7 @@ const AdminSettings = () => {
 
   const [instituteSettings, setInstituteSettings] = useState<InstituteSettings>({
     name: "National Computer Training Centre",
-    email: "info@nctc.edu",
+    email: "nctcon6@gmail.com",
     phone: "+91 9876543210",
     address: "123 Education Street",
   });

@@ -174,7 +174,7 @@ const drawIDCard = async (
   // Footer text
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(5);
-  doc.text("If found, return to NCTC | support@nctc.edu", offsetX + cardWidth / 2, offsetY + cardHeight - 2.5, { align: "center" });
+  doc.text("If found, return to NCTC | nctcon6@gmail.com", offsetX + cardWidth / 2, offsetY + cardHeight - 2.5, { align: "center" });
 
   // Corner accents
   doc.setFillColor(...primaryRgb);

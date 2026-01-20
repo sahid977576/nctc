@@ -28,6 +28,8 @@ interface Student {
   registration_number: string | null;
   avatar_url: string | null;
   user_id: string;
+  father_name: string | null;
+  date_of_birth: string | null;
 }
 
 interface Enrollment {
@@ -57,7 +59,7 @@ const AdminStudents = () => {
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const [editForm, setEditForm] = useState({ full_name: "", email: "", phone: "", registration_number: "" });
+  const [editForm, setEditForm] = useState({ full_name: "", email: "", phone: "", registration_number: "", father_name: "", date_of_birth: "" });
   
   // Batch selection state
   const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
@@ -68,6 +70,9 @@ const AdminStudents = () => {
     studentName: string;
     rollNumber: string;
     registrationNumber?: string;
+    fatherName?: string;
+    dateOfBirth?: string;
+    phone?: string;
     courseName?: string;
     photoUrl?: string;
     validUntil?: string;
@@ -130,6 +135,8 @@ const AdminStudents = () => {
       email: student.email || "",
       phone: student.phone || "",
       registration_number: student.registration_number || "",
+      father_name: student.father_name || "",
+      date_of_birth: student.date_of_birth || "",
     });
     setIsEditOpen(true);
   };
@@ -145,6 +152,8 @@ const AdminStudents = () => {
           email: editForm.email || null,
           phone: editForm.phone || null,
           registration_number: editForm.registration_number || null,
+          father_name: editForm.father_name || null,
+          date_of_birth: editForm.date_of_birth || null,
         })
         .eq("id", selectedStudent.id);
 
@@ -236,6 +245,9 @@ const AdminStudents = () => {
       studentName: student.full_name,
       rollNumber: student.roll_number!,
       registrationNumber: student.registration_number || undefined,
+      fatherName: student.father_name || undefined,
+      dateOfBirth: student.date_of_birth ? new Date(student.date_of_birth).toLocaleDateString("en-IN") : undefined,
+      phone: student.phone || undefined,
       courseName: courseMap.get(student.user_id),
       photoUrl: student.avatar_url || undefined,
       validUntil: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toLocaleDateString("en-IN"),
@@ -493,6 +505,22 @@ const AdminStudents = () => {
                   placeholder="Enter unique registration number from NGO"
                 />
               </div>
+              <div className="space-y-2">
+                <Label>Father's Name</Label>
+                <Input 
+                  value={editForm.father_name} 
+                  onChange={(e) => setEditForm({ ...editForm, father_name: e.target.value })} 
+                  placeholder="Enter father's name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Date of Birth</Label>
+                <Input 
+                  type="date"
+                  value={editForm.date_of_birth} 
+                  onChange={(e) => setEditForm({ ...editForm, date_of_birth: e.target.value })} 
+                />
+              </div>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsEditOpen(false)}>Cancel</Button>
@@ -539,6 +567,9 @@ const AdminStudents = () => {
                       studentName={card.studentName}
                       rollNumber={card.rollNumber}
                       registrationNumber={card.registrationNumber}
+                      fatherName={card.fatherName}
+                      dateOfBirth={card.dateOfBirth}
+                      phone={card.phone}
                       courseName={card.courseName}
                       photoUrl={card.photoUrl}
                       validUntil={card.validUntil}
