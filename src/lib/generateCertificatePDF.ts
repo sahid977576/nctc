@@ -245,12 +245,17 @@ export const generateCertificatePDF = async (data: CertificateData) => {
   doc.setDrawColor(...secondaryRgb);
   doc.line(pageWidth / 2 - 50, 100, pageWidth / 2 + 50, 100);
 
-  // Roll number if available
-  if (data.rollNumber) {
+  // Roll number and registration number
+  if (data.rollNumber || data.registrationNumber) {
     doc.setTextColor(...colors.muted);
     doc.setFontSize(10);
     doc.setFont(template.font_family, "normal");
-    doc.text(`Roll Number: ${data.rollNumber}`, pageWidth / 2, 108, { align: "center" });
+    
+    const identifiers: string[] = [];
+    if (data.rollNumber) identifiers.push(`Roll No: ${data.rollNumber}`);
+    if (data.registrationNumber) identifiers.push(`Reg. No: ${data.registrationNumber}`);
+    
+    doc.text(identifiers.join("  |  "), pageWidth / 2, 108, { align: "center" });
   }
 
   // Has successfully completed text

@@ -10,7 +10,10 @@ interface Profile {
   email: string | null;
   phone: string | null;
   roll_number: string | null;
+  registration_number: string | null;
   avatar_url: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 interface AuthContextType {

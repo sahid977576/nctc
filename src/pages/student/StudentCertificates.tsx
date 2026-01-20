@@ -194,6 +194,7 @@ const StudentCertificates = () => {
                             grade: cert.grade,
                             finalScore: cert.final_score,
                             rollNumber: profile?.roll_number || undefined,
+                            registrationNumber: profile?.registration_number || undefined,
                           });
                         }}
                       >
