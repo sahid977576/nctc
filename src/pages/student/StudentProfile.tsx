@@ -322,7 +322,7 @@ const StudentProfile = () => {
                       <Input value={profile?.roll_number || "Not assigned"} disabled className="bg-muted" />
                     </div>
                     <div className="space-y-2">
-                      <Label>NGO Registration Number</Label>
+                      <Label>Registration No</Label>
                       <Input value={profile?.registration_number || "Not assigned"} disabled className="bg-muted" />
                     </div>
                     <div className="space-y-2">
