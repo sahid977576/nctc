@@ -135,7 +135,24 @@ const StudentProgress = () => {
     }
   };
 
-  const markLessonComplete = async (lessonId: string) => {
+  const checkCourseCompletion = async (courseId: string) => {
+    try {
+      const response = await supabase.functions.invoke('check-course-completion', {
+        body: { studentId: profile?.id, courseId }
+      });
+      
+      if (response.data?.success) {
+        toast({ 
+          title: "🎓 Certificate Issued!", 
+          description: `Congratulations! You've earned your certificate. Check your certificates page.`,
+        });
+      }
+    } catch (error) {
+      console.error("Error checking completion:", error);
+    }
+  };
+
+  const markLessonComplete = async (lessonId: string, courseId: string) => {
     try {
       const { error } = await supabase
         .from("student_progress")
@@ -153,6 +170,9 @@ const StudentProgress = () => {
 
       toast({ title: "Lesson completed!", description: "Great job! Keep learning." });
       fetchProgress();
+      
+      // Check if course is now complete for auto-certificate
+      setTimeout(() => checkCourseCompletion(courseId), 500);
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     }
@@ -309,7 +329,7 @@ const StudentProgress = () => {
                                         <Button
                                           size="sm"
                                           variant="outline"
-                                          onClick={() => markLessonComplete(lesson.id)}
+                                          onClick={() => markLessonComplete(lesson.id, course.id)}
                                         >
                                           Mark Complete
                                           <ChevronRight className="w-4 h-4 ml-1" />

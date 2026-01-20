@@ -51,15 +51,17 @@ const AdminLiveClasses = () => {
       if (!classesData || classesData.length === 0) return [];
       
       // Get unique IDs
+      const classIds = classesData.map(c => c.id);
       const courseIds = [...new Set(classesData.filter(c => c.course_id).map(c => c.course_id))];
       const hostIds = [...new Set(classesData.map(c => c.host_id))];
       
-      // Fetch related data
-      const [coursesRes, hostsRes] = await Promise.all([
+      // Fetch related data including attendees
+      const [coursesRes, hostsRes, attendeesRes] = await Promise.all([
         courseIds.length > 0 
           ? supabase.from("courses").select("id, title").in("id", courseIds)
           : Promise.resolve({ data: [] }),
-        supabase.from("profiles").select("id, full_name").in("id", hostIds)
+        supabase.from("profiles").select("id, full_name").in("id", hostIds),
+        supabase.from("live_class_attendees").select("live_class_id, student_id, joined_at").in("live_class_id", classIds)
       ]);
       
       // Create lookup maps
@@ -69,11 +71,18 @@ const AdminLiveClasses = () => {
       const hostMap: Record<string, any> = {};
       (hostsRes.data || []).forEach((h: any) => { hostMap[h.id] = h; });
       
+      // Count attendees per class
+      const attendeeCountMap: Record<string, number> = {};
+      (attendeesRes.data || []).forEach((a: any) => {
+        attendeeCountMap[a.live_class_id] = (attendeeCountMap[a.live_class_id] || 0) + 1;
+      });
+      
       // Combine data
       return classesData.map(lc => ({
         ...lc,
         courses: lc.course_id ? courseMap[lc.course_id] : null,
         host: hostMap[lc.host_id] || null,
+        attendeeCount: attendeeCountMap[lc.id] || 0,
       }));
     },
   });
@@ -242,6 +251,7 @@ const AdminLiveClasses = () => {
                     <TableHead>Host</TableHead>
                     <TableHead>Scheduled</TableHead>
                     <TableHead>Duration</TableHead>
+                    <TableHead>Attendance</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -254,6 +264,12 @@ const AdminLiveClasses = () => {
                       <TableCell>{lc.host?.full_name || "-"}</TableCell>
                       <TableCell>{format(new Date(lc.scheduled_at), "MMM d, yyyy h:mm a")}</TableCell>
                       <TableCell>{lc.duration_minutes} min</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="gap-1">
+                          <Users className="w-3 h-3" />
+                          {lc.attendeeCount}
+                        </Badge>
+                      </TableCell>
                       <TableCell>{getStatusBadge(lc.status)}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
