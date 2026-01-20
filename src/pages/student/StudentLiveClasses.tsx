@@ -21,7 +21,7 @@ const StudentLiveClasses = () => {
   const [activeClass, setActiveClass] = useState<any>(null);
 
   // Get student's enrolled course IDs
-  const { data: enrolledCourseIds = [] } = useQuery({
+  const { data: enrolledCourseIds, isLoading: enrollmentsLoading } = useQuery({
     queryKey: ["student-enrolled-courses", profile?.id],
     queryFn: async () => {
       if (!profile?.id) return [];
@@ -35,32 +35,34 @@ const StudentLiveClasses = () => {
     enabled: !!profile?.id,
   });
 
-  // Get live classes for enrolled courses
-  const { data: liveClasses = [], isLoading } = useQuery({
+  // Get live classes - show ALL scheduled/live classes (enrolled courses + public)
+  const { data: liveClasses = [], isLoading: classesLoading } = useQuery({
     queryKey: ["student-live-classes", enrolledCourseIds],
     queryFn: async () => {
-      if (enrolledCourseIds.length === 0) {
-        // Get all public live classes (no course)
-        const { data } = await supabase
-          .from("live_classes")
-          .select("*, courses(title), host:host_id(full_name)")
-          .is("course_id", null)
-          .in("status", ["scheduled", "live"])
-          .order("scheduled_at", { ascending: true });
-        return data || [];
-      }
+      const courseIds = enrolledCourseIds || [];
       
-      // Get live classes for enrolled courses OR public ones
-      const { data } = await supabase
+      // Build query to get classes for enrolled courses OR public classes (no course linked)
+      let query = supabase
         .from("live_classes")
         .select("*, courses(title), host:host_id(full_name)")
-        .or(`course_id.in.(${enrolledCourseIds.join(",")}),course_id.is.null`)
         .in("status", ["scheduled", "live"])
         .order("scheduled_at", { ascending: true });
+      
+      if (courseIds.length > 0) {
+        // Get classes for enrolled courses OR public classes
+        query = query.or(`course_id.in.(${courseIds.join(",")}),course_id.is.null`);
+      } else {
+        // No enrollments - show only public classes
+        query = query.is("course_id", null);
+      }
+      
+      const { data } = await query;
       return data || [];
     },
-    enabled: !!profile?.id,
+    enabled: !!profile?.id && !enrollmentsLoading,
   });
+
+  const isLoading = enrollmentsLoading || classesLoading;
 
   const recordAttendance = useMutation({
     mutationFn: async (liveClassId: string) => {
