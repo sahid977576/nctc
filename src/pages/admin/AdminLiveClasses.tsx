@@ -195,6 +195,7 @@ const AdminLiveClasses = () => {
           liveClass={activeClass}
           userName={profile?.full_name || "Admin"}
           userEmail={profile?.email || undefined}
+          userId={profile?.id}
           isHost={true}
           onLeave={handleLeaveClass}
           onEndClass={handleEndClass}
@@ -211,10 +212,16 @@ const AdminLiveClasses = () => {
             <h1 className="text-2xl font-bold">Live Classes</h1>
             <p className="text-muted-foreground">Manage and schedule live video classes with in-built conferencing</p>
           </div>
-          <Dialog open={isOpen} onOpenChange={setIsOpen}>
-            <DialogTrigger asChild>
-              <Button><Plus className="w-4 h-4 mr-2" />Schedule Class</Button>
-            </DialogTrigger>
+          <div className="flex gap-2">
+            <Button variant="outline" asChild>
+              <a href="/admin/live-classes/attendance">
+                <Users className="w-4 h-4 mr-2" />Attendance Report
+              </a>
+            </Button>
+            <Dialog open={isOpen} onOpenChange={setIsOpen}>
+              <DialogTrigger asChild>
+                <Button><Plus className="w-4 h-4 mr-2" />Schedule Class</Button>
+              </DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Schedule Live Class</DialogTitle>
@@ -261,7 +268,8 @@ const AdminLiveClasses = () => {
                 </div>
               </div>
             </DialogContent>
-          </Dialog>
+            </Dialog>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

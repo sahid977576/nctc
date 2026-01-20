@@ -22,6 +22,7 @@ import AdminPaymentSettings from "./pages/admin/AdminPaymentSettings";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminAvatars from "./pages/admin/AdminAvatars";
 import AdminLiveClasses from "./pages/admin/AdminLiveClasses";
+import LiveClassAttendance from "./pages/admin/LiveClassAttendance";
 // Student pages
 import StudentDashboard from "./pages/student/StudentDashboard";
 import StudentCourses from "./pages/student/StudentCourses";
@@ -83,6 +84,7 @@ const App = () => (
             <Route path="/admin/avatars" element={<AdminAvatars />} />
             <Route path="/admin/settings" element={<AdminSettings />} />
             <Route path="/admin/live-classes" element={<AdminLiveClasses />} />
+            <Route path="/admin/live-classes/attendance" element={<LiveClassAttendance />} />
             {/* Student Routes */}
             <Route path="/student" element={<StudentDashboard />} />
             <Route path="/student/courses" element={<StudentCourses />} />
@@ -107,6 +109,7 @@ const App = () => (
             <Route path="/teacher/certificates" element={<TeacherCertificates />} />
             <Route path="/teacher/modules" element={<TeacherModules />} />
             <Route path="/teacher/live-classes" element={<TeacherLiveClasses />} />
+            <Route path="/teacher/live-classes/attendance" element={<LiveClassAttendance />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
