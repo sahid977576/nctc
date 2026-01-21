@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { JitsiMeeting, generateSecureRoomName } from "@/components/live-class/JitsiMeeting";
 import { Phone, PhoneOff, Video, VideoOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import WebRTCMeeting, { generateRoomId } from "@/components/webrtc/WebRTCMeeting";
 
 interface VideoCallModalProps {
   isOpen: boolean;
@@ -90,7 +90,7 @@ const VideoCallModal = ({
     onClose();
   };
 
-  const handleEndCall = async () => {
+  const handleEndCall = useCallback(async () => {
     if (!callData) return;
     
     await supabase
@@ -98,18 +98,19 @@ const VideoCallModal = ({
       .update({ status: "ended", ended_at: new Date().toISOString() })
       .eq("id", callData.id);
     
+    setCallStatus("ended");
     onCallEnded?.();
-    onClose();
-  };
+  }, [callData, onCallEnded]);
 
   const handleLeave = () => {
     handleEndCall();
+    onClose();
   };
 
   if (!callData) return null;
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && handleEndCall()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleLeave()}>
       <DialogContent className="max-w-4xl h-[80vh] p-0 overflow-hidden">
         {callStatus === "ringing" && callData.isIncoming ? (
           // Incoming call UI
@@ -146,7 +147,7 @@ const VideoCallModal = ({
               </Button>
               <Button
                 size="lg"
-                className="rounded-full w-16 h-16 bg-success hover:bg-success/90 text-success-foreground"
+                className="rounded-full w-16 h-16 bg-primary hover:bg-primary/90 text-primary-foreground"
                 onClick={handleAcceptCall}
               >
                 {callData.callType === "video" ? (
@@ -158,19 +159,18 @@ const VideoCallModal = ({
             </div>
           </div>
         ) : callStatus === "active" ? (
-          // Active call UI with Jitsi
+          // Active call UI with WebRTC
           <div className="h-full relative">
-            <JitsiMeeting
-              roomName={callData.roomName}
+            <WebRTCMeeting
+              roomId={callData.roomName}
               displayName={currentUserName}
               email={currentUserEmail}
               isHost={!callData.isIncoming}
               classTitle={`Call with ${callData.contactName}`}
-              isVideoCall={true}
               onLeave={handleLeave}
             />
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/60 px-4 py-2 rounded-full">
-              <span className="text-white font-mono">{formatDuration(callDuration)}</span>
+            <div className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-background/80 px-4 py-2 rounded-full backdrop-blur">
+              <span className="font-mono text-sm">{formatDuration(callDuration)}</span>
             </div>
           </div>
         ) : (
