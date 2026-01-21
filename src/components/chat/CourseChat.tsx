@@ -8,7 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Send, MessageCircle, Users } from "lucide-react";
+import { Send, MessageCircle, Users, Paperclip, File } from "lucide-react";
 import { format, isToday, isYesterday } from "date-fns";
 
 interface CourseChatProps {
@@ -23,7 +23,10 @@ interface Message {
   id: string;
   course_id: string;
   sender_id: string;
-  content: string;
+  content: string | null;
+  file_url: string | null;
+  file_name: string | null;
+  file_type: string | null;
   created_at: string;
   sender?: {
     id: string;
@@ -41,7 +44,9 @@ const CourseChat = ({
   isTeacher = false,
 }: CourseChatProps) => {
   const [message, setMessage] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -57,7 +62,6 @@ const CourseChat = ({
 
       if (error) throw error;
 
-      // Fetch sender profiles separately
       const senderIds = [...new Set(data.map((m) => m.sender_id))];
       const { data: profiles } = await supabase
         .from("profiles")
@@ -71,7 +75,7 @@ const CourseChat = ({
         sender: profileMap.get(m.sender_id),
       })) as Message[];
     },
-    refetchInterval: 5000, // Fallback polling
+    refetchInterval: 5000,
   });
 
   // Real-time subscription
@@ -87,7 +91,6 @@ const CourseChat = ({
           filter: `course_id=eq.${courseId}`,
         },
         async (payload) => {
-          // Fetch sender profile for new message
           const { data: profile } = await supabase
             .from("profiles")
             .select("id, full_name, avatar_url, roll_number")
@@ -112,7 +115,6 @@ const CourseChat = ({
     };
   }, [courseId, queryClient]);
 
-  // Scroll to bottom on new messages
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -121,11 +123,14 @@ const CourseChat = ({
 
   // Send message mutation
   const sendMessage = useMutation({
-    mutationFn: async (content: string) => {
+    mutationFn: async ({ content, fileUrl, fileName, fileType }: { content?: string; fileUrl?: string; fileName?: string; fileType?: string }) => {
       const { error } = await supabase.from("course_messages").insert({
         course_id: courseId,
         sender_id: currentUserId,
-        content: content.trim(),
+        content: content?.trim() || null,
+        file_url: fileUrl || null,
+        file_name: fileName || null,
+        file_type: fileType || null,
       });
       if (error) throw error;
     },
@@ -143,13 +148,61 @@ const CourseChat = ({
 
   const handleSend = () => {
     if (!message.trim()) return;
-    sendMessage.mutate(message);
+    sendMessage.mutate({ content: message });
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSend();
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    if (file.size > maxSize) {
+      toast({
+        title: "File too large",
+        description: "Maximum file size is 10MB",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const fileExt = file.name.split(".").pop();
+      const filePath = `${currentUserId}/${courseId}/${Date.now()}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("chat-attachments")
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from("chat-attachments")
+        .getPublicUrl(filePath);
+
+      await sendMessage.mutateAsync({
+        fileUrl: urlData.publicUrl,
+        fileName: file.name,
+        fileType: file.type,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Upload failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     }
   };
 
@@ -172,13 +225,43 @@ const CourseChat = ({
       .slice(0, 2);
   };
 
+  const renderFileAttachment = (msg: Message) => {
+    if (!msg.file_url) return null;
+
+    const isImage = msg.file_type?.startsWith("image/");
+
+    if (isImage) {
+      return (
+        <a href={msg.file_url} target="_blank" rel="noopener noreferrer">
+          <img
+            src={msg.file_url}
+            alt={msg.file_name || "Image"}
+            className="max-w-[200px] rounded-lg mt-2"
+          />
+        </a>
+      );
+    }
+
+    return (
+      <a
+        href={msg.file_url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center gap-2 mt-2 p-2 bg-background/50 rounded-lg hover:bg-background/80"
+      >
+        <File className="w-4 h-4" />
+        <span className="text-sm truncate">{msg.file_name}</span>
+      </a>
+    );
+  };
+
   return (
     <Card className="h-[500px] flex flex-col">
       <CardHeader className="pb-3 border-b">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <MessageCircle className="w-5 h-5 text-primary" />
-            <CardTitle className="text-lg">Course Chat</CardTitle>
+            <CardTitle className="text-lg">Course Discussion</CardTitle>
           </div>
           <Badge variant="secondary" className="flex items-center gap-1">
             <Users className="w-3 h-3" />
@@ -188,7 +271,6 @@ const CourseChat = ({
       </CardHeader>
 
       <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
-        {/* Messages Area */}
         <ScrollArea className="flex-1 p-4" ref={scrollRef}>
           {isLoading ? (
             <div className="flex items-center justify-center h-full text-muted-foreground">
@@ -251,9 +333,12 @@ const CourseChat = ({
                             : "bg-muted rounded-bl-md"
                         }`}
                       >
-                        <p className="text-sm whitespace-pre-wrap break-words">
-                          {msg.content}
-                        </p>
+                        {msg.content && (
+                          <p className="text-sm whitespace-pre-wrap break-words">
+                            {msg.content}
+                          </p>
+                        )}
+                        {renderFileAttachment(msg)}
                       </div>
                       <div
                         className={`text-xs text-muted-foreground mt-1 ${
@@ -270,25 +355,43 @@ const CourseChat = ({
           )}
         </ScrollArea>
 
-        {/* Input Area */}
         <div className="p-4 border-t">
           <div className="flex gap-2">
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileUpload}
+              className="hidden"
+              accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+            />
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading || sendMessage.isPending}
+              title="Attach file"
+            >
+              <Paperclip className="w-4 h-4" />
+            </Button>
             <Input
               placeholder="Type a message..."
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyPress={handleKeyPress}
-              disabled={sendMessage.isPending}
+              disabled={sendMessage.isPending || isUploading}
               className="flex-1"
             />
             <Button
               onClick={handleSend}
-              disabled={!message.trim() || sendMessage.isPending}
+              disabled={!message.trim() || sendMessage.isPending || isUploading}
               size="icon"
             >
               <Send className="w-4 h-4" />
             </Button>
           </div>
+          {isUploading && (
+            <p className="text-xs text-muted-foreground mt-2">Uploading file...</p>
+          )}
         </div>
       </CardContent>
     </Card>

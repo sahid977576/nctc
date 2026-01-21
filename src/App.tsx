@@ -37,6 +37,7 @@ import StudentLessonViewer from "./pages/student/StudentLessonViewer";
 import StudentPaymentHistory from "./pages/student/StudentPaymentHistory";
 import StudentLiveClasses from "./pages/student/StudentLiveClasses";
 import StudentAttendance from "./pages/student/StudentAttendance";
+import StudentMessages from "./pages/student/StudentMessages";
 // Teacher pages
 import TeacherDashboard from "./pages/teacher/TeacherDashboard";
 import TeacherCourses from "./pages/teacher/TeacherCourses";
@@ -49,6 +50,7 @@ import TeacherExamSubmissions from "./pages/teacher/TeacherExamSubmissions";
 import TeacherCertificates from "./pages/teacher/TeacherCertificates";
 import TeacherModules from "./pages/teacher/TeacherModules";
 import TeacherLiveClasses from "./pages/teacher/TeacherLiveClasses";
+import TeacherMessages from "./pages/teacher/TeacherMessages";
 import VerifyCertificate from "./pages/VerifyCertificate";
 import VerifyMarksheet from "./pages/VerifyMarksheet";
 import VerifyStudent from "./pages/VerifyStudent";
