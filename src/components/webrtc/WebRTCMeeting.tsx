@@ -3,11 +3,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Video, ArrowLeft, AlertCircle, RefreshCw, PenTool, Users, UserMinus, LayoutGrid } from "lucide-react";
+import { Loader2, Video, ArrowLeft, AlertCircle, RefreshCw, PenTool, Users, UserMinus, LayoutGrid, Crown, Shield } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { useWebRTC, WhiteboardAction, BreakoutRoom } from "@/hooks/useWebRTC";
+import { useSyncedMeeting } from "@/hooks/useSyncedMeeting";
+import { BreakoutRoom, WhiteboardAction } from "@/hooks/useWebRTC";
 import { useRecording } from "@/hooks/useRecording";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import VideoGrid from "./VideoGrid";
 import ChatPanel from "./ChatPanel";
 import MeetingControls from "./MeetingControls";
@@ -39,6 +41,7 @@ const WebRTCMeeting = ({
   onParticipantLeft,
 }: WebRTCMeetingProps) => {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isParticipantListOpen, setIsParticipantListOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -47,59 +50,121 @@ const WebRTCMeeting = ({
   const [recordingBlob, setRecordingBlob] = useState<Blob | null>(null);
   const [isBreakoutManagerOpen, setIsBreakoutManagerOpen] = useState(false);
   const [breakoutRooms, setBreakoutRooms] = useState<BreakoutRoom[]>([]);
+  const [previousRole, setPreviousRole] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const videoGridRef = useRef<HTMLDivElement>(null);
 
   const {
-    localStream,
-    screenStream,
+    // Initialization
+    initialize,
+    isInitialized,
+    
+    // State
+    isLoading,
+    error,
+    isConnected,
+    isBanned,
+    
+    // Participants
     participants,
     participantCount,
-    chatMessages,
-    whiteboardActions,
-    annotationActions,
-    isConnected,
-    isConnecting,
-    error,
+    dbParticipants,
+    
+    // Local state
+    localStream,
+    screenStream,
+    peerId,
+    
+    // Media
     audioEnabled,
     videoEnabled,
     isScreenSharing,
     handRaised,
-    peerId,
-    pinnedState,
+    
+    // Role (from database - source of truth)
     localRole,
-    isBanned,
+    isHost: isEffectiveHost,
+    isCohost: isEffectiveCohost,
+    canManageParticipants,
+    
+    // Meeting state
+    meetingRoom,
+    localParticipant,
+    
+    // Chat & collaboration
+    chatMessages,
+    whiteboardActions,
+    annotationActions,
+    pinnedState,
+    
+    // Waiting room
+    waitingParticipants,
+    isInWaitingRoom,
+    isAdmitted,
+    waitingRoomDenied,
+    
+    // Breakout rooms
     breakoutConfig,
     assignedBreakoutRoom,
     isInBreakoutRoom,
     breakoutBroadcastMessage,
-    initialize,
+    
+    // Media actions
     toggleAudio,
     toggleVideo,
     startScreenShare,
     stopScreenShare,
+    toggleHandRaised,
+    
+    // Chat actions
     sendMessage,
     sendWhiteboardAction,
     sendAnnotationAction,
-    toggleHandRaised,
-    muteAllParticipants,
     broadcastPinState,
-    changeParticipantRole,
+    
+    // Host controls
+    changeRole,
     banParticipant,
+    muteAllParticipants,
+    
+    // Waiting room
+    admitParticipant,
+    denyParticipant,
+    admitAllParticipants,
+    
+    // Breakout rooms
     startBreakoutRooms,
     endBreakoutRooms,
     broadcastToBreakoutRooms,
     joinBreakoutRoom,
     returnToMainRoom,
     clearBreakoutBroadcast,
-    endSession,
-  } = useWebRTC({
+    
+    // Session
+    endMeeting,
+    leave,
+  } = useSyncedMeeting({
     roomId,
     displayName,
     isHost,
-    onParticipantJoined,
-    onParticipantLeft,
+    onLeave,
   });
+
+  // Show toast when role changes
+  useEffect(() => {
+    if (localRole && previousRole && localRole !== previousRole) {
+      const roleLabels: Record<string, string> = {
+        host: "Host",
+        cohost: "Co-Host", 
+        participant: "Participant"
+      };
+      toast({
+        title: "Role Updated",
+        description: `You are now a ${roleLabels[localRole] || localRole}`,
+      });
+    }
+    setPreviousRole(localRole);
+  }, [localRole, previousRole, toast]);
 
   // Recording hook
   const {
@@ -151,9 +216,8 @@ const WebRTCMeeting = ({
 
   // Handle leave
   const handleLeave = useCallback(() => {
-    endSession();
-    onLeave?.();
-  }, [endSession, onLeave]);
+    leave();
+  }, [leave]);
 
   // Handle screen share toggle
   const handleToggleScreenShare = useCallback(async () => {
@@ -261,7 +325,7 @@ const WebRTCMeeting = ({
   }
 
   // Loading state
-  if (isConnecting && !isConnected) {
+  if (isLoading && !isConnected) {
     return (
       <Card className="w-full max-w-md mx-auto">
         <CardHeader className="text-center">
@@ -445,7 +509,7 @@ const WebRTCMeeting = ({
               onClose={() => setIsParticipantListOpen(false)}
               isHost={isHost}
               localRole={localRole}
-              onChangeRole={changeParticipantRole}
+              onChangeRole={changeRole}
               onBanParticipant={banParticipant}
             />
           </div>
