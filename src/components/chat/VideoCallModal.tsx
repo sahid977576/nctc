@@ -146,7 +146,7 @@ const VideoCallModal = ({
               </Button>
               <Button
                 size="lg"
-                className="rounded-full w-16 h-16 bg-green-600 hover:bg-green-700"
+                className="rounded-full w-16 h-16 bg-success hover:bg-success/90 text-success-foreground"
                 onClick={handleAcceptCall}
               >
                 {callData.callType === "video" ? (
@@ -166,6 +166,7 @@ const VideoCallModal = ({
               email={currentUserEmail}
               isHost={!callData.isIncoming}
               classTitle={`Call with ${callData.contactName}`}
+              isVideoCall={true}
               onLeave={handleLeave}
             />
             <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/60 px-4 py-2 rounded-full">
