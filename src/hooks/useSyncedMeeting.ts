@@ -194,8 +194,15 @@ export const useSyncedMeeting = ({
 
   // Change role - updates DB first, realtime propagates to all clients
   const changeRole = useCallback(async (participantId: string, newRole: MeetingRole) => {
+    console.log("👑 [Sync] changeRole called:", {
+      participantId,
+      newRole,
+      canManage: meetingState.canManageParticipants,
+      localRole: meetingState.localParticipant?.role,
+    });
+    
     if (!meetingState.canManageParticipants) {
-      console.warn("Not authorized to change roles");
+      console.error("❌ [Sync] Not authorized to change roles");
       toast({
         title: "Permission Denied",
         description: "Only hosts and co-hosts can change roles",
@@ -204,15 +211,18 @@ export const useSyncedMeeting = ({
       return false;
     }
 
-    console.log("👑 [Sync] Changing role:", participantId, "→", newRole);
+    console.log("👑 [Sync] Calling DB to change role...");
 
     // Update DB - realtime subscription will propagate to all clients
     const success = await meetingState.changeParticipantRole(participantId, newRole);
+    
+    console.log("👑 [Sync] DB change role result:", success);
     
     if (success) {
       // Also notify via WebRTC for mesh awareness
       const participant = meetingState.participants.find(p => p.id === participantId);
       if (participant) {
+        console.log("👑 [Sync] Also broadcasting role via WebRTC:", participant.peer_id);
         webrtc.changeParticipantRole(participant.peer_id, newRole);
       }
       
@@ -220,35 +230,66 @@ export const useSyncedMeeting = ({
         title: "Role Updated",
         description: `Participant is now a ${newRole}`,
       });
+    } else {
+      console.error("❌ [Sync] Role change failed in DB");
+      toast({
+        title: "Update Failed",
+        description: "Failed to update participant role. Please try again.",
+        variant: "destructive",
+      });
     }
     
     return success;
-  }, [meetingState.canManageParticipants, meetingState.changeParticipantRole, meetingState.participants, webrtc.changeParticipantRole, toast]);
+  }, [meetingState.canManageParticipants, meetingState.changeParticipantRole, meetingState.participants, meetingState.localParticipant?.role, webrtc.changeParticipantRole, toast]);
 
   // Ban participant - DB triggers realtime, WebRTC disconnects immediately
   const banParticipant = useCallback(async (peerId: string, reason?: string) => {
+    console.log("🚫 [Sync] banParticipant called:", {
+      peerId,
+      reason,
+      canManage: meetingState.canManageParticipants,
+      localRole: meetingState.localParticipant?.role,
+    });
+    
     if (!meetingState.canManageParticipants) {
-      console.warn("Not authorized to ban participants");
+      console.error("❌ [Sync] Not authorized to ban participants");
+      toast({
+        title: "Permission Denied",
+        description: "Only hosts and co-hosts can remove participants",
+        variant: "destructive",
+      });
       return;
     }
 
-    console.log("🚫 [Sync] Banning participant:", peerId);
-
     // Find DB participant by peer_id
     const participant = meetingState.participants.find(p => p.peer_id === peerId);
+    console.log("🚫 [Sync] Found participant:", participant?.id, participant?.display_name);
     
     // Disconnect via WebRTC immediately
     webrtc.banParticipant(peerId, reason);
     
     // Ban in DB (triggers realtime for the banned user)
     if (participant) {
-      await meetingState.banParticipantInDb(participant.id);
-      toast({
-        title: "Participant Removed",
-        description: `${participant.display_name} has been removed from the meeting`,
-      });
+      console.log("🚫 [Sync] Calling DB to ban participant...");
+      const success = await meetingState.banParticipantInDb(participant.id);
+      
+      if (success) {
+        toast({
+          title: "Participant Removed",
+          description: `${participant.display_name} has been removed from the meeting`,
+        });
+      } else {
+        console.error("❌ [Sync] DB ban failed for participant:", participant.id);
+        toast({
+          title: "Remove Failed",
+          description: "Failed to remove participant. Please try again.",
+          variant: "destructive",
+        });
+      }
+    } else {
+      console.error("❌ [Sync] Could not find participant with peerId:", peerId);
     }
-  }, [meetingState.canManageParticipants, meetingState.participants, meetingState.banParticipantInDb, webrtc.banParticipant, toast]);
+  }, [meetingState.canManageParticipants, meetingState.participants, meetingState.banParticipantInDb, meetingState.localParticipant?.role, webrtc.banParticipant, toast]);
 
   // End meeting - updates DB, realtime notifies all clients
   const endMeeting = useCallback(async () => {

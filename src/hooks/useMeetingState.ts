@@ -486,109 +486,205 @@ export const useMeetingState = ({
   // Update local participant state in database
   const updateLocalState = useCallback(async (updates: Partial<MeetingParticipant>) => {
     if (!myParticipantIdRef.current) {
-      console.warn("Cannot update local state: no participant ID");
-      return;
+      console.warn("⚠️ [DB] Cannot update local state: no participant ID");
+      return false;
     }
 
-    const { data, error } = await supabase
-      .from("meeting_participants")
-      .update({
-        ...updates,
-        last_seen_at: new Date().toISOString(),
-      })
-      .eq("id", myParticipantIdRef.current)
-      .select()
-      .single();
+    console.log("📝 [DB] Updating local state:", updates);
 
-    if (!error && data) {
-      console.log("📝 Local state updated:", updates);
-      setLocalParticipant(data as MeetingParticipant);
+    try {
+      const { data, error, status } = await supabase
+        .from("meeting_participants")
+        .update({
+          ...updates,
+          last_seen_at: new Date().toISOString(),
+        })
+        .eq("id", myParticipantIdRef.current)
+        .select()
+        .single();
+
+      if (error) {
+        console.error("❌ [DB] Local state update FAILED:", {
+          error,
+          status,
+          code: error.code,
+          message: error.message,
+          details: error.details,
+        });
+        return false;
+      }
+
+      if (data) {
+        console.log("✅ [DB] Local state updated successfully:", data.id);
+        setLocalParticipant(data as MeetingParticipant);
+        return true;
+      }
+      return false;
+    } catch (err) {
+      console.error("❌ [DB] Local state update EXCEPTION:", err);
+      return false;
     }
   }, []);
 
   // Change participant role (host/cohost only)
   const changeParticipantRole = useCallback(async (participantId: string, newRole: MeetingRole) => {
-    if (!localParticipant) return false;
+    console.log("👑 [DB] Attempting role change:", { participantId, newRole, localRole: localParticipant?.role });
+    
+    if (!localParticipant) {
+      console.error("❌ [DB] Role change FAILED: No local participant");
+      return false;
+    }
+    
     if (localParticipant.role !== "host" && localParticipant.role !== "cohost") {
-      console.warn("Only host/cohost can change roles");
+      console.error("❌ [DB] Role change FAILED: Not authorized (role:", localParticipant.role, ")");
       return false;
     }
 
-    console.log("👑 [DB] Changing role for participant:", participantId, "to:", newRole);
-    
-    const { error, data } = await supabase
-      .from("meeting_participants")
-      .update({ role: newRole })
-      .eq("id", participantId)
-      .select()
-      .single();
+    try {
+      console.log("👑 [DB] Executing UPDATE query for participant:", participantId, "→", newRole);
+      
+      const { error, data, status } = await supabase
+        .from("meeting_participants")
+        .update({ role: newRole })
+        .eq("id", participantId)
+        .select()
+        .single();
 
-    if (!error && data) {
-      console.log("✅ [DB] Role updated successfully, realtime will propagate");
-      return true;
-    } else {
-      console.error("❌ [DB] Role update failed:", error);
+      if (error) {
+        console.error("❌ [DB] Role change UPDATE FAILED:", {
+          error,
+          status,
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+        });
+        return false;
+      }
+
+      if (data) {
+        console.log("✅ [DB] Role change SUCCESS! Realtime will propagate:", {
+          id: data.id,
+          display_name: data.display_name,
+          newRole: data.role,
+        });
+        return true;
+      }
+      
+      console.warn("⚠️ [DB] Role change: No data returned");
+      return false;
+    } catch (err) {
+      console.error("❌ [DB] Role change EXCEPTION:", err);
       return false;
     }
   }, [localParticipant]);
 
   // Ban a participant (host/cohost only)
   const banParticipantInDb = useCallback(async (participantId: string) => {
-    if (!localParticipant) return false;
-    if (localParticipant.role !== "host" && localParticipant.role !== "cohost") {
-      console.warn("Only host/cohost can ban participants");
-      return false;
-    }
-
-    console.log("🚫 [DB] Banning participant:", participantId);
+    console.log("🚫 [DB] Attempting to ban participant:", participantId, "localRole:", localParticipant?.role);
     
-    // First mark as disconnected (triggers UPDATE event for the user)
-    const { error: updateError } = await supabase
-      .from("meeting_participants")
-      .update({ is_connected: false })
-      .eq("id", participantId);
-
-    if (updateError) {
-      console.error("Failed to disconnect participant:", updateError);
+    if (!localParticipant) {
+      console.error("❌ [DB] Ban FAILED: No local participant");
+      return false;
+    }
+    
+    if (localParticipant.role !== "host" && localParticipant.role !== "cohost") {
+      console.error("❌ [DB] Ban FAILED: Not authorized (role:", localParticipant.role, ")");
       return false;
     }
 
-    // Then delete the record (triggers DELETE event)
-    const { error: deleteError } = await supabase
-      .from("meeting_participants")
-      .delete()
-      .eq("id", participantId);
+    try {
+      // First mark as disconnected (triggers UPDATE event for the user)
+      console.log("🚫 [DB] Step 1: Marking participant as disconnected");
+      const { error: updateError, status: updateStatus } = await supabase
+        .from("meeting_participants")
+        .update({ is_connected: false })
+        .eq("id", participantId);
 
-    if (!deleteError) {
-      console.log("✅ [DB] Participant banned and removed");
+      if (updateError) {
+        console.error("❌ [DB] Ban Step 1 FAILED:", {
+          error: updateError,
+          status: updateStatus,
+          code: updateError.code,
+          message: updateError.message,
+        });
+        return false;
+      }
+      console.log("✅ [DB] Step 1 SUCCESS: Participant marked as disconnected");
+
+      // Then delete the record (triggers DELETE event)
+      console.log("🚫 [DB] Step 2: Deleting participant record");
+      const { error: deleteError, status: deleteStatus } = await supabase
+        .from("meeting_participants")
+        .delete()
+        .eq("id", participantId);
+
+      if (deleteError) {
+        console.error("❌ [DB] Ban Step 2 FAILED:", {
+          error: deleteError,
+          status: deleteStatus,
+          code: deleteError.code,
+          message: deleteError.message,
+        });
+        return false;
+      }
+
+      console.log("✅ [DB] Ban SUCCESS: Participant banned and removed, realtime will notify");
+      return true;
+    } catch (err) {
+      console.error("❌ [DB] Ban EXCEPTION:", err);
+      return false;
     }
-
-    return !deleteError;
   }, [localParticipant]);
 
   // End meeting (host only)
   const endMeeting = useCallback(async () => {
+    console.log("🛑 [DB] Attempting to end meeting, localRole:", localParticipant?.role);
+    
     if (!localParticipant || localParticipant.role !== "host") {
-      console.warn("Only host can end meeting");
+      console.error("❌ [DB] End meeting FAILED: Not host (role:", localParticipant?.role, ")");
       return false;
     }
 
-    console.log("🛑 Ending meeting");
+    try {
+      // Mark room as inactive (triggers realtime event for all)
+      console.log("🛑 [DB] Step 1: Marking room as inactive");
+      const { error: roomError, status: roomStatus } = await supabase
+        .from("meeting_rooms")
+        .update({ is_active: false })
+        .eq("id", roomId);
 
-    // Mark room as inactive (triggers realtime event for all)
-    const { error: roomError } = await supabase
-      .from("meeting_rooms")
-      .update({ is_active: false })
-      .eq("id", roomId);
+      if (roomError) {
+        console.error("❌ [DB] End meeting Step 1 FAILED:", {
+          error: roomError,
+          status: roomStatus,
+          code: roomError.code,
+          message: roomError.message,
+        });
+        return false;
+      }
+      console.log("✅ [DB] Step 1 SUCCESS: Room marked as inactive");
 
-    // Mark all participants as disconnected
-    await supabase
-      .from("meeting_participants")
-      .update({ is_connected: false })
-      .eq("room_id", roomId);
+      // Mark all participants as disconnected
+      console.log("🛑 [DB] Step 2: Disconnecting all participants");
+      const { error: participantsError } = await supabase
+        .from("meeting_participants")
+        .update({ is_connected: false })
+        .eq("room_id", roomId);
 
-    clearStoredSession();
-    return !roomError;
+      if (participantsError) {
+        console.error("⚠️ [DB] End meeting Step 2 WARNING:", participantsError);
+      } else {
+        console.log("✅ [DB] Step 2 SUCCESS: All participants disconnected");
+      }
+
+      clearStoredSession();
+      console.log("✅ [DB] End meeting SUCCESS: Realtime will notify all clients");
+      return true;
+    } catch (err) {
+      console.error("❌ [DB] End meeting EXCEPTION:", err);
+      return false;
+    }
   }, [localParticipant, roomId, clearStoredSession]);
 
   // Leave meeting
