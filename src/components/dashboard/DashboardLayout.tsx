@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { PushNotificationToggle } from "@/components/notifications/PushNotificationToggle";
+import IncomingCallNotification from "@/components/chat/IncomingCallNotification";
 import { 
   GraduationCap, 
   LayoutDashboard, 
@@ -255,6 +256,9 @@ const DashboardLayout = ({ children, role, userName, userSubtitle }: DashboardLa
           {children}
         </main>
       </div>
+
+      {/* Global Incoming Call Listener */}
+      <IncomingCallNotification />
     </div>
   );
 };

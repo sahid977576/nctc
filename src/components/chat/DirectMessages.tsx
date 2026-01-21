@@ -9,8 +9,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Send, MessageCircle, ArrowLeft, Users, Search, Paperclip, X, Image, File } from "lucide-react";
+import { Send, MessageCircle, ArrowLeft, Users, Search, Paperclip, X, Image, File, Video, Phone } from "lucide-react";
 import { format, isToday, isYesterday } from "date-fns";
+import { generateSecureRoomName } from "@/components/live-class/JitsiMeeting";
+import VideoCallModal from "./VideoCallModal";
 
 interface DirectMessagesProps {
   currentUserId: string;
@@ -44,6 +46,15 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
   const [message, setMessage] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [isUploading, setIsUploading] = useState(false);
+  const [showCallModal, setShowCallModal] = useState(false);
+  const [activeCall, setActiveCall] = useState<{
+    id: string;
+    roomName: string;
+    callType: "video" | "audio";
+    isIncoming: boolean;
+    contactName: string;
+    contactAvatar?: string;
+  } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -356,6 +367,80 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
       .slice(0, 2);
   };
 
+  const initiateCall = async (callType: "video" | "audio") => {
+    if (!selectedContact) return;
+
+    const roomName = generateSecureRoomName(`call-${currentUserId}-${selectedContact.id}-${Date.now()}`);
+    
+    try {
+      const { data: call, error } = await supabase
+        .from("video_calls")
+        .insert({
+          caller_id: currentUserId,
+          receiver_id: selectedContact.id,
+          room_name: roomName,
+          call_type: callType,
+          status: "ringing",
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setActiveCall({
+        id: call.id,
+        roomName: roomName,
+        callType: callType,
+        isIncoming: false,
+        contactName: selectedContact.full_name,
+        contactAvatar: selectedContact.avatar_url || undefined,
+      });
+      setShowCallModal(true);
+
+      // Update to active since we're the caller
+      await supabase
+        .from("video_calls")
+        .update({ status: "active", started_at: new Date().toISOString() })
+        .eq("id", call.id);
+
+      // Send push notification to receiver
+      try {
+        const { data: receiverProfile } = await supabase
+          .from("profiles")
+          .select("user_id")
+          .eq("id", selectedContact.id)
+          .single();
+
+        if (receiverProfile?.user_id) {
+          await supabase.functions.invoke("send-push-notification", {
+            body: {
+              userId: receiverProfile.user_id,
+              title: `Incoming ${callType} call`,
+              body: `${currentUserName} is calling you`,
+              url: userRole === "student" ? "/student/messages" : "/teacher/messages",
+              tag: `call-${currentUserId}`,
+            },
+          });
+        }
+      } catch (pushError) {
+        console.error("Failed to send call notification:", pushError);
+      }
+
+      toast({ title: `${callType === "video" ? "Video" : "Audio"} call started` });
+    } catch (error: any) {
+      toast({
+        title: "Call failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleCallEnded = () => {
+    setActiveCall(null);
+    setShowCallModal(false);
+  };
+
   const filteredContacts = contacts.filter((c) =>
     c.full_name.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -467,24 +552,45 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
 
   // Chat view
   return (
-    <Card className="h-[500px] flex flex-col">
-      <CardHeader className="pb-3 border-b">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => setSelectedContact(null)}>
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
-          <Avatar>
-            <AvatarImage src={selectedContact.avatar_url || undefined} />
-            <AvatarFallback>{getInitials(selectedContact.full_name)}</AvatarFallback>
-          </Avatar>
-          <div>
-            <CardTitle className="text-base">{selectedContact.full_name}</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              {selectedContact.roll_number || selectedContact.email}
-            </p>
+    <>
+      <Card className="h-[500px] flex flex-col">
+        <CardHeader className="pb-3 border-b">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Button variant="ghost" size="icon" onClick={() => setSelectedContact(null)}>
+                <ArrowLeft className="w-4 h-4" />
+              </Button>
+              <Avatar>
+                <AvatarImage src={selectedContact.avatar_url || undefined} />
+                <AvatarFallback>{getInitials(selectedContact.full_name)}</AvatarFallback>
+              </Avatar>
+              <div>
+                <CardTitle className="text-base">{selectedContact.full_name}</CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  {selectedContact.roll_number || selectedContact.email}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => initiateCall("audio")}
+                title="Audio Call"
+              >
+                <Phone className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => initiateCall("video")}
+                title="Video Call"
+              >
+                <Video className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
-        </div>
-      </CardHeader>
+        </CardHeader>
 
       <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
         <ScrollArea className="flex-1 p-4" ref={scrollRef}>
@@ -573,6 +679,15 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
         </div>
       </CardContent>
     </Card>
+
+    <VideoCallModal
+      isOpen={showCallModal}
+      onClose={() => setShowCallModal(false)}
+      callData={activeCall}
+      currentUserName={currentUserName}
+      onCallEnded={handleCallEnded}
+    />
+    </>
   );
 };
 
