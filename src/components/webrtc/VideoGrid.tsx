@@ -1,7 +1,9 @@
 import { useRef, useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { Mic, MicOff, Video, VideoOff, Hand, User } from "lucide-react";
+import { Mic, MicOff, Video, VideoOff, Hand, User, Wifi, WifiLow, WifiOff } from "lucide-react";
 import { Participant } from "@/hooks/useWebRTC";
+
+export type ConnectionQuality = "good" | "medium" | "poor" | "disconnected";
 
 interface VideoTileProps {
   stream: MediaStream | null;
@@ -12,7 +14,33 @@ interface VideoTileProps {
   isHost?: boolean;
   isSpeaking?: boolean;
   handRaised?: boolean;
+  connectionQuality?: ConnectionQuality;
 }
+
+const ConnectionIndicator = ({ quality }: { quality?: ConnectionQuality }) => {
+  const getConfig = () => {
+    switch (quality) {
+      case "good":
+        return { icon: Wifi, color: "text-emerald-500 dark:text-emerald-400", label: "Good" };
+      case "medium":
+        return { icon: WifiLow, color: "text-amber-500 dark:text-amber-400", label: "Fair" };
+      case "poor":
+        return { icon: WifiLow, color: "text-orange-500 dark:text-orange-400", label: "Poor" };
+      case "disconnected":
+        return { icon: WifiOff, color: "text-destructive", label: "Disconnected" };
+      default:
+        return { icon: Wifi, color: "text-muted-foreground", label: "Unknown" };
+    }
+  };
+
+  const { icon: Icon, color } = getConfig();
+
+  return (
+    <div className={cn("p-1 rounded-full bg-background/60", color)}>
+      <Icon className="w-3 h-3" />
+    </div>
+  );
+};
 
 const VideoTile = ({
   stream,
@@ -23,6 +51,7 @@ const VideoTile = ({
   isHost = false,
   isSpeaking = false,
   handRaised = false,
+  connectionQuality = "good",
 }: VideoTileProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -55,6 +84,13 @@ const VideoTile = ({
           <div className="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center">
             <User className="w-10 h-10 text-primary" />
           </div>
+        </div>
+      )}
+
+      {/* Connection quality indicator (top right) */}
+      {!isLocal && (
+        <div className="absolute top-2 right-2">
+          <ConnectionIndicator quality={connectionQuality} />
         </div>
       )}
 
@@ -186,6 +222,7 @@ const VideoGrid = ({
             audioEnabled={participant.audioEnabled}
             videoEnabled={participant.videoEnabled}
             isHost={participant.peerId.includes("-host")}
+            connectionQuality={participant.connectionQuality}
           />
         ))}
       </div>

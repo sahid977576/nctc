@@ -10,6 +10,7 @@ import VideoGrid from "./VideoGrid";
 import ChatPanel from "./ChatPanel";
 import MeetingControls from "./MeetingControls";
 import Whiteboard from "./Whiteboard";
+import ParticipantListSidebar from "./ParticipantListSidebar";
 import { cn } from "@/lib/utils";
 
 interface WebRTCMeetingProps {
@@ -34,6 +35,7 @@ const WebRTCMeeting = ({
   onParticipantLeft,
 }: WebRTCMeetingProps) => {
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isParticipantListOpen, setIsParticipantListOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
   const [activeView, setActiveView] = useState<"video" | "whiteboard">("video");
@@ -237,7 +239,7 @@ const WebRTCMeeting = ({
       {/* Main content */}
       <div className="flex flex-1 overflow-hidden">
         {/* Main view area */}
-        <div className={cn("flex-1 overflow-hidden", isChatOpen && "lg:mr-80")}>
+        <div className={cn("flex-1 overflow-hidden", (isChatOpen || isParticipantListOpen) && "lg:mr-80")}>
           {activeView === "video" ? (
             <VideoGrid
               localStream={localStream}
@@ -254,8 +256,31 @@ const WebRTCMeeting = ({
           )}
         </div>
 
+        {/* Participant list sidebar */}
+        {isParticipantListOpen && (
+          <div className="w-80 h-full absolute right-0 top-0 bottom-0 lg:relative z-10">
+            <ParticipantListSidebar
+              participants={participants.map(p => ({
+                ...p,
+                isHost: p.peerId.includes("-host"),
+              }))}
+              localParticipant={{
+                peerId: peerId || "local",
+                displayName: displayName,
+                audioEnabled: audioEnabled,
+                videoEnabled: videoEnabled,
+                isHost: isHost,
+                handRaised: handRaised,
+                connectionQuality: "good",
+              }}
+              onClose={() => setIsParticipantListOpen(false)}
+              isHost={isHost}
+            />
+          </div>
+        )}
+
         {/* Chat panel */}
-        {isChatOpen && (
+        {isChatOpen && !isParticipantListOpen && (
           <div className="w-80 h-full absolute right-0 top-0 bottom-0 lg:relative z-10">
             <ChatPanel
               messages={chatMessages}
@@ -282,7 +307,15 @@ const WebRTCMeeting = ({
         onToggleVideo={toggleVideo}
         onToggleScreenShare={handleToggleScreenShare}
         onToggleHandRaised={toggleHandRaised}
-        onToggleChat={() => setIsChatOpen(!isChatOpen)}
+        onToggleChat={() => {
+          setIsChatOpen(!isChatOpen);
+          if (!isChatOpen) setIsParticipantListOpen(false);
+        }}
+        onToggleParticipants={() => {
+          setIsParticipantListOpen(!isParticipantListOpen);
+          if (!isParticipantListOpen) setIsChatOpen(false);
+        }}
+        isParticipantListOpen={isParticipantListOpen}
         onToggleFullscreen={toggleFullscreen}
         onMuteAll={muteAllParticipants}
         onLeave={handleLeave}
