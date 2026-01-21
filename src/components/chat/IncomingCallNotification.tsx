@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import VideoCallModal from "./VideoCallModal";
+import { useRingtone } from "@/hooks/useRingtone";
 
 interface IncomingCall {
   id: string;
@@ -18,6 +19,16 @@ const IncomingCallNotification = () => {
   const { profile } = useAuth();
   const [incomingCall, setIncomingCall] = useState<IncomingCall | null>(null);
   const [showCallModal, setShowCallModal] = useState(false);
+  const { startRingtone, stopRingtone } = useRingtone();
+
+  // Start/stop ringtone when incoming call state changes
+  useEffect(() => {
+    if (incomingCall && showCallModal) {
+      startRingtone();
+    } else {
+      stopRingtone();
+    }
+  }, [incomingCall, showCallModal, startRingtone, stopRingtone]);
 
   useEffect(() => {
     if (!profile?.id) return;
@@ -65,6 +76,7 @@ const IncomingCallNotification = () => {
           // If call was ended by caller, close the modal
           if (call.status === "ended" || call.status === "missed") {
             if (incomingCall?.id === call.id) {
+              stopRingtone();
               setShowCallModal(false);
               setIncomingCall(null);
             }
@@ -75,10 +87,12 @@ const IncomingCallNotification = () => {
 
     return () => {
       supabase.removeChannel(channel);
+      stopRingtone();
     };
-  }, [profile?.id]);
+  }, [profile?.id, stopRingtone]);
 
   const handleCallEnded = () => {
+    stopRingtone();
     setIncomingCall(null);
   };
 

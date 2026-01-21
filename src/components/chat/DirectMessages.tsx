@@ -9,10 +9,11 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Send, MessageCircle, ArrowLeft, Users, Search, Paperclip, X, Image, File, Video, Phone } from "lucide-react";
+import { Send, MessageCircle, ArrowLeft, Users, Search, Paperclip, X, Image, File, Video, Phone, Clock } from "lucide-react";
 import { format, isToday, isYesterday } from "date-fns";
 import { generateSecureRoomName } from "@/components/live-class/JitsiMeeting";
 import VideoCallModal from "./VideoCallModal";
+import CallHistory from "./CallHistory";
 
 interface DirectMessagesProps {
   currentUserId: string;
@@ -47,6 +48,7 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
   const [searchQuery, setSearchQuery] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [showCallModal, setShowCallModal] = useState(false);
+  const [showCallHistory, setShowCallHistory] = useState(false);
   const [activeCall, setActiveCall] = useState<{
     id: string;
     roomName: string;
@@ -441,6 +443,76 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
     setShowCallModal(false);
   };
 
+  // Callback from call history
+  const handleCallBack = async (contactId: string, contactName: string, contactAvatar: string | null, callType: "video" | "audio") => {
+    setShowCallHistory(false);
+    
+    const roomName = generateSecureRoomName(`call-${currentUserId}-${contactId}-${Date.now()}`);
+    
+    try {
+      const { data: call, error } = await supabase
+        .from("video_calls")
+        .insert({
+          caller_id: currentUserId,
+          receiver_id: contactId,
+          room_name: roomName,
+          call_type: callType,
+          status: "ringing",
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setActiveCall({
+        id: call.id,
+        roomName: roomName,
+        callType: callType,
+        isIncoming: false,
+        contactName: contactName,
+        contactAvatar: contactAvatar || undefined,
+      });
+      setShowCallModal(true);
+
+      // Update to active since we're the caller
+      await supabase
+        .from("video_calls")
+        .update({ status: "active", started_at: new Date().toISOString() })
+        .eq("id", call.id);
+
+      // Send push notification to receiver
+      try {
+        const { data: receiverProfile } = await supabase
+          .from("profiles")
+          .select("user_id")
+          .eq("id", contactId)
+          .single();
+
+        if (receiverProfile?.user_id) {
+          await supabase.functions.invoke("send-push-notification", {
+            body: {
+              userId: receiverProfile.user_id,
+              title: `Incoming ${callType} call`,
+              body: `${currentUserName} is calling you`,
+              url: userRole === "student" ? "/student/messages" : "/teacher/messages",
+              tag: `call-${currentUserId}`,
+            },
+          });
+        }
+      } catch (pushError) {
+        console.error("Failed to send call notification:", pushError);
+      }
+
+      toast({ title: `${callType === "video" ? "Video" : "Audio"} call started` });
+    } catch (error: any) {
+      toast({
+        title: "Call failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
   const filteredContacts = contacts.filter((c) =>
     c.full_name.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -477,6 +549,26 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
     );
   };
 
+  // Call history view
+  if (showCallHistory) {
+    return (
+      <Card className="h-[500px] flex flex-col">
+        <CallHistory
+          currentUserId={currentUserId}
+          onCallBack={handleCallBack}
+          onBack={() => setShowCallHistory(false)}
+        />
+        <VideoCallModal
+          isOpen={showCallModal}
+          onClose={() => setShowCallModal(false)}
+          callData={activeCall}
+          currentUserName={currentUserName}
+          onCallEnded={handleCallEnded}
+        />
+      </Card>
+    );
+  }
+
   // Contact list view
   if (!selectedContact) {
     return (
@@ -487,9 +579,19 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
               <MessageCircle className="w-5 h-5 text-primary" />
               <CardTitle className="text-lg">Messages</CardTitle>
             </div>
-            {totalUnread > 0 && (
-              <Badge className="bg-destructive">{totalUnread}</Badge>
-            )}
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowCallHistory(true)}
+                title="Call History"
+              >
+                <Clock className="w-4 h-4" />
+              </Button>
+              {totalUnread > 0 && (
+                <Badge className="bg-destructive">{totalUnread}</Badge>
+              )}
+            </div>
           </div>
         </CardHeader>
         <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
