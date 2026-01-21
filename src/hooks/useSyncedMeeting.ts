@@ -14,19 +14,21 @@ interface UseSyncedMeetingProps {
 }
 
 /**
- * Unified hook that combines WebRTC for media and Supabase for real-time state sync
+ * ARCHITECTURE OVERVIEW - SINGLE SOURCE OF TRUTH
  * 
- * ARCHITECTURE:
- * - WebRTC (PeerJS): Handles ONLY audio/video/screen share media streams
- * - Supabase Realtime: SINGLE SOURCE OF TRUTH for all meeting state
- *   - Participant list
- *   - Roles (host/cohost/participant)
- *   - Mute/video states
- *   - Screen sharing status
- *   - Meeting active/ended status
+ * Supabase Database = SINGLE SOURCE OF TRUTH for:
+ * - Participant list (who is in the meeting)
+ * - Roles (host/cohost/participant)
+ * - Connection status (is_connected)
+ * - Mute/video states
+ * - Screen sharing status
  * 
- * All UI state updates come from Supabase realtime subscriptions.
- * Local changes go to DB first, then propagate via realtime to all clients.
+ * WebRTC (PeerJS) = MEDIA ONLY:
+ * - Audio/video/screen share streams
+ * - Data channels for chat, whiteboard, etc.
+ * 
+ * ALL UI state updates come from Supabase Realtime events.
+ * Local changes go to DB first, then propagate via Realtime to all clients.
  */
 export const useSyncedMeeting = ({
   roomId,
@@ -48,6 +50,7 @@ export const useSyncedMeeting = ({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const initializingRef = useRef(false);
   const lastRoleRef = useRef<string | null>(null);
+  const isLeavingRef = useRef(false);
 
   // Callback handlers using refs to prevent stale closures
   const handleParticipantJoinedState = useCallback((participant: MeetingParticipant) => {
@@ -107,7 +110,7 @@ export const useSyncedMeeting = ({
     });
   }, [toast]);
 
-  // WebRTC hook for media ONLY
+  // WebRTC hook for MEDIA ONLY
   const webrtc = useWebRTC({
     roomId,
     displayName,
@@ -178,10 +181,10 @@ export const useSyncedMeeting = ({
     webrtc.isScreenSharing,
   ]);
 
-  // Sync media state to DB when it changes
+  // Sync media state to DB when it changes (debounced)
   useEffect(() => {
     if (isInitialized && meetingState.localParticipant) {
-      const timeoutId = setTimeout(syncLocalState, 100); // Debounce
+      const timeoutId = setTimeout(syncLocalState, 100);
       return () => clearTimeout(timeoutId);
     }
   }, [
@@ -294,6 +297,9 @@ export const useSyncedMeeting = ({
 
   // End meeting - updates DB, realtime notifies all clients
   const endMeeting = useCallback(async () => {
+    console.log("🛑 [Sync] Ending meeting...");
+    isLeavingRef.current = true;
+    
     await meetingState.endMeeting();
     webrtc.endSession();
     onLeave?.();
@@ -305,7 +311,7 @@ export const useSyncedMeeting = ({
     setIsRefreshing(true);
 
     try {
-      // Step 1: Re-subscribe to realtime changes
+      // Step 1: Re-subscribe to realtime changes (will cleanup existing first)
       console.log("🔄 [Sync] Step 1: Re-subscribing to realtime...");
       meetingState.resubscribe();
 
@@ -313,7 +319,7 @@ export const useSyncedMeeting = ({
       console.log("🔄 [Sync] Step 2: Refetching participants...");
       await meetingState.fetchParticipants();
 
-      // Step 3: Small delay then reinitialize WebRTC if needed
+      // Step 3: Check WebRTC connection and reinitialize if needed
       console.log("🔄 [Sync] Step 3: Checking WebRTC connection...");
       if (!webrtc.isConnected) {
         console.log("🔄 [Sync] WebRTC not connected, reinitializing...");
@@ -346,48 +352,57 @@ export const useSyncedMeeting = ({
     }
   }, [webrtc.initialize, webrtc.isConnected, meetingState.fetchParticipants, meetingState.resubscribe, toast]);
 
-  // Leave meeting
+  // CRITICAL: Proper leave with full cleanup
   const leave = useCallback(async () => {
-    await meetingState.leaveMeeting();
-    webrtc.endSession();
-    onLeave?.();
+    if (isLeavingRef.current) {
+      console.log("⚠️ [Sync] Already leaving...");
+      return;
+    }
+    isLeavingRef.current = true;
+    
+    console.log("👋 [Sync] Leaving meeting with full cleanup...");
+    
+    try {
+      // Step 1: End WebRTC session (stops media, closes connections)
+      console.log("👋 [Sync] Step 1: Ending WebRTC session...");
+      webrtc.endSession();
+      
+      // Step 2: Leave meeting in DB (marks as disconnected, unsubscribes)
+      console.log("👋 [Sync] Step 2: Leaving meeting in DB...");
+      await meetingState.leaveMeeting();
+      
+      // Step 3: Reset local state
+      setWebrtcPeerId("");
+      setIsInitialized(false);
+      initializingRef.current = false;
+      
+      console.log("✅ [Sync] Leave complete");
+    } catch (error) {
+      console.error("❌ [Sync] Leave error:", error);
+    } finally {
+      isLeavingRef.current = false;
+      onLeave?.();
+    }
   }, [meetingState.leaveMeeting, webrtc.endSession, onLeave]);
 
   // Get combined participant list - DB is source of truth for roles/state
   const getCombinedParticipants = useCallback((): Participant[] => {
-    // Start with WebRTC participants (they have the media streams)
-    const combined = webrtc.participants.map(webrtcP => {
-      // Find matching DB participant
-      const dbP = meetingState.participants.find(p => p.peer_id === webrtcP.peerId);
+    // Start with DB participants (source of truth for who is online)
+    const combined: Participant[] = meetingState.participants.map(dbP => {
+      // Find matching WebRTC participant for the stream
+      const webrtcP = webrtc.participants.find(p => p.peerId === dbP.peer_id);
 
-      if (dbP) {
-        // Use DB as source of truth for state, keep WebRTC stream
-        return {
-          ...webrtcP,
-          role: dbP.role as ParticipantRole,
-          audioEnabled: dbP.audio_enabled,
-          videoEnabled: dbP.video_enabled,
-          handRaised: dbP.hand_raised,
-          isScreenSharing: dbP.is_screen_sharing,
-          displayName: dbP.display_name,
-        };
-      }
-      return webrtcP;
-    });
-
-    // Add any DB participants that don't have WebRTC connections yet
-    meetingState.participants.forEach(dbP => {
-      if (!combined.some(p => p.peerId === dbP.peer_id)) {
-        combined.push({
-          peerId: dbP.peer_id,
-          displayName: dbP.display_name,
-          audioEnabled: dbP.audio_enabled,
-          videoEnabled: dbP.video_enabled,
-          role: dbP.role as ParticipantRole,
-          handRaised: dbP.hand_raised,
-          stream: null,
-        });
-      }
+      return {
+        peerId: dbP.peer_id,
+        displayName: dbP.display_name,
+        audioEnabled: dbP.audio_enabled,
+        videoEnabled: dbP.video_enabled,
+        role: dbP.role as ParticipantRole,
+        handRaised: dbP.hand_raised,
+        isScreenSharing: dbP.is_screen_sharing,
+        stream: webrtcP?.stream || null,
+        connectionQuality: webrtcP?.connectionQuality || "good",
+      };
     });
 
     return combined;
@@ -418,9 +433,9 @@ export const useSyncedMeeting = ({
     isSubscribed: meetingState.isSubscribed,
     isBanned: isBannedCombined,
     
-    // Participants (combined: WebRTC streams + DB state)
+    // Participants (DB is source of truth, WebRTC provides streams)
     participants: getCombinedParticipants(),
-    participantCount: meetingState.participants.length || webrtc.participantCount,
+    participantCount: meetingState.participants.length + 1, // +1 for self
     dbParticipants: meetingState.participants,
     
     // Local state
