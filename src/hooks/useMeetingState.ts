@@ -17,6 +17,7 @@ export interface MeetingParticipant {
   hand_raised: boolean;
   is_screen_sharing: boolean;
   is_connected: boolean;
+  is_banned?: boolean;
   joined_at: string;
   last_seen_at: string;
 }
@@ -38,8 +39,9 @@ interface UseMeetingStateProps {
   peerId: string;
   onParticipantJoined?: (participant: MeetingParticipant) => void;
   onParticipantLeft?: (participantId: string) => void;
-  onRoleChanged?: (participantId: string, newRole: MeetingRole) => void;
+  onRoleChanged?: (participantId: string, newRole: MeetingRole, isLocalUser: boolean) => void;
   onMeetingEnded?: () => void;
+  onBanned?: () => void;
 }
 
 const STORAGE_KEY_PREFIX = "meeting_session_";
@@ -54,12 +56,14 @@ export const useMeetingState = ({
   onParticipantLeft,
   onRoleChanged,
   onMeetingEnded,
+  onBanned,
 }: UseMeetingStateProps) => {
   const [meetingRoom, setMeetingRoom] = useState<MeetingRoom | null>(null);
   const [participants, setParticipants] = useState<MeetingParticipant[]>([]);
   const [localParticipant, setLocalParticipant] = useState<MeetingParticipant | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isBanned, setIsBanned] = useState(false);
   
   const channelRef = useRef<RealtimeChannel | null>(null);
   const heartbeatIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -287,10 +291,51 @@ export const useMeetingState = ({
       return false;
     }
 
-    const { error } = await supabase
+    console.log("📊 [DB] Changing role for participant:", participantId, "to:", newRole);
+    
+    const { error, data } = await supabase
       .from("meeting_participants")
       .update({ role: newRole })
+      .eq("id", participantId)
+      .select()
+      .single();
+
+    if (!error && data) {
+      console.log("✅ [DB] Role updated successfully:", data);
+    } else {
+      console.error("❌ [DB] Role update failed:", error);
+    }
+
+    return !error;
+  }, [localParticipant]);
+
+  // Ban a participant (host/cohost only) - marks them as banned in DB
+  const banParticipantInDb = useCallback(async (participantId: string) => {
+    if (!localParticipant) return false;
+    if (localParticipant.role !== "host" && localParticipant.role !== "cohost") {
+      console.warn("Only host/cohost can ban participants");
+      return false;
+    }
+
+    console.log("🚫 [DB] Banning participant:", participantId);
+    
+    // Mark participant as disconnected and banned
+    const { error } = await supabase
+      .from("meeting_participants")
+      .update({ 
+        is_connected: false,
+      })
       .eq("id", participantId);
+
+    if (!error) {
+      // Also delete the participant record to force them out
+      await supabase
+        .from("meeting_participants")
+        .delete()
+        .eq("id", participantId);
+      
+      console.log("✅ [DB] Participant banned and removed");
+    }
 
     return !error;
   }, [localParticipant]);
@@ -377,13 +422,24 @@ export const useMeetingState = ({
 
             // Check for role change
             if (oldParticipant.role !== updatedParticipant.role) {
-              onRoleChanged?.(updatedParticipant.id, updatedParticipant.role);
+              const isLocalUser = updatedParticipant.user_id === userId;
+              console.log("👑 [Realtime] Role changed:", oldParticipant.role, "->", updatedParticipant.role, "isLocal:", isLocalUser);
+              onRoleChanged?.(updatedParticipant.id, updatedParticipant.role, isLocalUser);
             }
 
             // Update local participant if it's us
             if (updatedParticipant.user_id === userId) {
+              console.log("📊 [Realtime] Updating local participant:", updatedParticipant);
               setLocalParticipant(updatedParticipant);
               storeSession(updatedParticipant.id, updatedParticipant.role);
+              
+              // If we're marked as disconnected by someone else (banned), trigger ban
+              if (!updatedParticipant.is_connected && oldParticipant.is_connected) {
+                console.log("🚫 [Realtime] We were disconnected - likely banned");
+                setIsBanned(true);
+                clearStoredSession();
+                onBanned?.();
+              }
             }
 
             setParticipants((prev) => {
@@ -401,12 +457,20 @@ export const useMeetingState = ({
             });
           } else if (payload.eventType === "DELETE") {
             const deletedParticipant = payload.old as MeetingParticipant;
+            
+            // If WE were deleted, we've been banned
+            if (deletedParticipant.user_id === userId) {
+              console.log("🚫 [Realtime] Our participant record was deleted - we were banned");
+              setIsBanned(true);
+              clearStoredSession();
+              onBanned?.();
+              return;
+            }
+            
             setParticipants((prev) =>
               prev.filter((p) => p.id !== deletedParticipant.id)
             );
-            if (deletedParticipant.user_id !== userId) {
-              onParticipantLeft?.(deletedParticipant.id);
-            }
+            onParticipantLeft?.(deletedParticipant.id);
           }
         }
       )
@@ -433,7 +497,7 @@ export const useMeetingState = ({
       .subscribe();
 
     channelRef.current = channel;
-  }, [roomId, userId, onParticipantJoined, onParticipantLeft, onRoleChanged, onMeetingEnded, storeSession, clearStoredSession]);
+  }, [roomId, userId, onParticipantJoined, onParticipantLeft, onRoleChanged, onMeetingEnded, onBanned, storeSession, clearStoredSession]);
 
   // Initialize on mount
   useEffect(() => {
@@ -484,6 +548,7 @@ export const useMeetingState = ({
     localParticipant,
     isLoading,
     error,
+    isBanned,
     isHost: localParticipant?.role === "host",
     isCohost: localParticipant?.role === "cohost",
     canManageParticipants: localParticipant?.role === "host" || localParticipant?.role === "cohost",
@@ -491,6 +556,7 @@ export const useMeetingState = ({
     // Actions
     updateLocalState,
     changeParticipantRole,
+    banParticipantInDb,
     endMeeting,
     leaveMeeting,
     fetchParticipants,
