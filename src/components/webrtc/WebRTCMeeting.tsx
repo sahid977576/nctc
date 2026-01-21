@@ -311,14 +311,22 @@ const WebRTCMeeting = ({
     };
   });
 
+  // State for tracking role change in progress
+  const [changingRoleForPeerId, setChangingRoleForPeerId] = useState<string | null>(null);
+
   // Handle role change using database participant ID
   const handleRoleChange = useCallback(async (peerId: string, newRole: any) => {
     // Find the database ID for this peer
     const dbParticipant = dbParticipants.find(dp => dp.peer_id === peerId);
     if (dbParticipant) {
+      setChangingRoleForPeerId(peerId);
       console.log("📊 [WebRTC] Changing role for dbId:", dbParticipant.id, "peerId:", peerId, "to:", newRole);
-      const success = await changeRole(dbParticipant.id, newRole);
-      console.log("📊 [WebRTC] Role change result:", success);
+      try {
+        const success = await changeRole(dbParticipant.id, newRole);
+        console.log("📊 [WebRTC] Role change result:", success);
+      } finally {
+        setChangingRoleForPeerId(null);
+      }
     } else {
       console.warn("⚠️ [WebRTC] Could not find DB participant for peerId:", peerId);
       console.log("📊 [WebRTC] Available dbParticipants:", dbParticipants.map(p => ({ id: p.id, peer_id: p.peer_id, display_name: p.display_name })));
@@ -563,6 +571,7 @@ const WebRTCMeeting = ({
               localRole={localRole}
               onChangeRole={handleRoleChange}
               onBanParticipant={handleBan}
+              changingRoleForPeerId={changingRoleForPeerId}
             />
           </div>
         )}

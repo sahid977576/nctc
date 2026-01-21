@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, Mic, MicOff, Video, VideoOff, Hand, Wifi, WifiOff, WifiLow, Crown, User, Shield, UserMinus, MoreVertical } from "lucide-react";
+import { X, Mic, MicOff, Video, VideoOff, Hand, Wifi, WifiOff, WifiLow, Crown, User, Shield, UserMinus, MoreVertical, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +44,7 @@ interface ParticipantListSidebarProps {
   onBanParticipant?: (peerId: string) => void;
   isHost?: boolean;
   localRole?: ParticipantRole;
+  changingRoleForPeerId?: string | null;
 }
 
 const ConnectionQualityIcon = ({ quality }: { quality?: "good" | "medium" | "poor" | "disconnected" }) => {
@@ -86,6 +87,7 @@ const ParticipantRow = ({
   onMakeCoHost,
   onMakeParticipant,
   onBan,
+  isChangingRole = false,
 }: {
   participant: ParticipantInfo;
   isLocal?: boolean;
@@ -94,6 +96,7 @@ const ParticipantRow = ({
   onMakeCoHost?: () => void;
   onMakeParticipant?: () => void;
   onBan?: () => void;
+  isChangingRole?: boolean;
 }) => {
   const [showBanDialog, setShowBanDialog] = useState(false);
   const effectiveRole = participant.role || (participant.isHost ? "host" : "participant");
@@ -178,6 +181,11 @@ const ParticipantRow = ({
           
           {/* Host controls dropdown */}
           {canManage && !isLocal && (
+            isChangingRole ? (
+              <div className="h-7 w-7 flex items-center justify-center">
+                <Loader2 className="w-4 h-4 animate-spin text-primary" />
+              </div>
+            ) : (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button 
@@ -217,6 +225,7 @@ const ParticipantRow = ({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            )
           )}
         </div>
       </div>
@@ -257,6 +266,7 @@ const ParticipantListSidebar = ({
   onBanParticipant,
   isHost = false,
   localRole = "participant",
+  changingRoleForPeerId = null,
 }: ParticipantListSidebarProps) => {
   const totalCount = participants.length + 1; // +1 for local participant
   const canManage = localRole === "host" || localRole === "cohost";
@@ -311,6 +321,7 @@ const ParticipantListSidebar = ({
                   onMakeCoHost={() => onChangeRole?.(participant.peerId, "cohost")}
                   onMakeParticipant={() => onChangeRole?.(participant.peerId, "participant")}
                   onBan={() => onBanParticipant?.(participant.peerId)}
+                  isChangingRole={changingRoleForPeerId === participant.peerId}
                 />
               ))}
             </>
@@ -332,6 +343,7 @@ const ParticipantListSidebar = ({
                   onMakeCoHost={() => onChangeRole?.(participant.peerId, "cohost")}
                   onMakeParticipant={() => onChangeRole?.(participant.peerId, "participant")}
                   onBan={() => onBanParticipant?.(participant.peerId)}
+                  isChangingRole={changingRoleForPeerId === participant.peerId}
                 />
               ))}
             </>
