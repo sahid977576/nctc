@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/landing/Navbar";
@@ -8,20 +8,43 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BookOpen, Clock, IndianRupee } from "lucide-react";
 
+interface Course {
+  id: string;
+  title: string;
+  description: string | null;
+  duration_months: number;
+  price: number;
+  offer_price: number | null;
+  teacher: { full_name: string } | null;
+}
+
 const Courses = () => {
-  const { data: courses = [], isLoading } = useQuery({
-    queryKey: ["public-courses"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("courses")
-        .select("*, profiles:teacher_id(full_name)")
-        .eq("is_active", true)
-        .order("created_at", { ascending: false });
-      
-      if (error) throw error;
-      return data || [];
-    },
-  });
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchCourses = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("courses")
+          .select("id, title, description, duration_months, price, offer_price, teacher:profiles!courses_teacher_id_fkey(full_name)")
+          .eq("is_active", true)
+          .order("created_at", { ascending: false });
+        
+        if (error) {
+          console.error("Error fetching courses:", error);
+        } else {
+          setCourses(data || []);
+        }
+      } catch (err) {
+        console.error("Fetch error:", err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchCourses();
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -47,7 +70,7 @@ const Courses = () => {
           </div>
         ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {courses.map((course: any) => (
+            {courses.map((course) => (
               <Card key={course.id} className="flex flex-col hover:shadow-lg transition-shadow">
                 <CardHeader>
                   <div className="flex items-start justify-between gap-2">
@@ -66,10 +89,10 @@ const Courses = () => {
                       <Clock className="w-4 h-4" />
                       <span>{course.duration_months} {course.duration_months === 1 ? "Month" : "Months"}</span>
                     </div>
-                    {course.profiles?.full_name && (
+                    {course.teacher?.full_name && (
                       <div className="flex items-center gap-2 text-muted-foreground">
                         <BookOpen className="w-4 h-4" />
-                        <span>By {course.profiles.full_name}</span>
+                        <span>By {course.teacher.full_name}</span>
                       </div>
                     )}
                   </div>
