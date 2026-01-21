@@ -197,18 +197,19 @@ export const useSyncedMeeting = ({
   ]);
 
   // Change role - updates DB first, realtime propagates to all clients
-  const changeRole = useCallback(async (participantId: string, newRole: MeetingRole): Promise<boolean> => {
+  const changeRole = useCallback(async (participantIdOrPeerId: string, newRole: MeetingRole): Promise<boolean> => {
     // CRITICAL FIX: Use both meetingState.canManageParticipants AND initialIsHost as fallback
     const canManage = meetingState.canManageParticipants || initialIsHost;
     
     console.log("👑 [Sync] changeRole called:", {
-      participantId,
+      participantIdOrPeerId,
       newRole,
       canManage,
       canManageFromState: meetingState.canManageParticipants,
       initialIsHost,
       localRole: meetingState.localParticipant?.role,
       localParticipantId: meetingState.localParticipant?.id,
+      allParticipants: meetingState.participants.map(p => ({ id: p.id, peer_id: p.peer_id, display_name: p.display_name })),
     });
     
     if (!canManage) {
@@ -221,19 +222,31 @@ export const useSyncedMeeting = ({
       return false;
     }
 
-    console.log("👑 [Sync] Calling DB to change role for participant:", participantId, "to:", newRole);
+    // CRITICAL FIX: Try to find participant by ID first, then by peer_id
+    // This handles both cases where we receive a database ID or a peer ID
+    let targetParticipant = meetingState.participants.find(p => p.id === participantIdOrPeerId);
+    if (!targetParticipant) {
+      targetParticipant = meetingState.participants.find(p => p.peer_id === participantIdOrPeerId);
+      console.log("👑 [Sync] Fallback: Found participant by peer_id:", targetParticipant?.id);
+    }
+    
+    const actualParticipantId = targetParticipant?.id || participantIdOrPeerId;
+    console.log("👑 [Sync] Calling DB to change role for participant:", actualParticipantId, "to:", newRole);
 
     // Update DB - realtime subscription will propagate to all clients
-    const success = await meetingState.changeParticipantRole(participantId, newRole);
+    const success = await meetingState.changeParticipantRole(actualParticipantId, newRole);
     
     console.log("👑 [Sync] DB change role result:", success);
     
     if (success) {
       // Also notify via WebRTC for mesh awareness
-      const participant = meetingState.participants.find(p => p.id === participantId);
-      if (participant) {
-        console.log("👑 [Sync] Also broadcasting role via WebRTC to peer:", participant.peer_id);
-        webrtc.changeParticipantRole(participant.peer_id, newRole);
+      if (targetParticipant) {
+        console.log("👑 [Sync] Also broadcasting role via WebRTC to peer:", targetParticipant.peer_id);
+        webrtc.changeParticipantRole(targetParticipant.peer_id, newRole);
+      } else {
+        // If we only have a peer_id, try to broadcast directly
+        console.log("👑 [Sync] Broadcasting role via WebRTC to peer (direct):", participantIdOrPeerId);
+        webrtc.changeParticipantRole(participantIdOrPeerId, newRole);
       }
       
       toast({
@@ -242,11 +255,6 @@ export const useSyncedMeeting = ({
       });
     } else {
       console.error("❌ [Sync] Role change failed in DB");
-      toast({
-        title: "Update Failed",
-        description: "Failed to update participant role. Please try again.",
-        variant: "destructive",
-      });
     }
     
     return success;

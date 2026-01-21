@@ -316,22 +316,56 @@ const WebRTCMeeting = ({
 
   // Handle role change using database participant ID
   const handleRoleChange = useCallback(async (peerId: string, newRole: any) => {
-    // Find the database ID for this peer
-    const dbParticipant = dbParticipants.find(dp => dp.peer_id === peerId);
+    console.log("📊 [WebRTC] handleRoleChange called:", { peerId, newRole });
+    console.log("📊 [WebRTC] Available dbParticipants:", dbParticipants.map(p => ({ id: p.id, peer_id: p.peer_id, display_name: p.display_name })));
+    console.log("📊 [WebRTC] Available participants:", participants.map(p => ({ peerId: p.peerId, displayName: p.displayName })));
+    
+    // Find the database ID for this peer - try dbParticipants first
+    let dbParticipant = dbParticipants.find(dp => dp.peer_id === peerId);
+    
+    // If not found in dbParticipants, we need to find the participant another way
+    // The participant might be in the combined participants list with a dbId
+    if (!dbParticipant) {
+      const participantWithDbId = participantsWithDbIds.find(p => p.peerId === peerId);
+      if (participantWithDbId?.dbId) {
+        console.log("📊 [WebRTC] Found participant via participantsWithDbIds, dbId:", participantWithDbId.dbId);
+        // Create a minimal object with the needed fields
+        dbParticipant = { id: participantWithDbId.dbId, peer_id: peerId } as any;
+      }
+    }
+    
     if (dbParticipant) {
       setChangingRoleForPeerId(peerId);
       console.log("📊 [WebRTC] Changing role for dbId:", dbParticipant.id, "peerId:", peerId, "to:", newRole);
       try {
         const success = await changeRole(dbParticipant.id, newRole);
         console.log("📊 [WebRTC] Role change result:", success);
+        if (!success) {
+          toast({
+            title: "Role Change Failed",
+            description: "Could not update the participant's role. Please try again.",
+            variant: "destructive",
+          });
+        }
+      } catch (err) {
+        console.error("❌ [WebRTC] Role change exception:", err);
+        toast({
+          title: "Role Change Error",
+          description: "An error occurred while changing the role.",
+          variant: "destructive",
+        });
       } finally {
         setChangingRoleForPeerId(null);
       }
     } else {
-      console.warn("⚠️ [WebRTC] Could not find DB participant for peerId:", peerId);
-      console.log("📊 [WebRTC] Available dbParticipants:", dbParticipants.map(p => ({ id: p.id, peer_id: p.peer_id, display_name: p.display_name })));
+      console.error("❌ [WebRTC] Could not find DB participant for peerId:", peerId);
+      toast({
+        title: "Participant Not Found",
+        description: "Could not find this participant. Try refreshing the meeting.",
+        variant: "destructive",
+      });
     }
-  }, [dbParticipants, changeRole]);
+  }, [dbParticipants, participants, participantsWithDbIds, changeRole, toast]);
 
   // Handle ban using peer ID (WebRTC handles it)
   const handleBan = useCallback((peerId: string) => {
