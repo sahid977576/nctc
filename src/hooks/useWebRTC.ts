@@ -130,6 +130,7 @@ export const useWebRTC = ({
   const myPeerIdRef = useRef<string | null>(null);
   const bannedPeersRef = useRef<Set<string>>(new Set());
   const admittedPeersRef = useRef<Set<string>>(new Set());
+  const processedMessagesRef = useRef<Set<string>>(new Set()); // Track processed message IDs to prevent duplicates
 
   // Calculate connection quality from RTCPeerConnection stats
   const getConnectionQuality = useCallback(async (connection: MediaConnection): Promise<ConnectionQuality> => {
@@ -224,11 +225,23 @@ export const useWebRTC = ({
   }, []);
 
   // Send data to all connected peers
-  const broadcast = useCallback((type: string, data: any) => {
+  const broadcast = useCallback((type: string, data: any, originalSender?: string) => {
     const myId = myPeerIdRef.current;
+    const sender = originalSender || myId;
     dataConnectionsRef.current.forEach((conn) => {
       if (conn.open) {
-        conn.send({ type, data, sender: myId, senderName: displayName });
+        conn.send({ type, data, sender, senderName: displayName, originalSender: sender });
+      }
+    });
+  }, [displayName]);
+
+  // Re-broadcast critical events to ensure all participants receive them
+  const rebroadcast = useCallback((type: string, data: any, originalSender: string, receivedFrom: string) => {
+    const myId = myPeerIdRef.current;
+    dataConnectionsRef.current.forEach((conn) => {
+      // Don't send back to the peer we received from, or to the original sender
+      if (conn.open && conn.peer !== receivedFrom && conn.peer !== originalSender) {
+        conn.send({ type, data, sender: originalSender, senderName: displayName, originalSender, isRebroadcast: true });
       }
     });
   }, [displayName]);
@@ -259,7 +272,7 @@ export const useWebRTC = ({
       console.log("✅ Data connection OPEN with:", conn.peer);
       dataConnectionsRef.current.set(conn.peer, conn);
       
-      // Send our info
+      // Send our info including current role
       conn.send({
         type: "participant-info",
         data: {
@@ -267,13 +280,58 @@ export const useWebRTC = ({
           audioEnabled,
           videoEnabled,
           isHost,
+          role: localRole,
         },
+        sender: myPeerIdRef.current,
+        senderName: displayName,
+      });
+      
+      // Request role sync from existing participants
+      conn.send({
+        type: "role-sync-request",
+        data: {},
         sender: myPeerIdRef.current,
         senderName: displayName,
       });
     });
 
     conn.on("data", (message: any) => {
+      // Generate a unique message ID for deduplication
+      const messageId = message.messageId || `${message.type}-${message.originalSender || message.sender}-${JSON.stringify(message.data)}`;
+      
+      // Check if we've already processed this message
+      if (processedMessagesRef.current.has(messageId)) {
+        console.log("🔄 Skipping duplicate message:", messageId.substring(0, 50));
+        return;
+      }
+      
+      // Mark as processed (limit size to prevent memory leak)
+      processedMessagesRef.current.add(messageId);
+      if (processedMessagesRef.current.size > 1000) {
+        const iterator = processedMessagesRef.current.values();
+        for (let i = 0; i < 500; i++) {
+          processedMessagesRef.current.delete(iterator.next().value);
+        }
+      }
+
+      // Helper to re-broadcast critical events
+      const shouldRebroadcast = ["role-change", "ban", "waiting-room-action", "pin-state", "mute-all"].includes(message.type);
+      
+      if (shouldRebroadcast && !message.isRebroadcast) {
+        // Re-broadcast to other peers (not back to sender)
+        const originalSender = message.originalSender || message.sender;
+        dataConnectionsRef.current.forEach((otherConn) => {
+          if (otherConn.open && otherConn.peer !== conn.peer && otherConn.peer !== originalSender) {
+            otherConn.send({ 
+              ...message, 
+              isRebroadcast: true, 
+              messageId,
+              originalSender 
+            });
+          }
+        });
+      }
+
       if (message.type === "chat") {
         setChatMessages((prev) => [
           ...prev,
@@ -296,6 +354,7 @@ export const useWebRTC = ({
               displayName: message.data.displayName,
               audioEnabled: message.data.audioEnabled,
               videoEnabled: message.data.videoEnabled,
+              role: message.data.role,
             });
           } else {
             // Create placeholder if not exists
@@ -305,6 +364,7 @@ export const useWebRTC = ({
               stream: null,
               audioEnabled: message.data.audioEnabled,
               videoEnabled: message.data.videoEnabled,
+              role: message.data.role,
               connectionQuality: "good",
             });
           }
@@ -359,7 +419,7 @@ export const useWebRTC = ({
       } else if (message.type === "role-change") {
         // Role change from host/cohost
         const roleData = message.data as RoleChangeEvent;
-        console.log("👑 Role change received:", roleData);
+        console.log("👑 Role change received:", roleData, "from:", message.originalSender || message.sender);
         
         // If this is for us, update local role
         if (roleData.peerId === myPeerIdRef.current) {
@@ -389,7 +449,7 @@ export const useWebRTC = ({
       } else if (message.type === "ban") {
         // Someone got banned
         const banData = message.data as BanEvent;
-        console.log("🚫 Ban received:", banData);
+        console.log("🚫 Ban received:", banData, "from:", message.originalSender || message.sender);
         
         // If this is for us, we've been banned
         if (banData.peerId === myPeerIdRef.current) {
@@ -478,6 +538,49 @@ export const useWebRTC = ({
         if (action.type === "admit") {
           admittedPeersRef.current.add(action.peerId);
         }
+      } else if (message.type === "role-sync-request") {
+        // New participant asking for current roles - respond with our known roles
+        // Use setParticipants to access current state without stale closures
+        setParticipants((currentParticipants) => {
+          const rolesData: { peerId: string; role: ParticipantRole }[] = [];
+          currentParticipants.forEach((p, peerId) => {
+            if (p.role) {
+              rolesData.push({ peerId, role: p.role });
+            }
+          });
+          // Include local role
+          if (myPeerIdRef.current) {
+            rolesData.push({ peerId: myPeerIdRef.current, role: localRole });
+          }
+          if (rolesData.length > 0 && conn.open) {
+            conn.send({
+              type: "role-sync-response",
+              data: rolesData,
+              sender: myPeerIdRef.current,
+              senderName: displayName,
+            });
+          }
+          // Return unchanged state
+          return currentParticipants;
+        });
+      } else if (message.type === "role-sync-response") {
+        // Received role sync data from another participant
+        const rolesData = message.data as { peerId: string; role: ParticipantRole }[];
+        console.log("🔄 Role sync received:", rolesData);
+        setParticipants((prev) => {
+          const updated = new Map(prev);
+          rolesData.forEach(({ peerId, role }) => {
+            if (peerId === myPeerIdRef.current) {
+              // Don't override our own role from others
+              return;
+            }
+            const participant = updated.get(peerId);
+            if (participant) {
+              updated.set(peerId, { ...participant, role });
+            }
+          });
+          return updated;
+        });
       }
     });
 
@@ -489,7 +592,7 @@ export const useWebRTC = ({
     conn.on("error", (err) => {
       console.error("Data connection error with:", conn.peer, err);
     });
-  }, [displayName, audioEnabled, videoEnabled, isHost]);
+  }, [displayName, audioEnabled, videoEnabled, isHost, localRole]);
 
   // Setup media call handlers
   const setupMediaCallHandlers = useCallback((call: MediaConnection) => {
