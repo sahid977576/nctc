@@ -203,6 +203,30 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
         file_type: fileType || null,
       });
       if (error) throw error;
+
+      // Send push notification to receiver
+      try {
+        // Get receiver's auth user_id from their profile
+        const { data: receiverProfile } = await supabase
+          .from("profiles")
+          .select("user_id")
+          .eq("id", selectedContact.id)
+          .single();
+
+        if (receiverProfile?.user_id) {
+          await supabase.functions.invoke("send-push-notification", {
+            body: {
+              userId: receiverProfile.user_id,
+              title: `New message from ${currentUserName}`,
+              body: content || "Sent an attachment",
+              url: userRole === "student" ? "/student/messages" : "/teacher/messages",
+              tag: `dm-${currentUserId}`,
+            },
+          });
+        }
+      } catch (pushError) {
+        console.error("Failed to send push notification:", pushError);
+      }
     },
     onSuccess: () => {
       setMessage("");

@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { PushNotificationToggle } from "@/components/notifications/PushNotificationToggle";
 import { 
   GraduationCap, 
   LayoutDashboard, 
@@ -208,7 +209,8 @@ const DashboardLayout = ({ children, role, userName, userSubtitle }: DashboardLa
             </h1>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <PushNotificationToggle />
             <Popover>
               <PopoverTrigger asChild>
                 <button className="relative p-2 rounded-lg hover:bg-accent transition-colors">
