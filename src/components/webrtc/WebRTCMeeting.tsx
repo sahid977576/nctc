@@ -71,8 +71,8 @@ const WebRTCMeeting = ({
     // Initialization
     initialize,
     isInitialized,
-    
-    // State
+    isRefreshing,
+    refreshMeeting,
     isLoading,
     error,
     isConnected,
@@ -440,14 +440,37 @@ const WebRTCMeeting = ({
               <Badge variant={isConnected ? "default" : "secondary"} className="text-xs">
                 {isConnected ? "Connected" : "Connecting..."}
               </Badge>
-              {isHost && (
-                <Badge variant="outline" className="text-xs">Host</Badge>
+              {localRole === "host" && (
+                <Badge variant="outline" className="text-xs gap-1">
+                  <Crown className="h-3 w-3" />
+                  Host
+                </Badge>
+              )}
+              {localRole === "cohost" && (
+                <Badge variant="outline" className="text-xs gap-1">
+                  <Shield className="h-3 w-3" />
+                  Co-Host
+                </Badge>
               )}
             </div>
           </div>
         </div>
-        {/* View tabs and breakout button */}
+        {/* View tabs, refresh button, and breakout button */}
         <div className="flex items-center gap-2">
+          {/* Refresh Meeting Button */}
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1"
+            onClick={refreshMeeting}
+            disabled={isRefreshing}
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")} />
+            <span className="hidden sm:inline">
+              {isRefreshing ? "Refreshing..." : "Refresh Meeting"}
+            </span>
+          </Button>
+          
           <Tabs value={activeView} onValueChange={(v) => setActiveView(v as "video" | "whiteboard")}>
             <TabsList className="h-8">
               <TabsTrigger value="video" className="gap-1 text-xs">

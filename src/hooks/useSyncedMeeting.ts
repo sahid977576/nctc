@@ -45,6 +45,7 @@ export const useSyncedMeeting = ({
   const [webrtcPeerId, setWebrtcPeerId] = useState<string>("");
   const [isInitialized, setIsInitialized] = useState(false);
   const [wasBannedFromDb, setWasBannedFromDb] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const initializingRef = useRef(false);
   const lastRoleRef = useRef<string | null>(null);
 
@@ -298,6 +299,50 @@ export const useSyncedMeeting = ({
     onLeave?.();
   }, [meetingState.endMeeting, webrtc.endSession, onLeave]);
 
+  // Refresh meeting - reinitialize without page reload
+  const refreshMeeting = useCallback(async () => {
+    console.log("🔄 [Sync] Starting meeting refresh...");
+    setIsRefreshing(true);
+
+    try {
+      // Step 1: Clean up WebRTC (don't end session, just reinitialize)
+      console.log("🔄 [Sync] Step 1: Reinitializing WebRTC...");
+      
+      // Reset the peer ID to trigger re-initialization
+      setWebrtcPeerId("");
+      setIsInitialized(false);
+      initializingRef.current = false;
+
+      // Small delay to let state reset
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      // Step 2: Reinitialize WebRTC
+      console.log("🔄 [Sync] Step 2: Calling WebRTC initialize...");
+      await webrtc.initialize();
+      console.log("✅ [Sync] WebRTC reinitialized");
+
+      // Step 3: Re-fetch participants from DB
+      console.log("🔄 [Sync] Step 3: Refetching participants...");
+      await meetingState.fetchParticipants();
+
+      toast({
+        title: "Meeting Refreshed",
+        description: "Successfully reconnected to the meeting",
+      });
+
+      console.log("✅ [Sync] Meeting refresh complete");
+    } catch (error) {
+      console.error("❌ [Sync] Meeting refresh failed:", error);
+      toast({
+        title: "Refresh Failed",
+        description: "Could not refresh the meeting. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [webrtc.initialize, meetingState.fetchParticipants, toast]);
+
   // Leave meeting
   const leave = useCallback(async () => {
     await meetingState.leaveMeeting();
@@ -358,6 +403,8 @@ export const useSyncedMeeting = ({
     // Initialization
     initialize,
     isInitialized,
+    isRefreshing,
+    refreshMeeting,
     
     // Loading/Error states
     isLoading: meetingState.isLoading || webrtc.isConnecting,
