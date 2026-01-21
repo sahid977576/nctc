@@ -5,7 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Video, ArrowLeft, AlertCircle, RefreshCw, PenTool, Users } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { useWebRTC } from "@/hooks/useWebRTC";
+import { useWebRTC, WhiteboardAction } from "@/hooks/useWebRTC";
+import { useRecording } from "@/hooks/useRecording";
+import { useToast } from "@/hooks/use-toast";
 import VideoGrid from "./VideoGrid";
 import ChatPanel from "./ChatPanel";
 import MeetingControls from "./MeetingControls";
@@ -34,12 +36,15 @@ const WebRTCMeeting = ({
   onParticipantJoined,
   onParticipantLeft,
 }: WebRTCMeetingProps) => {
+  const { toast } = useToast();
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isParticipantListOpen, setIsParticipantListOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
   const [activeView, setActiveView] = useState<"video" | "whiteboard">("video");
+  const [recordingBlob, setRecordingBlob] = useState<Blob | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const videoGridRef = useRef<HTMLDivElement>(null);
 
   const {
     localStream,
@@ -47,6 +52,7 @@ const WebRTCMeeting = ({
     participants,
     participantCount,
     chatMessages,
+    whiteboardActions,
     isConnected,
     isConnecting,
     error,
@@ -61,6 +67,7 @@ const WebRTCMeeting = ({
     startScreenShare,
     stopScreenShare,
     sendMessage,
+    sendWhiteboardAction,
     toggleHandRaised,
     muteAllParticipants,
     endSession,
@@ -70,6 +77,27 @@ const WebRTCMeeting = ({
     isHost,
     onParticipantJoined,
     onParticipantLeft,
+  });
+
+  // Recording hook
+  const {
+    isRecording,
+    isPaused: isRecordingPaused,
+    formattedDuration: recordingDuration,
+    startRecording,
+    pauseRecording,
+    resumeRecording,
+    stopRecording,
+    downloadRecording,
+  } = useRecording({
+    localStream,
+    onRecordingComplete: (blob) => {
+      setRecordingBlob(blob);
+      toast({
+        title: "Recording Complete",
+        description: "Your recording is ready to download.",
+      });
+    },
   });
 
   // Initialize on mount
@@ -117,6 +145,34 @@ const WebRTCMeeting = ({
       }
     }
   }, [isScreenSharing, startScreenShare, stopScreenShare]);
+
+  // Handle recording start - collect all video elements
+  const handleStartRecording = useCallback(() => {
+    const videoElements = videoGridRef.current?.querySelectorAll("video");
+    if (videoElements && videoElements.length > 0) {
+      startRecording(Array.from(videoElements) as HTMLVideoElement[], localStream || undefined);
+    } else if (localStream) {
+      startRecording();
+    }
+  }, [startRecording, localStream]);
+
+  // Handle stop recording and auto-download
+  const handleStopRecording = useCallback(() => {
+    stopRecording();
+  }, [stopRecording]);
+
+  // Download recording when blob is available
+  useEffect(() => {
+    if (recordingBlob) {
+      downloadRecording(recordingBlob, `class-recording-${roomId}-${new Date().toISOString().slice(0, 10)}.webm`);
+      setRecordingBlob(null);
+    }
+  }, [recordingBlob, downloadRecording, roomId]);
+
+  // Handle whiteboard draw action - sync to other participants
+  const handleWhiteboardDrawAction = useCallback((action: WhiteboardAction) => {
+    sendWhiteboardAction(action);
+  }, [sendWhiteboardAction]);
 
   // Retry connection
   const handleRetry = useCallback(() => {
@@ -239,7 +295,10 @@ const WebRTCMeeting = ({
       {/* Main content */}
       <div className="flex flex-1 overflow-hidden">
         {/* Main view area */}
-        <div className={cn("flex-1 overflow-hidden", (isChatOpen || isParticipantListOpen) && "lg:mr-80")}>
+        <div 
+          ref={videoGridRef}
+          className={cn("flex-1 overflow-hidden", (isChatOpen || isParticipantListOpen) && "lg:mr-80")}
+        >
           {activeView === "video" ? (
             <VideoGrid
               localStream={localStream}
@@ -252,7 +311,11 @@ const WebRTCMeeting = ({
               screenShareStream={screenStream}
             />
           ) : (
-            <Whiteboard isReadOnly={false} />
+            <Whiteboard 
+              isReadOnly={false}
+              onDrawAction={handleWhiteboardDrawAction}
+              remoteActions={whiteboardActions}
+            />
           )}
         </div>
 
@@ -303,6 +366,13 @@ const WebRTCMeeting = ({
         isChatOpen={isChatOpen}
         participantCount={participantCount}
         roomId={roomId}
+        isRecording={isRecording}
+        isRecordingPaused={isRecordingPaused}
+        recordingDuration={recordingDuration}
+        onStartRecording={handleStartRecording}
+        onPauseRecording={pauseRecording}
+        onResumeRecording={resumeRecording}
+        onStopRecording={handleStopRecording}
         onToggleAudio={toggleAudio}
         onToggleVideo={toggleVideo}
         onToggleScreenShare={handleToggleScreenShare}

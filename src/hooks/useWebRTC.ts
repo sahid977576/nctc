@@ -753,6 +753,11 @@ export const useWebRTC = ({
     };
   }, []);
 
+  // Send whiteboard action to all participants
+  const sendWhiteboardAction = useCallback((action: WhiteboardAction) => {
+    broadcast("whiteboard", action);
+  }, [broadcast]);
+
   return {
     // State
     localStream,
@@ -760,6 +765,7 @@ export const useWebRTC = ({
     participants: Array.from(participants.values()),
     participantCount: participants.size + 1, // Include self
     chatMessages,
+    whiteboardActions,
     isConnected,
     isConnecting,
     error,
@@ -777,6 +783,7 @@ export const useWebRTC = ({
     startScreenShare,
     stopScreenShare,
     sendMessage,
+    sendWhiteboardAction,
     toggleHandRaised,
     muteAllParticipants,
     endSession,
