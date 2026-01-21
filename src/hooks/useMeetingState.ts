@@ -598,8 +598,8 @@ export const useMeetingState = ({
   }, []);
 
   // Change participant role (host/cohost only)
-  const changeParticipantRole = useCallback(async (participantId: string, newRole: MeetingRole) => {
-    console.log("👑 [DB] Attempting role change:", { participantId, newRole, localRole: localParticipant?.role, isHostProp: isHost });
+  const changeParticipantRole = useCallback(async (participantIdOrPeerId: string, newRole: MeetingRole) => {
+    console.log("👑 [DB] Attempting role change:", { participantIdOrPeerId, newRole, localRole: localParticipant?.role, isHostProp: isHost });
     
     // CRITICAL FIX: Use either localParticipant.role OR isHost prop as fallback
     // This handles the race condition where localParticipant may not be set yet
@@ -613,13 +613,33 @@ export const useMeetingState = ({
       return false;
     }
 
+    // CRITICAL FIX: Try to find the actual participant ID
+    // The incoming value might be a database ID or a peer_id
+    let actualParticipantId = participantIdOrPeerId;
+    
+    // Check if it's a peer_id (not a UUID format)
+    const isUuidFormat = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(participantIdOrPeerId);
+    
+    if (!isUuidFormat) {
+      // It's likely a peer_id, find the actual database ID
+      const participant = participants.find(p => p.peer_id === participantIdOrPeerId);
+      if (participant) {
+        actualParticipantId = participant.id;
+        console.log("👑 [DB] Resolved peer_id to participant ID:", actualParticipantId);
+      } else {
+        console.error("❌ [DB] Could not find participant with peer_id:", participantIdOrPeerId);
+        console.log("👑 [DB] Available participants:", participants.map(p => ({ id: p.id, peer_id: p.peer_id, display_name: p.display_name })));
+        return false;
+      }
+    }
+
     try {
-      console.log("👑 [DB] Executing UPDATE query for participant:", participantId, "→", newRole);
+      console.log("👑 [DB] Executing UPDATE query for participant:", actualParticipantId, "→", newRole);
       
       const { error, data, status } = await supabase
         .from("meeting_participants")
         .update({ role: newRole })
-        .eq("id", participantId)
+        .eq("id", actualParticipantId)
         .select()
         .single();
 
@@ -650,7 +670,7 @@ export const useMeetingState = ({
       console.error("❌ [DB] Role change EXCEPTION:", err);
       return false;
     }
-  }, [localParticipant, isHost]);
+  }, [localParticipant, isHost, participants]);
 
   // Ban a participant (host/cohost only) - marks as disconnected then deletes
   const banParticipantInDb = useCallback(async (participantId: string) => {
