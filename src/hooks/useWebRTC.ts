@@ -23,6 +23,14 @@ export interface ChatMessage {
   type: "text" | "system";
 }
 
+export interface WhiteboardAction {
+  type: "pencil" | "eraser" | "line" | "rectangle" | "circle";
+  points: { x: number; y: number }[];
+  color: string;
+  size: number;
+  sender?: string;
+}
+
 interface UseWebRTCProps {
   roomId: string;
   displayName: string;
@@ -43,6 +51,7 @@ export const useWebRTC = ({
   const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
   const [participants, setParticipants] = useState<Map<string, Participant>>(new Map());
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [whiteboardActions, setWhiteboardActions] = useState<WhiteboardAction[]>([]);
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -264,6 +273,10 @@ export const useWebRTC = ({
             connectToPeer(peerId);
           }
         });
+      } else if (message.type === "whiteboard") {
+        // Received whiteboard action from another participant
+        const action: WhiteboardAction = { ...message.data, sender: message.sender };
+        setWhiteboardActions((prev) => [...prev, action]);
       }
     });
 
@@ -312,10 +325,35 @@ export const useWebRTC = ({
   }, [onParticipantLeft]);
 
   // Setup handlers for a media call (works for both incoming and outgoing)
-  const setupMediaCallHandlers = useCallback((call: MediaConnection) => {
+  const setupMediaCallHandlers = useCallback((call: MediaConnection, isOutgoing: boolean = false) => {
+    console.log(`Setting up ${isOutgoing ? 'outgoing' : 'incoming'} call handlers for:`, call.peer);
+    
     call.on("stream", (remoteStream) => {
-      console.log("Received remote stream from:", call.peer, "tracks:", remoteStream.getTracks().length);
-      addParticipant(call.peer, remoteStream);
+      console.log("✅ Received remote stream from:", call.peer, "tracks:", remoteStream.getTracks().length);
+      
+      // Make sure we add the participant with their stream
+      setParticipants((prev) => {
+        const updated = new Map(prev);
+        const existing = updated.get(call.peer);
+        const participant: Participant = {
+          peerId: call.peer,
+          displayName: existing?.displayName || (call.peer.includes("-host") ? "Teacher" : "Student"),
+          stream: remoteStream,
+          audioEnabled: remoteStream.getAudioTracks().some(t => t.enabled),
+          videoEnabled: remoteStream.getVideoTracks().some(t => t.enabled),
+          connectionQuality: "good",
+        };
+        updated.set(call.peer, participant);
+        return updated;
+      });
+      
+      onParticipantJoined?.({
+        peerId: call.peer,
+        displayName: call.peer.includes("-host") ? "Teacher" : "Student",
+        stream: remoteStream,
+        audioEnabled: true,
+        videoEnabled: true,
+      });
     });
 
     call.on("close", () => {
@@ -325,31 +363,54 @@ export const useWebRTC = ({
 
     call.on("error", (err) => {
       console.error("Call error with:", call.peer, err);
-      removeParticipant(call.peer);
+      // Don't remove on error - might be temporary
     });
 
     mediaConnectionsRef.current.set(call.peer, call);
-  }, [addParticipant, removeParticipant]);
+  }, [onParticipantJoined, removeParticipant]);
 
   // Handle incoming media connection (someone is calling us)
   const handleIncomingCall = useCallback((call: MediaConnection) => {
-    console.log("Incoming call from:", call.peer);
+    console.log("📞 Incoming call from:", call.peer);
+    
+    // Check if we already have a connection to this peer
+    if (mediaConnectionsRef.current.has(call.peer)) {
+      console.log("Already have connection to:", call.peer, "- closing duplicate");
+      // Keep existing connection
+      return;
+    }
     
     // Answer with local stream
     if (localStreamRef.current) {
+      console.log("Answering call with local stream, tracks:", localStreamRef.current.getTracks().length);
       call.answer(localStreamRef.current);
-      console.log("Answered call with local stream");
     } else {
-      console.warn("No local stream to answer with!");
+      console.warn("⚠️ No local stream to answer with!");
+      // Try to get media again
+      navigator.mediaDevices.getUserMedia({ audio: true, video: true })
+        .then(stream => {
+          localStreamRef.current = stream;
+          setLocalStream(stream);
+          call.answer(stream);
+        })
+        .catch(err => {
+          console.error("Failed to get media for answering:", err);
+          call.answer(); // Answer without stream as fallback
+        });
     }
 
-    setupMediaCallHandlers(call);
+    setupMediaCallHandlers(call, false);
   }, [setupMediaCallHandlers]);
 
   // Connect to a specific peer (we are calling them)
   const connectToPeer = useCallback((peerId: string) => {
-    if (!peer || !localStreamRef.current) {
-      console.warn("Cannot connect: peer or localStream not ready");
+    if (!peer) {
+      console.warn("Cannot connect: peer not ready");
+      return;
+    }
+    
+    if (!localStreamRef.current) {
+      console.warn("Cannot connect: localStream not ready");
       return;
     }
     
@@ -358,16 +419,22 @@ export const useWebRTC = ({
       return;
     }
     
-    console.log("Connecting to peer:", peerId);
+    console.log("📞 Connecting to peer:", peerId);
     
-    // Data connection
-    const dataConn = peer.connect(peerId, { reliable: true });
-    handleDataConnection(dataConn);
+    // Data connection first
+    if (!dataConnectionsRef.current.has(peerId)) {
+      const dataConn = peer.connect(peerId, { reliable: true });
+      handleDataConnection(dataConn);
+    }
     
     // Media connection - call the peer
     const mediaConn = peer.call(peerId, localStreamRef.current);
-    console.log("Calling peer:", peerId);
-    setupMediaCallHandlers(mediaConn);
+    if (!mediaConn) {
+      console.error("Failed to create media connection to:", peerId);
+      return;
+    }
+    console.log("Calling peer:", peerId, "with stream tracks:", localStreamRef.current.getTracks().length);
+    setupMediaCallHandlers(mediaConn, true);
   }, [peer, handleDataConnection, setupMediaCallHandlers]);
 
   // Initialize peer connection
