@@ -291,9 +291,28 @@ const JitsiMeeting = ({
             email: email || "",
           },
           configOverwrite: {
+            // CRITICAL: Disable all authentication and lobby features
+            enableLobby: false,
+            lobbyEnabled: false,
+            requireDisplayName: false,
+            enableInsecureRoomNameWarning: false,
+            
+            // Allow guests without authentication
+            enableUserRolesBasedOnToken: false,
+            enableFeaturesBasedOnToken: false,
+            
+            // Disable security features that block guests
+            securityUi: {
+              hideLobbyButton: true,
+              disableLobbyPassword: true,
+            },
+            
+            // Room settings - no password, no auth
+            roomPasswordNumberOfDigits: 0,
+            
             // Startup settings
-            startWithAudioMuted: false,
-            startWithVideoMuted: !permissions.video,
+            startWithAudioMuted: !isHost,
+            startWithVideoMuted: !isHost && !permissions.video,
             
             // Disable prejoin to connect faster
             prejoinPageEnabled: false,
@@ -305,11 +324,13 @@ const JitsiMeeting = ({
             disableDeepLinking: true,
             disableInviteFunctions: true,
             
-            // Features
-            enableLobby: false,
-            enableInsecureRoomNameWarning: false,
+            // Hide subject/timer
             hideConferenceSubject: false,
             hideConferenceTimer: false,
+            
+            // Moderator settings - host gets moderator role
+            startAudioMuted: isHost ? 0 : 10,
+            startVideoMuted: isHost ? 0 : 10,
             
             // P2P settings for better WebRTC
             p2p: {
@@ -343,7 +364,7 @@ const JitsiMeeting = ({
               'toggle-camera',
               'videoquality',
               'whiteboard',
-              ...(isHost ? ['recording', 'mute-everyone', 'mute-video-everyone', 'security'] : []),
+              ...(isHost ? ['recording', 'mute-everyone', 'mute-video-everyone'] : []),
             ],
             
             // Whiteboard
@@ -365,6 +386,17 @@ const JitsiMeeting = ({
                 width: { ideal: 1280, max: 1280, min: 320 },
               },
             },
+            
+            // Disable moderation features that could block guests
+            disableRemoteMute: !isHost,
+            remoteVideoMenu: {
+              disableKick: !isHost,
+              disableGrantModerator: !isHost,
+            },
+            
+            // Notifications
+            notifications: [],
+            disabledNotifications: ['lobby.notificationTitle'],
           },
           interfaceConfigOverwrite: {
             DISABLE_JOIN_LEAVE_NOTIFICATIONS: false,
