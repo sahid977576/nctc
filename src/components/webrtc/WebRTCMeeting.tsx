@@ -62,6 +62,7 @@ const WebRTCMeeting = ({
     isScreenSharing,
     handRaised,
     peerId,
+    pinnedState,
     initialize,
     toggleAudio,
     toggleVideo,
@@ -72,6 +73,7 @@ const WebRTCMeeting = ({
     sendAnnotationAction,
     toggleHandRaised,
     muteAllParticipants,
+    broadcastPinState,
     endSession,
   } = useWebRTC({
     roomId,
@@ -314,6 +316,8 @@ const WebRTCMeeting = ({
               screenShareStream={screenStream}
               onAnnotationAction={sendAnnotationAction}
               remoteAnnotations={annotationActions}
+              syncedPinnedState={pinnedState}
+              onBroadcastPin={isHost ? broadcastPinState : undefined}
             />
           ) : (
             <Whiteboard 

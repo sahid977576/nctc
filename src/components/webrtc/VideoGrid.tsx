@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { Mic, MicOff, Video, VideoOff, Hand, User, Wifi, WifiLow, WifiOff, PenTool, Pin, PictureInPicture2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Participant } from "@/hooks/useWebRTC";
+import { Participant, PinnedState } from "@/hooks/useWebRTC";
 import { useActiveSpeaker } from "@/hooks/useActiveSpeaker";
 import { usePictureInPicture } from "@/hooks/usePictureInPicture";
 import ScreenAnnotationOverlay, { AnnotationAction } from "./ScreenAnnotationOverlay";
@@ -241,6 +241,8 @@ interface VideoGridProps {
   screenShareStream?: MediaStream | null;
   onAnnotationAction?: (action: AnnotationAction) => void;
   remoteAnnotations?: AnnotationAction[];
+  syncedPinnedState?: PinnedState | null;
+  onBroadcastPin?: (peerId: string | null) => void;
 }
 
 const VideoGrid = ({
@@ -255,10 +257,13 @@ const VideoGrid = ({
   screenShareStream,
   onAnnotationAction,
   remoteAnnotations = [],
+  syncedPinnedState,
+  onBroadcastPin,
 }: VideoGridProps) => {
   const [isAnnotationEnabled, setIsAnnotationEnabled] = useState(false);
-  const [pinnedPeerId, setPinnedPeerId] = useState<string | null>(null);
+  const [localPinnedPeerId, setLocalPinnedPeerId] = useState<string | null>(null);
   const [isLandscape, setIsLandscape] = useState(false);
+  const screenShareVideoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   
   const totalParticipants = participants.length + 1;
@@ -298,13 +303,34 @@ const VideoGrid = ({
     };
   }, []);
 
+  // Set screen share video srcObject with audio
+  useEffect(() => {
+    if (screenShareVideoRef.current && screenShareStream) {
+      screenShareVideoRef.current.srcObject = screenShareStream;
+      // Ensure audio plays
+      screenShareVideoRef.current.volume = 1;
+      screenShareVideoRef.current.muted = false;
+    }
+  }, [screenShareStream]);
+
   const toggleAnnotation = useCallback(() => {
     setIsAnnotationEnabled((prev) => !prev);
   }, []);
 
+  // Use synced pinned state from host, fallback to local state
+  const pinnedPeerId = syncedPinnedState?.peerId ?? localPinnedPeerId;
+
   const handlePin = useCallback((peerId: string) => {
-    setPinnedPeerId(prev => prev === peerId ? null : peerId);
-  }, []);
+    const newPinnedId = pinnedPeerId === peerId ? null : peerId;
+    
+    // If host and broadcast function available, sync to all participants
+    if (isLocalHost && onBroadcastPin) {
+      onBroadcastPin(newPinnedId);
+    } else {
+      // Non-host: only update local state
+      setLocalPinnedPeerId(newPinnedId);
+    }
+  }, [pinnedPeerId, isLocalHost, onBroadcastPin]);
 
   // Auto-pin screen share
   const hasScreenShare = !!screenShareStream;
@@ -357,12 +383,10 @@ const VideoGrid = ({
             {hasScreenShare ? (
               <div className="relative rounded-lg overflow-hidden bg-muted aspect-video max-h-[70vh]">
                 <video
+                  ref={screenShareVideoRef}
                   autoPlay
                   playsInline
-                  muted
-                  ref={(el) => {
-                    if (el) el.srcObject = screenShareStream;
-                  }}
+                  muted={false}
                   className="w-full h-full object-contain"
                 />
                 

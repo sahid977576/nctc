@@ -39,6 +39,11 @@ export interface AnnotationAction {
   sender?: string;
 }
 
+export interface PinnedState {
+  peerId: string | null;
+  pinnedBy: string;
+}
+
 interface RoomPresence {
   peerId: string;
   displayName: string;
@@ -68,6 +73,7 @@ export const useWebRTC = ({
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [whiteboardActions, setWhiteboardActions] = useState<WhiteboardAction[]>([]);
   const [annotationActions, setAnnotationActions] = useState<AnnotationAction[]>([]);
+  const [pinnedState, setPinnedState] = useState<PinnedState | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -304,6 +310,14 @@ export const useWebRTC = ({
       } else if (message.type === "annotation") {
         const action: AnnotationAction = { ...message.data, sender: message.sender };
         setAnnotationActions((prev) => [...prev, action]);
+      } else if (message.type === "screen-share-started") {
+        // Notify that screen share has started with audio
+        console.log("📺 Screen share started by:", message.sender);
+      } else if (message.type === "pin-state") {
+        // Host pinned/unpinned something - sync to all participants
+        const pinData = message.data as PinnedState;
+        console.log("📌 Pin state received:", pinData);
+        setPinnedState(pinData);
       }
     });
 
@@ -667,28 +681,63 @@ export const useWebRTC = ({
     }
   }, [audioEnabled, videoEnabled, broadcast]);
 
-  // Start screen sharing
+  // Start screen sharing with audio support
   const startScreenShare = useCallback(async () => {
     try {
+      // Request screen share with audio
       const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
-        audio: true,
-      });
+        video: {
+          cursor: "always",
+          displaySurface: "monitor",
+        },
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          sampleRate: 48000,
+        },
+      } as DisplayMediaStreamOptions);
       
       screenStreamRef.current = stream;
       setScreenStream(stream);
       setIsScreenSharing(true);
       
-      // Replace video track in all connections
       const videoTrack = stream.getVideoTracks()[0];
+      const audioTrack = stream.getAudioTracks()[0];
+      
+      console.log("📺 Screen share started - Video track:", !!videoTrack, "Audio track:", !!audioTrack);
+      
+      // Replace/add tracks in all connections
       mediaConnectionsRef.current.forEach((call) => {
-        const sender = call.peerConnection?.getSenders().find(
-          (s) => s.track?.kind === "video"
-        );
-        if (sender) {
-          sender.replaceTrack(videoTrack);
+        const pc = call.peerConnection;
+        if (!pc) return;
+        
+        const senders = pc.getSenders();
+        
+        // Replace video track
+        const videoSender = senders.find((s) => s.track?.kind === "video");
+        if (videoSender && videoTrack) {
+          videoSender.replaceTrack(videoTrack);
+        }
+        
+        // Add screen share audio track if available
+        if (audioTrack) {
+          // Check if we already have this track added
+          const existingAudioSenders = senders.filter((s) => s.track?.kind === "audio");
+          if (existingAudioSenders.length < 2) {
+            // Add the screen share audio as a new track
+            try {
+              pc.addTrack(audioTrack, stream);
+              console.log("🔊 Added screen share audio track to peer:", call.peer);
+            } catch (err) {
+              console.warn("Could not add screen audio track:", err);
+            }
+          }
         }
       });
+      
+      // Notify peers about screen share with audio
+      broadcast("screen-share-started", { hasAudio: !!audioTrack });
       
       videoTrack.onended = () => {
         stopScreenShare();
@@ -699,7 +748,7 @@ export const useWebRTC = ({
       console.error("Screen share failed:", err);
       throw err;
     }
-  }, []);
+  }, [broadcast]);
 
   // Stop screen sharing
   const stopScreenShare = useCallback(() => {
@@ -861,6 +910,17 @@ export const useWebRTC = ({
     broadcast("annotation", action);
   }, [broadcast]);
 
+  // Broadcast pin state to all participants (host only)
+  const broadcastPinState = useCallback((peerId: string | null) => {
+    const pinData: PinnedState = {
+      peerId,
+      pinnedBy: myPeerIdRef.current || "host",
+    };
+    setPinnedState(pinData);
+    broadcast("pin-state", pinData);
+    console.log("📌 Broadcasting pin state:", pinData);
+  }, [broadcast]);
+
   return {
     // State
     localStream,
@@ -879,6 +939,7 @@ export const useWebRTC = ({
     handRaised,
     peerId: myPeerIdRef.current,
     roomId,
+    pinnedState,
     
     // Actions
     initialize,
@@ -891,6 +952,7 @@ export const useWebRTC = ({
     sendAnnotationAction,
     toggleHandRaised,
     muteAllParticipants,
+    broadcastPinState,
     endSession,
   };
 };
