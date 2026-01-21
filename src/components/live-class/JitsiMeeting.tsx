@@ -10,6 +10,7 @@ interface JitsiMeetingProps {
   email?: string;
   isHost?: boolean;
   classTitle?: string;
+  isVideoCall?: boolean; // true for 1-on-1 video calls, false for live classes
   onLeave?: () => void;
   onParticipantJoined?: (participant: any) => void;
   onParticipantLeft?: (participant: any) => void;
@@ -34,6 +35,7 @@ const JitsiMeeting = ({
   email,
   isHost = false,
   classTitle,
+  isVideoCall = false,
   onLeave,
   onParticipantJoined,
   onParticipantLeft,
@@ -343,12 +345,16 @@ const JitsiMeeting = ({
     return (
       <Card className="w-full h-[600px] flex items-center justify-center">
         <CardContent className="text-center">
-          <Video className="w-16 h-16 mx-auto mb-4 text-destructive" />
-          <h3 className="text-lg font-semibold mb-2">Connection Error</h3>
-          <p className="text-muted-foreground mb-4">{error}</p>
-          <Button onClick={retryConnection} className="gap-2">
+          <div className="w-20 h-20 rounded-full bg-destructive/20 flex items-center justify-center mx-auto mb-4">
+            <Video className="w-10 h-10 text-destructive" />
+          </div>
+          <h3 className="text-lg font-semibold mb-2">
+            {isVideoCall ? "Call Failed" : "Connection Error"}
+          </h3>
+          <p className="text-muted-foreground mb-6">{error}</p>
+          <Button onClick={retryConnection} size="lg" className="gap-2">
             <RefreshCw className="w-4 h-4" />
-            Retry Connection
+            Try Again
           </Button>
         </CardContent>
       </Card>
@@ -407,19 +413,37 @@ const JitsiMeeting = ({
       {/* Loading Overlay */}
       {isLoading && (
         <div className="absolute inset-0 z-20 bg-background flex flex-col items-center justify-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mb-4" />
-          <p className="text-muted-foreground">Connecting to live class...</p>
-          <p className="text-sm text-muted-foreground mt-2">
-            Please allow camera and microphone access when prompted
+          {/* Animated connecting visual */}
+          <div className="relative mb-6">
+            <div className="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center">
+              <Video className="w-10 h-10 text-primary animate-pulse" />
+            </div>
+            <div className="absolute inset-0 rounded-full border-4 border-primary/30 animate-ping" />
+            <div className="absolute inset-0 rounded-full border-2 border-primary animate-pulse" />
+          </div>
+          
+          <p className="text-lg font-medium text-foreground mb-1">
+            {isVideoCall ? "Connecting call..." : "Joining live class..."}
           </p>
+          <p className="text-sm text-muted-foreground">
+            Please allow camera and microphone access
+          </p>
+          
+          {/* Connection steps indicator */}
+          <div className="mt-6 flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-primary animate-bounce" style={{ animationDelay: "0ms" }} />
+            <div className="w-2 h-2 rounded-full bg-primary animate-bounce" style={{ animationDelay: "150ms" }} />
+            <div className="w-2 h-2 rounded-full bg-primary animate-bounce" style={{ animationDelay: "300ms" }} />
+          </div>
+          
           {loadingTimeout && (
-            <div className="mt-6 text-center">
-              <p className="text-sm text-yellow-600 mb-3">
-                Connection is taking longer than expected
+            <div className="mt-8 text-center">
+              <p className="text-sm text-destructive mb-3">
+                Connection is slow. Check your internet connection.
               </p>
-              <Button onClick={retryConnection} variant="outline" className="gap-2">
+              <Button onClick={retryConnection} variant="default" className="gap-2">
                 <RefreshCw className="w-4 h-4" />
-                Retry Connection
+                Reconnect Now
               </Button>
             </div>
           )}
