@@ -75,9 +75,13 @@ const Courses = () => {
                 <CardHeader>
                   <div className="flex items-start justify-between gap-2">
                     <CardTitle className="text-xl line-clamp-2">{course.title}</CardTitle>
-                    {course.offer_price && course.offer_price < course.price && (
-                      <Badge variant="destructive" className="shrink-0">Sale</Badge>
-                    )}
+                    {course.offer_price === 0 ? (
+                      <Badge className="shrink-0 bg-emerald-500 hover:bg-emerald-600 text-white">FREE</Badge>
+                    ) : course.offer_price && course.offer_price < course.price ? (
+                      <Badge variant="destructive" className="shrink-0">
+                        {Math.round(((course.price - course.offer_price) / course.price) * 100)}% OFF
+                      </Badge>
+                    ) : null}
                   </div>
                 </CardHeader>
                 <CardContent className="flex-1">
@@ -99,11 +103,14 @@ const Courses = () => {
                 </CardContent>
                 <CardFooter className="flex items-center justify-between border-t pt-4">
                   <div className="flex flex-col">
-                    {course.offer_price && course.offer_price < course.price ? (
+                    {course.offer_price === 0 ? (
                       <>
-                        <div className="flex items-center gap-1 text-muted-foreground">
-                          <span className="text-sm line-through">₹{course.price.toLocaleString()}</span>
-                        </div>
+                        <span className="text-sm line-through text-muted-foreground">₹{course.price.toLocaleString()}</span>
+                        <span className="font-bold text-xl text-emerald-500">FREE</span>
+                      </>
+                    ) : course.offer_price && course.offer_price < course.price ? (
+                      <>
+                        <span className="text-sm line-through text-muted-foreground">₹{course.price.toLocaleString()}</span>
                         <div className="flex items-center gap-1 text-primary font-bold text-xl">
                           <IndianRupee className="w-5 h-5" />
                           <span>{course.offer_price.toLocaleString()}</span>
