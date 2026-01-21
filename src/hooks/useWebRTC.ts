@@ -39,6 +39,13 @@ export interface AnnotationAction {
   sender?: string;
 }
 
+interface RoomPresence {
+  peerId: string;
+  displayName: string;
+  isHost: boolean;
+  joinedAt: number;
+}
+
 interface UseWebRTCProps {
   roomId: string;
   displayName: string;
@@ -69,18 +76,16 @@ export const useWebRTC = ({
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [handRaised, setHandRaised] = useState(false);
 
+  const peerRef = useRef<Peer | null>(null);
   const mediaConnectionsRef = useRef<Map<string, MediaConnection>>(new Map());
   const dataConnectionsRef = useRef<Map<string, DataConnection>>(new Map());
   const localStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const connectionQualityIntervalRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Fetch profile name from database
-  const fetchProfileName = useCallback(async (peerId: string): Promise<string> => {
-    // If it's a host, they send their name via data channel
-    // For now, return a generic name that will be updated via data channel
-    return peerId.includes("-host") ? "Teacher" : "Student";
-  }, []);
+  const roomChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const knownPeersRef = useRef<Set<string>>(new Set());
+  const connectingPeersRef = useRef<Set<string>>(new Set());
+  const myPeerIdRef = useRef<string | null>(null);
 
   // Calculate connection quality from RTCPeerConnection stats
   const getConnectionQuality = useCallback(async (connection: MediaConnection): Promise<ConnectionQuality> => {
@@ -105,7 +110,6 @@ export const useWebRTC = ({
 
       const lossRate = packetsReceived > 0 ? packetsLost / (packetsLost + packetsReceived) : 0;
 
-      // Determine quality based on packet loss and RTT
       if (lossRate > 0.1 || rtt > 0.5) return "poor";
       if (lossRate > 0.05 || rtt > 0.3) return "medium";
       return "good";
@@ -138,17 +142,6 @@ export const useWebRTC = ({
     }
   }, [getConnectionQuality]);
 
-  // Generate unique peer ID based on room and role
-  const generatePeerId = useCallback(() => {
-    const uniqueId = Math.random().toString(36).substring(2, 8);
-    return isHost ? `${roomId}-host-${uniqueId}` : `${roomId}-guest-${uniqueId}`;
-  }, [roomId, isHost]);
-
-  // Get the host peer ID for a room
-  const getHostPeerId = useCallback(() => {
-    return `${roomId}-host`;
-  }, [roomId]);
-
   // Initialize local media stream
   const initializeMedia = useCallback(async () => {
     try {
@@ -167,6 +160,7 @@ export const useWebRTC = ({
       
       localStreamRef.current = stream;
       setLocalStream(stream);
+      console.log("✅ Media initialized with tracks:", stream.getTracks().map(t => `${t.kind}:${t.enabled}`));
       return stream;
     } catch (err: any) {
       console.error("Failed to get media:", err);
@@ -187,20 +181,41 @@ export const useWebRTC = ({
 
   // Send data to all connected peers
   const broadcast = useCallback((type: string, data: any) => {
+    const myId = myPeerIdRef.current;
     dataConnectionsRef.current.forEach((conn) => {
       if (conn.open) {
-        conn.send({ type, data, sender: peer?.id, senderName: displayName });
+        conn.send({ type, data, sender: myId, senderName: displayName });
       }
     });
-  }, [peer?.id, displayName]);
+  }, [displayName]);
 
-  // Handle incoming data connection
-  const handleDataConnection = useCallback((conn: DataConnection) => {
+  // Remove a participant
+  const removeParticipant = useCallback((peerId: string) => {
+    console.log("🚪 Removing participant:", peerId);
+    mediaConnectionsRef.current.get(peerId)?.close();
+    mediaConnectionsRef.current.delete(peerId);
+    dataConnectionsRef.current.get(peerId)?.close();
+    dataConnectionsRef.current.delete(peerId);
+    knownPeersRef.current.delete(peerId);
+    connectingPeersRef.current.delete(peerId);
+    
+    setParticipants((prev) => {
+      const updated = new Map(prev);
+      updated.delete(peerId);
+      return updated;
+    });
+    onParticipantLeft?.(peerId);
+  }, [onParticipantLeft]);
+
+  // Handle data connection messages
+  const setupDataConnection = useCallback((conn: DataConnection) => {
+    console.log("📡 Setting up data connection with:", conn.peer);
+    
     conn.on("open", () => {
-      console.log("Data connection opened with:", conn.peer);
+      console.log("✅ Data connection OPEN with:", conn.peer);
       dataConnectionsRef.current.set(conn.peer, conn);
       
-      // Send participant info
+      // Send our info
       conn.send({
         type: "participant-info",
         data: {
@@ -209,7 +224,7 @@ export const useWebRTC = ({
           videoEnabled,
           isHost,
         },
-        sender: peer?.id,
+        sender: myPeerIdRef.current,
         senderName: displayName,
       });
     });
@@ -237,6 +252,16 @@ export const useWebRTC = ({
               displayName: message.data.displayName,
               audioEnabled: message.data.audioEnabled,
               videoEnabled: message.data.videoEnabled,
+            });
+          } else {
+            // Create placeholder if not exists
+            updated.set(conn.peer, {
+              peerId: conn.peer,
+              displayName: message.data.displayName,
+              stream: null,
+              audioEnabled: message.data.audioEnabled,
+              videoEnabled: message.data.videoEnabled,
+              connectionQuality: "good",
             });
           }
           return updated;
@@ -267,84 +292,38 @@ export const useWebRTC = ({
           },
         ]);
       } else if (message.type === "mute-all" && !isHost) {
-        // Host muted everyone
         if (localStreamRef.current) {
           localStreamRef.current.getAudioTracks().forEach((track) => {
             track.enabled = false;
           });
           setAudioEnabled(false);
         }
-      } else if (message.type === "peer-list" && !isHost) {
-        // Received list of other peers from host, connect to them
-        const peerList: string[] = message.data;
-        peerList.forEach((peerId) => {
-          if (peerId !== peer?.id && !mediaConnectionsRef.current.has(peerId)) {
-            connectToPeer(peerId);
-          }
-        });
       } else if (message.type === "whiteboard") {
-        // Received whiteboard action from another participant
         const action: WhiteboardAction = { ...message.data, sender: message.sender };
         setWhiteboardActions((prev) => [...prev, action]);
       } else if (message.type === "annotation") {
-        // Received screen annotation action from another participant
         const action: AnnotationAction = { ...message.data, sender: message.sender };
         setAnnotationActions((prev) => [...prev, action]);
       }
     });
 
     conn.on("close", () => {
+      console.log("❌ Data connection closed with:", conn.peer);
       dataConnectionsRef.current.delete(conn.peer);
     });
-  }, [displayName, audioEnabled, videoEnabled, isHost, peer?.id]);
 
-  // Add a participant from a stream
-  const addParticipant = useCallback((peerId: string, stream: MediaStream, displayNameFromData?: string) => {
-    console.log("Adding participant:", peerId, "with stream tracks:", stream.getTracks().length);
-    
-    const participant: Participant = {
-      peerId: peerId,
-      displayName: displayNameFromData || (peerId.includes("-host") ? "Teacher" : "Student"),
-      stream: stream,
-      audioEnabled: stream.getAudioTracks().some(t => t.enabled),
-      videoEnabled: stream.getVideoTracks().some(t => t.enabled),
-      connectionQuality: "good",
-    };
-    
-    setParticipants((prev) => {
-      const updated = new Map(prev);
-      // Preserve existing display name if we already have it from data channel
-      const existing = updated.get(peerId);
-      if (existing?.displayName && existing.displayName !== "Teacher" && existing.displayName !== "Student") {
-        participant.displayName = existing.displayName;
-      }
-      updated.set(peerId, participant);
-      return updated;
+    conn.on("error", (err) => {
+      console.error("Data connection error with:", conn.peer, err);
     });
-    
-    onParticipantJoined?.(participant);
-  }, [onParticipantJoined]);
+  }, [displayName, audioEnabled, videoEnabled, isHost]);
 
-  // Remove a participant
-  const removeParticipant = useCallback((peerId: string) => {
-    console.log("Removing participant:", peerId);
-    mediaConnectionsRef.current.delete(peerId);
-    setParticipants((prev) => {
-      const updated = new Map(prev);
-      updated.delete(peerId);
-      return updated;
-    });
-    onParticipantLeft?.(peerId);
-  }, [onParticipantLeft]);
-
-  // Setup handlers for a media call (works for both incoming and outgoing)
-  const setupMediaCallHandlers = useCallback((call: MediaConnection, isOutgoing: boolean = false) => {
-    console.log(`Setting up ${isOutgoing ? 'outgoing' : 'incoming'} call handlers for:`, call.peer);
+  // Setup media call handlers
+  const setupMediaCallHandlers = useCallback((call: MediaConnection) => {
+    console.log("📹 Setting up media call handlers for:", call.peer);
     
     call.on("stream", (remoteStream) => {
-      console.log("✅ Received remote stream from:", call.peer, "tracks:", remoteStream.getTracks().length);
+      console.log("✅ RECEIVED STREAM from:", call.peer, "tracks:", remoteStream.getTracks().map(t => `${t.kind}:${t.enabled}`));
       
-      // Make sure we add the participant with their stream
       setParticipants((prev) => {
         const updated = new Map(prev);
         const existing = updated.get(call.peer);
@@ -357,6 +336,7 @@ export const useWebRTC = ({
           connectionQuality: "good",
         };
         updated.set(call.peer, participant);
+        console.log("📊 Participants updated, count:", updated.size);
         return updated;
       });
       
@@ -370,87 +350,199 @@ export const useWebRTC = ({
     });
 
     call.on("close", () => {
-      console.log("Call closed with:", call.peer);
+      console.log("📹 Media call closed with:", call.peer);
       removeParticipant(call.peer);
     });
 
     call.on("error", (err) => {
-      console.error("Call error with:", call.peer, err);
-      // Don't remove on error - might be temporary
+      console.error("📹 Media call error with:", call.peer, err);
     });
 
     mediaConnectionsRef.current.set(call.peer, call);
   }, [onParticipantJoined, removeParticipant]);
 
-  // Handle incoming media connection (someone is calling us)
-  const handleIncomingCall = useCallback((call: MediaConnection) => {
-    console.log("📞 Incoming call from:", call.peer);
+  // Connect to a specific peer (full mesh - bidirectional)
+  const connectToPeer = useCallback((remotePeerId: string) => {
+    const currentPeer = peerRef.current;
+    const myId = myPeerIdRef.current;
     
-    // Check if we already have a connection to this peer
-    if (mediaConnectionsRef.current.has(call.peer)) {
-      console.log("Already have connection to:", call.peer, "- closing duplicate");
-      // Keep existing connection
+    if (!currentPeer || !myId) {
+      console.warn("⚠️ Cannot connect: peer not initialized");
       return;
     }
     
-    // Answer with local stream
-    if (localStreamRef.current) {
-      console.log("Answering call with local stream, tracks:", localStreamRef.current.getTracks().length);
-      call.answer(localStreamRef.current);
-    } else {
-      console.warn("⚠️ No local stream to answer with!");
-      // Try to get media again
-      navigator.mediaDevices.getUserMedia({ audio: true, video: true })
-        .then(stream => {
-          localStreamRef.current = stream;
-          setLocalStream(stream);
-          call.answer(stream);
-        })
-        .catch(err => {
-          console.error("Failed to get media for answering:", err);
-          call.answer(); // Answer without stream as fallback
-        });
-    }
-
-    setupMediaCallHandlers(call, false);
-  }, [setupMediaCallHandlers]);
-
-  // Connect to a specific peer (we are calling them)
-  const connectToPeer = useCallback((peerId: string) => {
-    if (!peer) {
-      console.warn("Cannot connect: peer not ready");
+    if (remotePeerId === myId) {
+      console.log("⚠️ Skipping self-connection");
       return;
     }
     
     if (!localStreamRef.current) {
-      console.warn("Cannot connect: localStream not ready");
+      console.warn("⚠️ Cannot connect: no local stream");
       return;
     }
     
-    if (mediaConnectionsRef.current.has(peerId)) {
-      console.log("Already connected to:", peerId);
+    // Check if already connected or connecting
+    if (mediaConnectionsRef.current.has(remotePeerId)) {
+      console.log("⚠️ Already connected to:", remotePeerId);
       return;
     }
     
-    console.log("📞 Connecting to peer:", peerId);
-    
-    // Data connection first
-    if (!dataConnectionsRef.current.has(peerId)) {
-      const dataConn = peer.connect(peerId, { reliable: true });
-      handleDataConnection(dataConn);
+    if (connectingPeersRef.current.has(remotePeerId)) {
+      console.log("⚠️ Already connecting to:", remotePeerId);
+      return;
     }
     
-    // Media connection - call the peer
-    const mediaConn = peer.call(peerId, localStreamRef.current);
+    // Use deterministic connection initiation: lower peer ID initiates
+    // This prevents both sides from calling each other simultaneously
+    if (myId > remotePeerId) {
+      console.log("🔄 Waiting for", remotePeerId, "to call us (deterministic order)");
+      return;
+    }
+    
+    console.log("📞 CALLING peer:", remotePeerId);
+    connectingPeersRef.current.add(remotePeerId);
+    
+    // Establish data connection
+    if (!dataConnectionsRef.current.has(remotePeerId)) {
+      const dataConn = currentPeer.connect(remotePeerId, { reliable: true });
+      setupDataConnection(dataConn);
+    }
+    
+    // Establish media connection
+    const mediaConn = currentPeer.call(remotePeerId, localStreamRef.current);
     if (!mediaConn) {
-      console.error("Failed to create media connection to:", peerId);
+      console.error("❌ Failed to create media call to:", remotePeerId);
+      connectingPeersRef.current.delete(remotePeerId);
       return;
     }
-    console.log("Calling peer:", peerId, "with stream tracks:", localStreamRef.current.getTracks().length);
-    setupMediaCallHandlers(mediaConn, true);
-  }, [peer, handleDataConnection, setupMediaCallHandlers]);
+    
+    setupMediaCallHandlers(mediaConn);
+    connectingPeersRef.current.delete(remotePeerId);
+  }, [setupDataConnection, setupMediaCallHandlers]);
 
-  // Initialize peer connection
+  // Handle incoming call
+  const handleIncomingCall = useCallback((call: MediaConnection) => {
+    console.log("📞 INCOMING CALL from:", call.peer);
+    
+    if (mediaConnectionsRef.current.has(call.peer)) {
+      console.log("⚠️ Already have connection to:", call.peer, "- ignoring duplicate");
+      return;
+    }
+    
+    if (!localStreamRef.current) {
+      console.error("❌ No local stream to answer with!");
+      return;
+    }
+    
+    console.log("✅ ANSWERING call from:", call.peer);
+    call.answer(localStreamRef.current);
+    setupMediaCallHandlers(call);
+    
+    // Also establish data connection if we don't have one
+    const currentPeer = peerRef.current;
+    if (currentPeer && !dataConnectionsRef.current.has(call.peer)) {
+      const dataConn = currentPeer.connect(call.peer, { reliable: true });
+      setupDataConnection(dataConn);
+    }
+  }, [setupMediaCallHandlers, setupDataConnection]);
+
+  // Setup room presence channel using Supabase Realtime
+  const setupRoomPresence = useCallback((peerId: string) => {
+    console.log("🔌 Setting up room presence for room:", roomId);
+    
+    const channel = supabase.channel(`room:${roomId}`, {
+      config: {
+        presence: {
+          key: peerId,
+        },
+      },
+    });
+
+    channel
+      .on("presence", { event: "sync" }, () => {
+        const state = channel.presenceState<RoomPresence>();
+        console.log("👥 Presence sync, state:", Object.keys(state));
+        
+        // Get all other peers in the room
+        Object.entries(state).forEach(([key, presences]) => {
+          if (presences && presences.length > 0) {
+            const presence = presences[0] as unknown as RoomPresence;
+            if (presence.peerId && presence.peerId !== peerId && !knownPeersRef.current.has(presence.peerId)) {
+              console.log("🆕 Discovered peer:", presence.peerId);
+              knownPeersRef.current.add(presence.peerId);
+              
+              // Connect to discovered peer
+              setTimeout(() => {
+                connectToPeer(presence.peerId);
+              }, 500);
+            }
+          }
+        });
+      })
+      .on("presence", { event: "join" }, ({ key, newPresences }) => {
+        console.log("➡️ Peer joined:", key, newPresences);
+        if (newPresences && newPresences.length > 0) {
+          const presence = newPresences[0] as unknown as RoomPresence;
+          if (presence.peerId !== peerId && !knownPeersRef.current.has(presence.peerId)) {
+            knownPeersRef.current.add(presence.peerId);
+            
+            setChatMessages((prev) => [
+              ...prev,
+              {
+                id: Date.now().toString(),
+                sender: "system",
+                senderName: "System",
+                content: `${presence.displayName} joined the class`,
+                timestamp: new Date(),
+                type: "system",
+              },
+            ]);
+            
+            // Connect to the new peer
+            setTimeout(() => {
+              connectToPeer(presence.peerId);
+            }, 500);
+          }
+        }
+      })
+      .on("presence", { event: "leave" }, ({ key, leftPresences }) => {
+        console.log("⬅️ Peer left:", key, leftPresences);
+        if (leftPresences && leftPresences.length > 0) {
+          const presence = leftPresences[0] as unknown as RoomPresence;
+          if (presence.peerId !== peerId) {
+            removeParticipant(presence.peerId);
+            
+            setChatMessages((prev) => [
+              ...prev,
+              {
+                id: Date.now().toString(),
+                sender: "system",
+                senderName: "System",
+                content: `${presence.displayName} left the class`,
+                timestamp: new Date(),
+                type: "system",
+              },
+            ]);
+          }
+        }
+      })
+      .subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          console.log("✅ Room presence subscribed, tracking...");
+          await channel.track({
+            peerId,
+            displayName,
+            isHost,
+            joinedAt: Date.now(),
+          } as RoomPresence);
+        }
+      });
+
+    roomChannelRef.current = channel;
+    return channel;
+  }, [roomId, displayName, isHost, connectToPeer, removeParticipant]);
+
+  // Initialize peer connection and room
   const initialize = useCallback(async () => {
     try {
       setIsConnecting(true);
@@ -459,9 +551,12 @@ export const useWebRTC = ({
       // Get media first
       const stream = await initializeMedia();
       
-      // Create peer with PeerJS cloud
-      const peerId = isHost ? `${roomId}-host` : generatePeerId();
-      console.log("Creating peer with ID:", peerId);
+      // Generate unique peer ID
+      const uniqueId = Math.random().toString(36).substring(2, 10);
+      const peerId = isHost ? `${roomId}-host-${uniqueId}` : `${roomId}-guest-${uniqueId}`;
+      myPeerIdRef.current = peerId;
+      
+      console.log("🆔 Creating peer with ID:", peerId);
       
       const newPeer = new Peer(peerId, {
         debug: 2,
@@ -477,75 +572,46 @@ export const useWebRTC = ({
         },
       });
 
+      peerRef.current = newPeer;
+
       newPeer.on("open", (id) => {
-        console.log("Peer connected with ID:", id);
+        console.log("✅ Peer OPEN with ID:", id);
         setPeer(newPeer);
         setIsConnected(true);
         setIsConnecting(false);
         
-        // If not host, connect to host
-        if (!isHost) {
-          const hostPeerId = getHostPeerId();
-          setTimeout(() => connectToPeer(hostPeerId), 500);
-        }
+        // Setup room presence after peer is ready
+        setupRoomPresence(id);
         
         setChatMessages([{
           id: Date.now().toString(),
           sender: "system",
           senderName: "System",
-          content: isHost ? "You started the class. Share the Room ID with students." : "You joined the class.",
+          content: isHost ? "You started the class. Waiting for participants..." : "You joined the class.",
           timestamp: new Date(),
           type: "system",
         }]);
       });
 
       newPeer.on("call", (call) => {
+        console.log("📞 Incoming call event from:", call.peer);
         handleIncomingCall(call);
-        
-        // If host, share peer list with new participant so they can connect to others
-        if (isHost) {
-          setTimeout(() => {
-            const peerList = Array.from(mediaConnectionsRef.current.keys());
-            const dataConn = dataConnectionsRef.current.get(call.peer);
-            if (dataConn && dataConn.open) {
-              dataConn.send({
-                type: "peer-list",
-                data: peerList.filter((p) => p !== call.peer),
-                sender: newPeer.id,
-                senderName: displayName,
-              });
-            }
-          }, 1000);
-        }
       });
 
       newPeer.on("connection", (conn) => {
-        handleDataConnection(conn);
-        
-        setChatMessages((prev) => [
-          ...prev,
-          {
-            id: Date.now().toString(),
-            sender: "system",
-            senderName: "System",
-            content: `A participant is joining...`,
-            timestamp: new Date(),
-            type: "system",
-          },
-        ]);
+        console.log("📡 Incoming data connection from:", conn.peer);
+        setupDataConnection(conn);
       });
 
       newPeer.on("error", (err) => {
-        console.error("Peer error:", err);
+        console.error("❌ Peer error:", err.type, err.message);
         
         if (err.type === "unavailable-id") {
-          if (isHost) {
-            setError("A class is already running with this Room ID. Please use a different ID.");
-          } else {
-            setError("Could not connect. The class may not have started yet.");
-          }
+          // Retry with different ID
+          setError("Connection conflict. Please try again.");
         } else if (err.type === "peer-unavailable") {
-          setError("The host is not available. Please check the Room ID and try again.");
+          // Don't treat as fatal - peer might join later
+          console.warn("Peer unavailable, will retry on presence update");
         } else {
           setError(`Connection error: ${err.message}`);
         }
@@ -554,23 +620,28 @@ export const useWebRTC = ({
       });
 
       newPeer.on("disconnected", () => {
-        console.log("Peer disconnected");
+        console.log("⚠️ Peer disconnected, attempting reconnect...");
         setIsConnected(false);
         
-        // Try to reconnect
         if (!newPeer.destroyed) {
-          setTimeout(() => newPeer.reconnect(), 1000);
+          setTimeout(() => {
+            try {
+              newPeer.reconnect();
+            } catch (e) {
+              console.error("Reconnect failed:", e);
+            }
+          }, 2000);
         }
       });
 
       return newPeer;
     } catch (err: any) {
-      console.error("Initialization error:", err);
+      console.error("❌ Initialization error:", err);
       setError(err.message || "Failed to initialize");
       setIsConnecting(false);
       throw err;
     }
-  }, [roomId, displayName, isHost, generatePeerId, getHostPeerId, initializeMedia, handleIncomingCall, handleDataConnection, connectToPeer]);
+  }, [roomId, displayName, isHost, initializeMedia, setupRoomPresence, handleIncomingCall, setupDataConnection]);
 
   // Toggle audio
   const toggleAudio = useCallback(() => {
@@ -619,7 +690,6 @@ export const useWebRTC = ({
         }
       });
       
-      // Handle when user stops sharing via browser UI
       videoTrack.onended = () => {
         stopScreenShare();
       };
@@ -639,7 +709,6 @@ export const useWebRTC = ({
       setScreenStream(null);
       setIsScreenSharing(false);
       
-      // Restore camera video track
       if (localStreamRef.current) {
         const videoTrack = localStreamRef.current.getVideoTracks()[0];
         mediaConnectionsRef.current.forEach((call) => {
@@ -661,14 +730,14 @@ export const useWebRTC = ({
       ...prev,
       {
         id: Date.now().toString(),
-        sender: peer?.id || "me",
+        sender: myPeerIdRef.current || "me",
         senderName: displayName,
         content,
         timestamp: new Date(),
         type: "text",
       },
     ]);
-  }, [broadcast, peer?.id, displayName]);
+  }, [broadcast, displayName]);
 
   // Toggle hand raised
   const toggleHandRaised = useCallback(() => {
@@ -680,14 +749,14 @@ export const useWebRTC = ({
       ...prev,
       {
         id: Date.now().toString(),
-        sender: peer?.id || "me",
+        sender: myPeerIdRef.current || "me",
         senderName: displayName,
         content: `You ${newState ? "raised" : "lowered"} your hand`,
         timestamp: new Date(),
         type: "system",
       },
     ]);
-  }, [handRaised, broadcast, peer?.id, displayName]);
+  }, [handRaised, broadcast, displayName]);
 
   // Mute all participants (host only)
   const muteAllParticipants = useCallback(() => {
@@ -708,7 +777,7 @@ export const useWebRTC = ({
 
   // End session
   const endSession = useCallback(() => {
-    console.log("Ending session...");
+    console.log("🛑 Ending session...");
     
     // Clear connection quality monitoring
     if (connectionQualityIntervalRef.current) {
@@ -716,34 +785,50 @@ export const useWebRTC = ({
       connectionQualityIntervalRef.current = null;
     }
     
+    // Unsubscribe from room presence
+    if (roomChannelRef.current) {
+      supabase.removeChannel(roomChannelRef.current);
+      roomChannelRef.current = null;
+    }
+    
     // Stop all tracks
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach((track) => track.stop());
+      localStreamRef.current = null;
     }
     if (screenStreamRef.current) {
       screenStreamRef.current.getTracks().forEach((track) => track.stop());
+      screenStreamRef.current = null;
     }
     
     // Close all connections
     mediaConnectionsRef.current.forEach((call) => call.close());
     dataConnectionsRef.current.forEach((conn) => conn.close());
+    mediaConnectionsRef.current.clear();
+    dataConnectionsRef.current.clear();
+    
+    // Clear tracking
+    knownPeersRef.current.clear();
+    connectingPeersRef.current.clear();
     
     // Destroy peer
-    if (peer && !peer.destroyed) {
-      peer.destroy();
+    const currentPeer = peerRef.current;
+    if (currentPeer && !currentPeer.destroyed) {
+      currentPeer.destroy();
     }
     
+    peerRef.current = null;
+    myPeerIdRef.current = null;
     setLocalStream(null);
     setScreenStream(null);
     setParticipants(new Map());
     setIsConnected(false);
     setPeer(null);
-  }, [peer]);
+  }, []);
 
   // Start connection quality monitoring when connected
   useEffect(() => {
     if (isConnected && participants.size > 0) {
-      // Update quality every 5 seconds
       connectionQualityIntervalRef.current = setInterval(() => {
         updateConnectionQuality();
       }, 5000);
@@ -781,7 +866,7 @@ export const useWebRTC = ({
     localStream,
     screenStream,
     participants: Array.from(participants.values()),
-    participantCount: participants.size + 1, // Include self
+    participantCount: participants.size + 1,
     chatMessages,
     whiteboardActions,
     annotationActions,
@@ -792,7 +877,7 @@ export const useWebRTC = ({
     videoEnabled,
     isScreenSharing,
     handRaised,
-    peerId: peer?.id || null,
+    peerId: myPeerIdRef.current,
     roomId,
     
     // Actions
