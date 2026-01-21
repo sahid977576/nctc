@@ -26,7 +26,7 @@ declare global {
 const generateSecureRoomName = (liveClassId: string): string => {
   // Create a secure, non-guessable room name using the class ID
   const hash = btoa(liveClassId).replace(/[^a-zA-Z0-9]/g, '').substring(0, 16);
-  return `NCTC_${hash}_${Date.now().toString(36)}`;
+  return `NCTC_${hash}`;
 };
 
 const JitsiMeeting = ({
@@ -48,13 +48,45 @@ const JitsiMeeting = ({
   const [participantCount, setParticipantCount] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
+  const initializingRef = useRef(false);
+  const recordingStateRef = useRef(false);
+
+  // Store callbacks in refs to avoid dependency issues
+  const onLeaveRef = useRef(onLeave);
+  const onParticipantJoinedRef = useRef(onParticipantJoined);
+  const onParticipantLeftRef = useRef(onParticipantLeft);
+  const onRecordingStartedRef = useRef(onRecordingStarted);
+  const onRecordingStoppedRef = useRef(onRecordingStopped);
+
+  // Update refs when callbacks change
+  useEffect(() => {
+    onLeaveRef.current = onLeave;
+    onParticipantJoinedRef.current = onParticipantJoined;
+    onParticipantLeftRef.current = onParticipantLeft;
+    onRecordingStartedRef.current = onRecordingStarted;
+    onRecordingStoppedRef.current = onRecordingStopped;
+  }, [onLeave, onParticipantJoined, onParticipantLeft, onRecordingStarted, onRecordingStopped]);
 
   useEffect(() => {
+    // Prevent double initialization
+    if (initializingRef.current || apiRef.current) {
+      return;
+    }
+    initializingRef.current = true;
+
     // Load Jitsi Meet API script
-    const loadJitsiScript = () => {
-      return new Promise<void>((resolve, reject) => {
+    const loadJitsiScript = (): Promise<void> => {
+      return new Promise((resolve, reject) => {
         if (window.JitsiMeetExternalAPI) {
           resolve();
+          return;
+        }
+
+        // Check if script is already being loaded
+        const existingScript = document.querySelector('script[src="https://meet.jit.si/external_api.js"]');
+        if (existingScript) {
+          existingScript.addEventListener('load', () => resolve());
+          existingScript.addEventListener('error', () => reject(new Error("Failed to load Jitsi API")));
           return;
         }
 
@@ -71,8 +103,12 @@ const JitsiMeeting = ({
       try {
         await loadJitsiScript();
         
-        if (!jitsiContainerRef.current || !window.JitsiMeetExternalAPI) {
-          throw new Error("Container or API not available");
+        if (!jitsiContainerRef.current) {
+          throw new Error("Container not available");
+        }
+
+        if (!window.JitsiMeetExternalAPI) {
+          throw new Error("Jitsi API not loaded");
         }
 
         // Jitsi configuration
@@ -93,59 +129,47 @@ const JitsiMeeting = ({
             enableWelcomePage: false,
             enableClosePage: false,
             disableModeratorIndicator: false,
-            // Whiteboard configuration
-            whiteboard: {
-              enabled: true,
-              collabServerBaseUrl: 'https://excalidraw-backend.meet.jit.si',
-            },
-            // Toolbar configuration
+            // Enable simple toolbar
             toolbarButtons: [
               'camera',
               'chat',
-              'closedcaptions',
               'desktop',
-              'download',
-              'embedmeeting',
-              'etherpad',
-              'feedback',
-              'filmstrip',
               'fullscreen',
               'hangup',
-              'help',
-              'highlight',
-              'invite',
-              'linktosalesforce',
-              'livestreaming',
               'microphone',
-              'noisesuppression',
               'participants-pane',
-              'profile',
               'raisehand',
-              'recording',
-              'security',
-              'select-background',
               'settings',
-              'shareaudio',
-              'sharedvideo',
-              'shortcuts',
-              'stats',
               'tileview',
               'toggle-camera',
               'videoquality',
-              'whiteboard',
+              ...(isHost ? ['recording', 'mute-everyone', 'security'] : []),
             ],
-            // Only host can enable lobby, kick users, etc.
-            enableLobby: isHost,
-            // Disable some features for students
+            // Disable features that cause issues
+            enableLobby: false,
+            enableInsecureRoomNameWarning: false,
+            hideConferenceSubject: false,
+            hideConferenceTimer: false,
+            // Recording settings - only notify once
+            fileRecordingsEnabled: isHost,
+            liveStreamingEnabled: isHost,
+            // Disable auto-kick for inactive users
+            enableAutomaticUrlCopy: false,
+            // Reduce complexity
+            disablePolls: true,
+            disableReactions: false,
+            disableSelfView: false,
+            // Non-host restrictions
             ...(isHost ? {} : {
               remoteVideoMenu: {
                 disableKick: true,
                 disableGrantModerator: true,
+                disablePrivateChat: false,
               },
             }),
           },
           interfaceConfigOverwrite: {
-            DISABLE_JOIN_LEAVE_NOTIFICATIONS: false,
+            DISABLE_JOIN_LEAVE_NOTIFICATIONS: true,
             SHOW_JITSI_WATERMARK: false,
             SHOW_WATERMARK_FOR_GUESTS: false,
             SHOW_BRAND_WATERMARK: false,
@@ -153,77 +177,92 @@ const JitsiMeeting = ({
             SHOW_POWERED_BY: false,
             SHOW_PROMOTIONAL_CLOSE_PAGE: false,
             MOBILE_APP_PROMO: false,
-            TOOLBAR_BUTTONS: [
-              'microphone', 'camera', 'desktop', 'chat',
-              'raisehand', 'tileview', 'fullscreen', 'hangup',
-              'whiteboard', 'participants-pane',
-            ],
-            SETTINGS_SECTIONS: ['devices', 'language', 'moderator', 'profile'],
+            SETTINGS_SECTIONS: ['devices', 'language', 'profile'],
             VIDEO_LAYOUT_FIT: 'both',
             FILM_STRIP_MAX_HEIGHT: 120,
             TILE_VIEW_MAX_COLUMNS: 5,
-            // Subject/title display
             DISPLAY_WELCOME_PAGE_CONTENT: false,
             DEFAULT_BACKGROUND: '#1a1a2e',
+            TOOLBAR_ALWAYS_VISIBLE: false,
+            INITIAL_TOOLBAR_TIMEOUT: 4000,
+            TOOLBAR_TIMEOUT: 4000,
           },
           lang: 'en',
         };
 
         // Create the Jitsi Meet instance
-        apiRef.current = new window.JitsiMeetExternalAPI("meet.jit.si", options);
+        const api = new window.JitsiMeetExternalAPI("meet.jit.si", options);
+        apiRef.current = api;
 
         // Set up event listeners
-        apiRef.current.addListener("videoConferenceJoined", () => {
+        api.addListener("videoConferenceJoined", () => {
+          console.log("Jitsi: Conference joined successfully");
           setIsLoading(false);
           // Set subject/title
           if (classTitle) {
-            apiRef.current.executeCommand('subject', classTitle);
-          }
-          // If host, grant moderator privileges
-          if (isHost) {
-            // Host starts with more permissions
+            api.executeCommand('subject', classTitle);
           }
         });
 
-        apiRef.current.addListener("videoConferenceLeft", () => {
-          onLeave?.();
+        api.addListener("videoConferenceLeft", () => {
+          console.log("Jitsi: Conference left");
+          onLeaveRef.current?.();
         });
 
-        apiRef.current.addListener("participantJoined", (participant: any) => {
+        api.addListener("participantJoined", (participant: any) => {
           setParticipantCount((prev) => prev + 1);
-          onParticipantJoined?.(participant);
+          onParticipantJoinedRef.current?.(participant);
         });
 
-        apiRef.current.addListener("participantLeft", (participant: any) => {
+        api.addListener("participantLeft", (participant: any) => {
           setParticipantCount((prev) => Math.max(1, prev - 1));
-          onParticipantLeft?.(participant);
+          onParticipantLeftRef.current?.(participant);
         });
 
-        apiRef.current.addListener("readyToClose", () => {
-          onLeave?.();
+        api.addListener("readyToClose", () => {
+          console.log("Jitsi: Ready to close");
+          onLeaveRef.current?.();
         });
 
-        // Get initial participant count
-        apiRef.current.addListener("participantRoleChanged", () => {
-          const participants = apiRef.current.getParticipantsInfo();
-          setParticipantCount(participants.length);
-        });
-
-        // Recording events (for hosts with Dropbox/YouTube integration)
-        apiRef.current.addListener("recordingStatusChanged", (status: any) => {
-          if (status.on) {
-            setIsRecording(true);
-            onRecordingStarted?.();
-          } else {
-            setIsRecording(false);
-            onRecordingStopped?.(status.link);
+        // Get initial participant count after a delay
+        setTimeout(() => {
+          if (apiRef.current) {
+            try {
+              const participants = apiRef.current.getParticipantsInfo();
+              if (participants && participants.length > 0) {
+                setParticipantCount(participants.length);
+              }
+            } catch (e) {
+              console.log("Could not get participant count");
+            }
           }
+        }, 2000);
+
+        // Recording events - with debounce to prevent cycling
+        api.addListener("recordingStatusChanged", (status: any) => {
+          const newState = !!status.on;
+          // Only trigger if state actually changed
+          if (recordingStateRef.current !== newState) {
+            recordingStateRef.current = newState;
+            setIsRecording(newState);
+            if (newState) {
+              onRecordingStartedRef.current?.();
+            } else {
+              onRecordingStoppedRef.current?.(status.link);
+            }
+          }
+        });
+
+        // Handle errors
+        api.addListener("errorOccurred", (error: any) => {
+          console.error("Jitsi error:", error);
         });
 
       } catch (err: any) {
         console.error("Failed to initialize Jitsi:", err);
         setError(err.message || "Failed to load video conference");
         setIsLoading(false);
+        initializingRef.current = false;
       }
     };
 
@@ -231,19 +270,24 @@ const JitsiMeeting = ({
 
     return () => {
       if (apiRef.current) {
-        apiRef.current.dispose();
+        try {
+          apiRef.current.dispose();
+        } catch (e) {
+          console.log("Error disposing Jitsi API");
+        }
         apiRef.current = null;
       }
+      initializingRef.current = false;
     };
-  }, [roomName, displayName, email, isHost, classTitle, onLeave, onParticipantJoined, onParticipantLeft, onRecordingStarted, onRecordingStopped]);
+  }, [roomName, displayName, email, isHost, classTitle]);
 
-  const handleLeave = () => {
+  const handleLeave = useCallback(() => {
     if (apiRef.current) {
       apiRef.current.executeCommand("hangup");
     }
-  };
+  }, []);
 
-  const toggleFullscreen = () => {
+  const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
       jitsiContainerRef.current?.parentElement?.requestFullscreen();
       setIsFullscreen(true);
@@ -251,7 +295,7 @@ const JitsiMeeting = ({
       document.exitFullscreen();
       setIsFullscreen(false);
     }
-  };
+  }, []);
 
   // Listen for fullscreen changes
   useEffect(() => {
