@@ -1,0 +1,104 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Link } from "react-router-dom";
+import Navbar from "@/components/landing/Navbar";
+import Footer from "@/components/landing/Footer";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { BookOpen, Clock, IndianRupee } from "lucide-react";
+
+const Courses = () => {
+  const { data: courses = [], isLoading } = useQuery({
+    queryKey: ["public-courses"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("courses")
+        .select("*, profiles:teacher_id(full_name)")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false });
+      
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
+  return (
+    <div className="min-h-screen flex flex-col bg-background">
+      <Navbar />
+      
+      <main className="flex-1 container mx-auto px-4 py-12">
+        <div className="text-center mb-12">
+          <h1 className="text-4xl font-bold mb-4">Our Courses</h1>
+          <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
+            Explore our comprehensive range of computer training courses designed to help you succeed in the digital world.
+          </p>
+        </div>
+
+        {isLoading ? (
+          <div className="flex justify-center py-12">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary" />
+          </div>
+        ) : courses.length === 0 ? (
+          <div className="text-center py-12">
+            <BookOpen className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
+            <h3 className="text-xl font-semibold mb-2">No Courses Available</h3>
+            <p className="text-muted-foreground">Check back soon for new courses!</p>
+          </div>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {courses.map((course: any) => (
+              <Card key={course.id} className="flex flex-col hover:shadow-lg transition-shadow">
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-2">
+                    <CardTitle className="text-xl line-clamp-2">{course.title}</CardTitle>
+                    {course.offer_price && course.offer_price < course.price && (
+                      <Badge variant="destructive" className="shrink-0">Sale</Badge>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent className="flex-1">
+                  <p className="text-muted-foreground line-clamp-3 mb-4">
+                    {course.description || "Learn essential skills with this comprehensive course."}
+                  </p>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Clock className="w-4 h-4" />
+                      <span>{course.duration_months} {course.duration_months === 1 ? "Month" : "Months"}</span>
+                    </div>
+                    {course.profiles?.full_name && (
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <BookOpen className="w-4 h-4" />
+                        <span>By {course.profiles.full_name}</span>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+                <CardFooter className="flex items-center justify-between border-t pt-4">
+                  <div className="flex items-center gap-2">
+                    <IndianRupee className="w-4 h-4" />
+                    {course.offer_price && course.offer_price < course.price ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg font-bold">{course.offer_price.toLocaleString()}</span>
+                        <span className="text-sm text-muted-foreground line-through">₹{course.price.toLocaleString()}</span>
+                      </div>
+                    ) : (
+                      <span className="text-lg font-bold">{course.price.toLocaleString()}</span>
+                    )}
+                  </div>
+                  <Button asChild>
+                    <Link to={`/register?course=${course.id}`}>Enroll Now</Link>
+                  </Button>
+                </CardFooter>
+              </Card>
+            ))}
+          </div>
+        )}
+      </main>
+
+      <Footer />
+    </div>
+  );
+};
+
+export default Courses;

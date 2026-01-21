@@ -55,6 +55,7 @@ import VerifyCertificate from "./pages/VerifyCertificate";
 import VerifyMarksheet from "./pages/VerifyMarksheet";
 import VerifyStudent from "./pages/VerifyStudent";
 import Verify from "./pages/Verify";
+import Courses from "./pages/Courses";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -76,8 +77,8 @@ const App = () => (
             <Route path="/verify-certificate" element={<VerifyCertificate />} />
             <Route path="/verify-marksheet" element={<VerifyMarksheet />} />
             <Route path="/verify-student" element={<VerifyStudent />} />
-            {/* Redirect /courses to /student/courses */}
-            <Route path="/courses" element={<Navigate to="/student/courses" replace />} />
+            {/* Public courses page */}
+            <Route path="/courses" element={<Courses />} />
             {/* Admin Routes */}
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/students" element={<AdminStudents />} />
