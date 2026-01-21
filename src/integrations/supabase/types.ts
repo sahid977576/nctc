@@ -752,6 +752,107 @@ export type Database = {
           },
         ]
       }
+      meeting_participants: {
+        Row: {
+          audio_enabled: boolean
+          display_name: string
+          hand_raised: boolean
+          id: string
+          is_connected: boolean
+          is_screen_sharing: boolean
+          joined_at: string
+          last_seen_at: string
+          peer_id: string
+          profile_id: string | null
+          role: string
+          room_id: string
+          user_id: string
+          video_enabled: boolean
+        }
+        Insert: {
+          audio_enabled?: boolean
+          display_name: string
+          hand_raised?: boolean
+          id?: string
+          is_connected?: boolean
+          is_screen_sharing?: boolean
+          joined_at?: string
+          last_seen_at?: string
+          peer_id: string
+          profile_id?: string | null
+          role?: string
+          room_id: string
+          user_id: string
+          video_enabled?: boolean
+        }
+        Update: {
+          audio_enabled?: boolean
+          display_name?: string
+          hand_raised?: boolean
+          id?: string
+          is_connected?: boolean
+          is_screen_sharing?: boolean
+          joined_at?: string
+          last_seen_at?: string
+          peer_id?: string
+          profile_id?: string | null
+          role?: string
+          room_id?: string
+          user_id?: string
+          video_enabled?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_participants_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_participants_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_rooms: {
+        Row: {
+          created_at: string
+          host_id: string
+          id: string
+          is_active: boolean
+          live_class_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          host_id: string
+          id: string
+          is_active?: boolean
+          live_class_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          host_id?: string
+          id?: string
+          is_active?: boolean
+          live_class_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_rooms_live_class_id_fkey"
+            columns: ["live_class_id"]
+            isOneToOne: false
+            referencedRelation: "live_classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       modules: {
         Row: {
           course_id: string
