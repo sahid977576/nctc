@@ -73,72 +73,100 @@ const JitsiMeeting = ({
     setIsLoading(true);
     setLoadingTimeout(false);
     initializingRef.current = false;
+    
     if (apiRef.current) {
       try {
         apiRef.current.dispose();
       } catch (e) {}
       apiRef.current = null;
     }
-    // Force re-mount by changing key in parent or reload
-    window.location.reload();
+    
+    // Clear container and re-initialize
+    if (jitsiContainerRef.current) {
+      jitsiContainerRef.current.innerHTML = '';
+    }
+    
+    // Small delay then re-trigger useEffect
+    setTimeout(() => {
+      initializingRef.current = false;
+      setError(null);
+    }, 100);
   }, []);
 
   useEffect(() => {
-    if (initializingRef.current || apiRef.current) {
+    // Only skip if we already have an active API instance
+    if (apiRef.current) {
+      return;
+    }
+    
+    // Prevent double initialization
+    if (initializingRef.current) {
       return;
     }
     initializingRef.current = true;
 
-    // Set loading timeout - show retry button after 30 seconds (increased from 15)
+    // Set loading timeout - show retry button after 45 seconds for slow connections
     timeoutRef.current = setTimeout(() => {
-      if (isLoading) {
+      if (isLoading && !apiRef.current) {
         setLoadingTimeout(true);
       }
-    }, 30000);
+    }, 45000);
 
     const loadJitsiScript = (): Promise<void> => {
       return new Promise((resolve, reject) => {
+        // If API already available, resolve immediately
         if (window.JitsiMeetExternalAPI) {
           resolve();
           return;
         }
 
+        // Check for existing script
         const existingScript = document.querySelector('script[src="https://meet.jit.si/external_api.js"]');
+        
         if (existingScript) {
-          if (window.JitsiMeetExternalAPI) {
-            resolve();
-            return;
-          }
+          // Script exists, wait for it to load
+          let attempts = 0;
+          const maxAttempts = 100; // 10 seconds max
           const checkLoaded = setInterval(() => {
+            attempts++;
             if (window.JitsiMeetExternalAPI) {
               clearInterval(checkLoaded);
               resolve();
+            } else if (attempts >= maxAttempts) {
+              clearInterval(checkLoaded);
+              // Remove failed script and try again
+              existingScript.remove();
+              loadFreshScript();
             }
           }, 100);
-          setTimeout(() => {
-            clearInterval(checkLoaded);
-            if (!window.JitsiMeetExternalAPI) {
-              reject(new Error("Jitsi API load timeout"));
-            }
-          }, 10000);
           return;
         }
 
-        const script = document.createElement("script");
-        script.src = "https://meet.jit.si/external_api.js";
-        script.async = true;
-        script.onload = () => {
-          // Wait a moment for API to initialize
-          setTimeout(() => {
-            if (window.JitsiMeetExternalAPI) {
-              resolve();
-            } else {
-              reject(new Error("Jitsi API not available after load"));
-            }
-          }, 500);
-        };
-        script.onerror = () => reject(new Error("Failed to load Jitsi API"));
-        document.head.appendChild(script);
+        loadFreshScript();
+        
+        function loadFreshScript() {
+          const script = document.createElement("script");
+          script.src = "https://meet.jit.si/external_api.js";
+          script.async = true;
+          
+          script.onload = () => {
+            // Give API time to initialize
+            let checkCount = 0;
+            const checkInterval = setInterval(() => {
+              checkCount++;
+              if (window.JitsiMeetExternalAPI) {
+                clearInterval(checkInterval);
+                resolve();
+              } else if (checkCount > 20) { // 2 seconds max
+                clearInterval(checkInterval);
+                reject(new Error("Jitsi API not available after load"));
+              }
+            }, 100);
+          };
+          
+          script.onerror = () => reject(new Error("Failed to load Jitsi API - check internet connection"));
+          document.head.appendChild(script);
+        }
       });
     };
 
@@ -315,7 +343,7 @@ const JitsiMeeting = ({
       }
       initializingRef.current = false;
     };
-  }, [roomName, displayName, email, isHost, classTitle]);
+  }, [roomName, displayName, email, isHost, classTitle, error]);
 
   const handleLeave = useCallback(() => {
     if (apiRef.current) {
