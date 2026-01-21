@@ -386,11 +386,16 @@ export const useSyncedMeeting = ({
   }, [meetingState.leaveMeeting, webrtc.endSession, onLeave]);
 
   // Get combined participant list - DB is source of truth for roles/state
+  // WebRTC provides streams for each participant
   const getCombinedParticipants = useCallback((): Participant[] => {
     // Start with DB participants (source of truth for who is online)
     const combined: Participant[] = meetingState.participants.map(dbP => {
-      // Find matching WebRTC participant for the stream
+      // Find matching WebRTC participant for the stream by peer_id
       const webrtcP = webrtc.participants.find(p => p.peerId === dbP.peer_id);
+      
+      if (!webrtcP?.stream) {
+        console.log("⚠️ [Sync] No WebRTC stream for DB participant:", dbP.display_name, "peer_id:", dbP.peer_id);
+      }
 
       return {
         peerId: dbP.peer_id,
@@ -403,6 +408,25 @@ export const useSyncedMeeting = ({
         stream: webrtcP?.stream || null,
         connectionQuality: webrtcP?.connectionQuality || "good",
       };
+    });
+
+    // Also check if there are WebRTC participants that aren't in DB yet
+    // This can happen during the brief period between WebRTC connection and DB record creation
+    webrtc.participants.forEach(webrtcP => {
+      const inDb = meetingState.participants.some(dbP => dbP.peer_id === webrtcP.peerId);
+      if (!inDb && webrtcP.stream) {
+        console.log("📹 [Sync] WebRTC participant not yet in DB, adding:", webrtcP.peerId);
+        combined.push({
+          peerId: webrtcP.peerId,
+          displayName: webrtcP.displayName,
+          audioEnabled: webrtcP.audioEnabled,
+          videoEnabled: webrtcP.videoEnabled,
+          role: webrtcP.role,
+          isScreenShare: webrtcP.isScreenShare || false,
+          stream: webrtcP.stream,
+          connectionQuality: webrtcP.connectionQuality || "good",
+        });
+      }
     });
 
     return combined;
