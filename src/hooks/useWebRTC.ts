@@ -31,6 +31,14 @@ export interface WhiteboardAction {
   sender?: string;
 }
 
+export interface AnnotationAction {
+  type: "pencil" | "eraser" | "line" | "rectangle" | "circle" | "arrow";
+  points: { x: number; y: number }[];
+  color: string;
+  size: number;
+  sender?: string;
+}
+
 interface UseWebRTCProps {
   roomId: string;
   displayName: string;
@@ -52,6 +60,7 @@ export const useWebRTC = ({
   const [participants, setParticipants] = useState<Map<string, Participant>>(new Map());
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [whiteboardActions, setWhiteboardActions] = useState<WhiteboardAction[]>([]);
+  const [annotationActions, setAnnotationActions] = useState<AnnotationAction[]>([]);
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -277,6 +286,10 @@ export const useWebRTC = ({
         // Received whiteboard action from another participant
         const action: WhiteboardAction = { ...message.data, sender: message.sender };
         setWhiteboardActions((prev) => [...prev, action]);
+      } else if (message.type === "annotation") {
+        // Received screen annotation action from another participant
+        const action: AnnotationAction = { ...message.data, sender: message.sender };
+        setAnnotationActions((prev) => [...prev, action]);
       }
     });
 
@@ -758,6 +771,11 @@ export const useWebRTC = ({
     broadcast("whiteboard", action);
   }, [broadcast]);
 
+  // Send annotation action to all participants
+  const sendAnnotationAction = useCallback((action: AnnotationAction) => {
+    broadcast("annotation", action);
+  }, [broadcast]);
+
   return {
     // State
     localStream,
@@ -766,6 +784,7 @@ export const useWebRTC = ({
     participantCount: participants.size + 1, // Include self
     chatMessages,
     whiteboardActions,
+    annotationActions,
     isConnected,
     isConnecting,
     error,
@@ -784,6 +803,7 @@ export const useWebRTC = ({
     stopScreenShare,
     sendMessage,
     sendWhiteboardAction,
+    sendAnnotationAction,
     toggleHandRaised,
     muteAllParticipants,
     endSession,

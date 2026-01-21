@@ -53,6 +53,7 @@ const WebRTCMeeting = ({
     participantCount,
     chatMessages,
     whiteboardActions,
+    annotationActions,
     isConnected,
     isConnecting,
     error,
@@ -68,6 +69,7 @@ const WebRTCMeeting = ({
     stopScreenShare,
     sendMessage,
     sendWhiteboardAction,
+    sendAnnotationAction,
     toggleHandRaised,
     muteAllParticipants,
     endSession,
@@ -309,6 +311,8 @@ const WebRTCMeeting = ({
               isLocalHost={isHost}
               localHandRaised={handRaised}
               screenShareStream={screenStream}
+              onAnnotationAction={sendAnnotationAction}
+              remoteAnnotations={annotationActions}
             />
           ) : (
             <Whiteboard 

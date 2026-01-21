@@ -1,7 +1,10 @@
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
-import { Mic, MicOff, Video, VideoOff, Hand, User, Wifi, WifiLow, WifiOff } from "lucide-react";
+import { Mic, MicOff, Video, VideoOff, Hand, User, Wifi, WifiLow, WifiOff, PenTool } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Participant } from "@/hooks/useWebRTC";
+import ScreenAnnotationOverlay, { AnnotationAction } from "./ScreenAnnotationOverlay";
 
 export type ConnectionQuality = "good" | "medium" | "poor" | "disconnected";
 
@@ -154,6 +157,8 @@ interface VideoGridProps {
   isLocalHost?: boolean;
   localHandRaised?: boolean;
   screenShareStream?: MediaStream | null;
+  onAnnotationAction?: (action: AnnotationAction) => void;
+  remoteAnnotations?: AnnotationAction[];
 }
 
 const VideoGrid = ({
@@ -165,9 +170,16 @@ const VideoGrid = ({
   isLocalHost = false,
   localHandRaised = false,
   screenShareStream,
+  onAnnotationAction,
+  remoteAnnotations = [],
 }: VideoGridProps) => {
+  const [isAnnotationEnabled, setIsAnnotationEnabled] = useState(false);
   const totalParticipants = participants.length + 1; // Include local user
-  
+
+  const toggleAnnotation = useCallback(() => {
+    setIsAnnotationEnabled((prev) => !prev);
+  }, []);
+
   // Calculate grid layout
   const getGridClass = () => {
     if (screenShareStream) {
@@ -181,25 +193,56 @@ const VideoGrid = ({
   };
 
   return (
-    <div className="w-full h-full p-4 overflow-auto">
-      {screenShareStream && (
-        <div className="mb-4">
-          <div className="relative rounded-lg overflow-hidden bg-muted aspect-video max-h-[60vh]">
-            <video
-              autoPlay
-              playsInline
-              muted
-              ref={(el) => {
-                if (el) el.srcObject = screenShareStream;
-              }}
-              className="w-full h-full object-contain"
-            />
-            <div className="absolute bottom-2 left-2 bg-background/80 px-2 py-1 rounded text-foreground text-sm">
-              Screen Share
+    <TooltipProvider>
+      <div className="w-full h-full p-4 overflow-auto">
+        {screenShareStream && (
+          <div className="mb-4">
+            <div className="relative rounded-lg overflow-hidden bg-muted aspect-video max-h-[60vh]">
+              <video
+                autoPlay
+                playsInline
+                muted
+                ref={(el) => {
+                  if (el) el.srcObject = screenShareStream;
+                }}
+                className="w-full h-full object-contain"
+              />
+              
+              {/* Annotation overlay */}
+              <ScreenAnnotationOverlay
+                isEnabled={isAnnotationEnabled}
+                onToggle={toggleAnnotation}
+                onAnnotationAction={onAnnotationAction}
+                remoteAnnotations={remoteAnnotations}
+              />
+              
+              {/* Bottom controls */}
+              <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between">
+                <div className="bg-background/80 px-2 py-1 rounded text-foreground text-sm">
+                  Screen Share
+                </div>
+                
+                {/* Annotation toggle button */}
+                {!isAnnotationEnabled && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="gap-2"
+                        onClick={toggleAnnotation}
+                      >
+                        <PenTool className="h-4 w-4" />
+                        Annotate
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Draw on screen share</TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
       
       <div className={cn("grid gap-4", getGridClass())}>
         {/* Local video tile */}
@@ -226,7 +269,8 @@ const VideoGrid = ({
           />
         ))}
       </div>
-    </div>
+      </div>
+    </TooltipProvider>
   );
 };
 
