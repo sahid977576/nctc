@@ -15,8 +15,18 @@ interface UseSyncedMeetingProps {
 
 /**
  * Unified hook that combines WebRTC for media and Supabase for real-time state sync
- * - WebRTC handles: audio/video/screen share streams
- * - Supabase handles: roles, permissions, participant list, persist across refresh
+ * 
+ * ARCHITECTURE:
+ * - WebRTC (PeerJS): Handles ONLY audio/video/screen share media streams
+ * - Supabase Realtime: SINGLE SOURCE OF TRUTH for all meeting state
+ *   - Participant list
+ *   - Roles (host/cohost/participant)
+ *   - Mute/video states
+ *   - Screen sharing status
+ *   - Meeting active/ended status
+ * 
+ * All UI state updates come from Supabase realtime subscriptions.
+ * Local changes go to DB first, then propagate via realtime to all clients.
  */
 export const useSyncedMeeting = ({
   roomId,
@@ -31,28 +41,36 @@ export const useSyncedMeeting = ({
   const userId = user?.id || "";
   const profileId = profile?.id || "";
 
-  // Track if WebRTC has initialized and provided a peer ID
+  // Track WebRTC peer ID for meeting state initialization
   const [webrtcPeerId, setWebrtcPeerId] = useState<string>("");
   const [isInitialized, setIsInitialized] = useState(false);
-  const [localRoleOverride, setLocalRoleOverride] = useState<MeetingRole | null>(null);
   const [wasBannedFromDb, setWasBannedFromDb] = useState(false);
   const initializingRef = useRef(false);
+  const lastRoleRef = useRef<string | null>(null);
 
-  // Callbacks for meeting state
+  // Callback handlers using refs to prevent stale closures
   const handleParticipantJoinedState = useCallback((participant: MeetingParticipant) => {
-    console.log("📊 [State] Participant joined:", participant.display_name);
-  }, []);
+    console.log("📊 [Sync] Participant joined:", participant.display_name, "role:", participant.role);
+    toast({
+      title: "Participant Joined",
+      description: `${participant.display_name} joined the meeting`,
+    });
+  }, [toast]);
 
   const handleParticipantLeftState = useCallback((participantId: string) => {
-    console.log("📊 [State] Participant left:", participantId);
+    console.log("📊 [Sync] Participant left:", participantId);
   }, []);
 
   const handleRoleChanged = useCallback((participantId: string, newRole: MeetingRole, isLocalUser: boolean) => {
-    console.log("📊 [State] Role changed:", participantId, "->", newRole, "isLocal:", isLocalUser);
+    console.log("📊 [Sync] Role changed:", participantId, "→", newRole, "isLocal:", isLocalUser);
     
     if (isLocalUser) {
-      // Immediately update local role override so UI reflects instantly
-      setLocalRoleOverride(newRole);
+      // Prevent duplicate toasts for same role
+      if (lastRoleRef.current === newRole) {
+        console.log("📊 [Sync] Skipping duplicate role toast");
+        return;
+      }
+      lastRoleRef.current = newRole;
       
       const roleLabels: Record<string, string> = {
         host: "Host",
@@ -61,33 +79,44 @@ export const useSyncedMeeting = ({
       };
       
       toast({
-        title: "Role Updated",
+        title: "🎉 Role Updated!",
         description: `You are now a ${roleLabels[newRole] || newRole}`,
+        duration: 5000,
       });
     }
   }, [toast]);
 
   const handleMeetingEnded = useCallback(() => {
-    console.log("📊 [State] Meeting ended");
+    console.log("📊 [Sync] Meeting ended by host");
+    toast({
+      title: "Meeting Ended",
+      description: "The host has ended this meeting",
+      variant: "destructive",
+    });
     onLeave?.();
-  }, [onLeave]);
+  }, [onLeave, toast]);
 
   const handleBanned = useCallback(() => {
-    console.log("🚫 [State] User was banned from DB");
+    console.log("🚫 [Sync] User was banned");
     setWasBannedFromDb(true);
-  }, []);
+    toast({
+      title: "Removed from Meeting",
+      description: "You have been removed by the host",
+      variant: "destructive",
+    });
+  }, [toast]);
 
-  // WebRTC hook for media
+  // WebRTC hook for media ONLY
   const webrtc = useWebRTC({
     roomId,
     displayName,
     isHost: initialIsHost,
     enableWaitingRoom,
-    onParticipantJoined: (p) => console.log("🎥 [WebRTC] Participant joined:", p.displayName),
-    onParticipantLeft: (peerId) => console.log("🎥 [WebRTC] Participant left:", peerId),
+    onParticipantJoined: (p) => console.log("🎥 [WebRTC] Media connected:", p.displayName),
+    onParticipantLeft: (peerId) => console.log("🎥 [WebRTC] Media disconnected:", peerId),
   });
 
-  // Meeting state hook - initialized after we have a peer ID
+  // Meeting state from Supabase - SOURCE OF TRUTH
   const meetingState = useMeetingState({
     roomId,
     userId,
@@ -101,27 +130,35 @@ export const useSyncedMeeting = ({
     onBanned: handleBanned,
   });
 
-  // Initialize WebRTC first, then meeting state uses the peer ID
+  // Initialize WebRTC first to get peer ID
   const initialize = useCallback(async () => {
-    if (initializingRef.current || isInitialized) return;
+    if (initializingRef.current || isInitialized) {
+      console.log("⚠️ [Sync] Already initializing or initialized");
+      return;
+    }
     initializingRef.current = true;
 
     try {
+      console.log("🚀 [Sync] Initializing WebRTC...");
       await webrtc.initialize();
+      console.log("✅ [Sync] WebRTC initialized");
+    } catch (error) {
+      console.error("❌ [Sync] WebRTC initialization failed:", error);
     } finally {
       initializingRef.current = false;
     }
   }, [webrtc.initialize, isInitialized]);
 
-  // Track peer ID from WebRTC
+  // Track peer ID from WebRTC - triggers meeting state initialization
   useEffect(() => {
     if (webrtc.peerId && webrtc.peerId !== webrtcPeerId) {
+      console.log("🔑 [Sync] Got WebRTC peerId:", webrtc.peerId);
       setWebrtcPeerId(webrtc.peerId);
       setIsInitialized(true);
     }
   }, [webrtc.peerId, webrtcPeerId]);
 
-  // Sync local state changes to database
+  // Sync local media state changes to Supabase
   const syncLocalState = useCallback(async () => {
     if (!meetingState.localParticipant) return;
 
@@ -140,115 +177,140 @@ export const useSyncedMeeting = ({
     webrtc.isScreenSharing,
   ]);
 
-  // Sync on state changes
+  // Sync media state to DB when it changes
   useEffect(() => {
-    if (isInitialized) {
-      syncLocalState();
+    if (isInitialized && meetingState.localParticipant) {
+      const timeoutId = setTimeout(syncLocalState, 100); // Debounce
+      return () => clearTimeout(timeoutId);
     }
   }, [
     isInitialized,
+    meetingState.localParticipant,
     webrtc.audioEnabled,
     webrtc.videoEnabled,
     webrtc.handRaised,
     webrtc.isScreenSharing,
   ]);
 
-  // Handle role changes from database to WebRTC
-  useEffect(() => {
-    if (meetingState.localParticipant) {
-      const dbRole = meetingState.localParticipant.role as ParticipantRole;
-      if (dbRole !== webrtc.localRole) {
-        // Database has different role - this is the source of truth
-        console.log("🔄 Syncing role from DB:", dbRole, "current:", webrtc.localRole);
-      }
-    }
-  }, [meetingState.localParticipant?.role, webrtc.localRole]);
-
-  // Combined change role function - uses database as source of truth
+  // Change role - updates DB first, realtime propagates to all clients
   const changeRole = useCallback(async (participantId: string, newRole: MeetingRole) => {
     if (!meetingState.canManageParticipants) {
       console.warn("Not authorized to change roles");
+      toast({
+        title: "Permission Denied",
+        description: "Only hosts and co-hosts can change roles",
+        variant: "destructive",
+      });
       return false;
     }
 
-    console.log("🔄 [Sync] Changing role for:", participantId, "to:", newRole);
+    console.log("👑 [Sync] Changing role:", participantId, "→", newRole);
 
-    // Update in database first (source of truth) - realtime subscription will propagate
+    // Update DB - realtime subscription will propagate to all clients
     const success = await meetingState.changeParticipantRole(participantId, newRole);
     
     if (success) {
-      // Also broadcast via WebRTC for immediate mesh notification
+      // Also notify via WebRTC for mesh awareness
       const participant = meetingState.participants.find(p => p.id === participantId);
       if (participant) {
         webrtc.changeParticipantRole(participant.peer_id, newRole);
       }
+      
+      toast({
+        title: "Role Updated",
+        description: `Participant is now a ${newRole}`,
+      });
     }
     
     return success;
-  }, [meetingState.canManageParticipants, meetingState.changeParticipantRole, meetingState.participants, webrtc.changeParticipantRole]);
+  }, [meetingState.canManageParticipants, meetingState.changeParticipantRole, meetingState.participants, webrtc.changeParticipantRole, toast]);
 
-  // Combined ban function - uses both DB and WebRTC
+  // Ban participant - DB triggers realtime, WebRTC disconnects immediately
   const banParticipant = useCallback(async (peerId: string, reason?: string) => {
     if (!meetingState.canManageParticipants) {
       console.warn("Not authorized to ban participants");
       return;
     }
 
-    console.log("🚫 [Sync] Banning participant with peerId:", peerId);
+    console.log("🚫 [Sync] Banning participant:", peerId);
 
-    // Find the participant in DB by peer_id
+    // Find DB participant by peer_id
     const participant = meetingState.participants.find(p => p.peer_id === peerId);
     
-    // Ban via WebRTC (immediate disconnect via P2P)
+    // Disconnect via WebRTC immediately
     webrtc.banParticipant(peerId, reason);
     
-    // Also ban via database (triggers realtime subscription on banned user)
+    // Ban in DB (triggers realtime for the banned user)
     if (participant) {
       await meetingState.banParticipantInDb(participant.id);
+      toast({
+        title: "Participant Removed",
+        description: `${participant.display_name} has been removed from the meeting`,
+      });
     }
-  }, [meetingState.canManageParticipants, meetingState.participants, meetingState.banParticipantInDb, webrtc.banParticipant]);
+  }, [meetingState.canManageParticipants, meetingState.participants, meetingState.banParticipantInDb, webrtc.banParticipant, toast]);
 
-  // Combined end meeting function
+  // End meeting - updates DB, realtime notifies all clients
   const endMeeting = useCallback(async () => {
     await meetingState.endMeeting();
     webrtc.endSession();
     onLeave?.();
   }, [meetingState.endMeeting, webrtc.endSession, onLeave]);
 
-  // Combined leave function
+  // Leave meeting
   const leave = useCallback(async () => {
     await meetingState.leaveMeeting();
     webrtc.endSession();
     onLeave?.();
   }, [meetingState.leaveMeeting, webrtc.endSession, onLeave]);
 
-  // Get combined participants list - prefer database state for roles
+  // Get combined participant list - DB is source of truth for roles/state
   const getCombinedParticipants = useCallback((): Participant[] => {
-    return webrtc.participants.map(p => {
-      // Find matching database participant
-      const dbParticipant = meetingState.participants.find(
-        mp => mp.peer_id === p.peerId
-      );
+    // Start with WebRTC participants (they have the media streams)
+    const combined = webrtc.participants.map(webrtcP => {
+      // Find matching DB participant
+      const dbP = meetingState.participants.find(p => p.peer_id === webrtcP.peerId);
 
-      if (dbParticipant) {
+      if (dbP) {
+        // Use DB as source of truth for state, keep WebRTC stream
         return {
-          ...p,
-          role: dbParticipant.role as ParticipantRole,
-          audioEnabled: dbParticipant.audio_enabled,
-          videoEnabled: dbParticipant.video_enabled,
+          ...webrtcP,
+          role: dbP.role as ParticipantRole,
+          audioEnabled: dbP.audio_enabled,
+          videoEnabled: dbP.video_enabled,
+          handRaised: dbP.hand_raised,
+          isScreenSharing: dbP.is_screen_sharing,
+          displayName: dbP.display_name,
         };
       }
-      return p;
+      return webrtcP;
     });
+
+    // Add any DB participants that don't have WebRTC connections yet
+    meetingState.participants.forEach(dbP => {
+      if (!combined.some(p => p.peerId === dbP.peer_id)) {
+        combined.push({
+          peerId: dbP.peer_id,
+          displayName: dbP.display_name,
+          audioEnabled: dbP.audio_enabled,
+          videoEnabled: dbP.video_enabled,
+          role: dbP.role as ParticipantRole,
+          handRaised: dbP.hand_raised,
+          stream: null,
+        });
+      }
+    });
+
+    return combined;
   }, [webrtc.participants, meetingState.participants]);
 
-  // Determine effective role - prefer override (from realtime), then DB, then WebRTC
-  const effectiveRole = localRoleOverride || (meetingState.localParticipant?.role as ParticipantRole) || webrtc.localRole;
+  // Effective role from DB (source of truth)
+  const effectiveRole = (meetingState.localParticipant?.role as ParticipantRole) || (initialIsHost ? "host" : "participant");
   const isEffectiveHost = effectiveRole === "host";
   const isEffectiveCohost = effectiveRole === "cohost";
   const canManage = isEffectiveHost || isEffectiveCohost;
 
-  // Combined banned state from both sources
+  // Combined banned state
   const isBannedCombined = webrtc.isBanned || wasBannedFromDb || meetingState.isBanned;
 
   return {
@@ -262,11 +324,12 @@ export const useSyncedMeeting = ({
     
     // Connection state
     isConnected: webrtc.isConnected && !!meetingState.meetingRoom,
+    isSubscribed: meetingState.isSubscribed,
     isBanned: isBannedCombined,
     
-    // Participants (combined view)
+    // Participants (combined: WebRTC streams + DB state)
     participants: getCombinedParticipants(),
-    participantCount: webrtc.participantCount,
+    participantCount: meetingState.participants.length || webrtc.participantCount,
     dbParticipants: meetingState.participants,
     
     // Local state
@@ -274,64 +337,64 @@ export const useSyncedMeeting = ({
     screenStream: webrtc.screenStream,
     peerId: webrtc.peerId,
     
-    // Media state
+    // Media state (from WebRTC)
     audioEnabled: webrtc.audioEnabled,
     videoEnabled: webrtc.videoEnabled,
     isScreenSharing: webrtc.isScreenSharing,
     handRaised: webrtc.handRaised,
     
-    // Role & permissions (from database - source of truth)
+    // Role & permissions (from DB - source of truth)
     localRole: effectiveRole,
     isHost: isEffectiveHost,
     isCohost: isEffectiveCohost,
     canManageParticipants: canManage,
     
-    // Meeting state
+    // Meeting state (from DB)
     meetingRoom: meetingState.meetingRoom,
     localParticipant: meetingState.localParticipant,
     
-    // Chat & collaboration
+    // Chat & collaboration (from WebRTC)
     chatMessages: webrtc.chatMessages,
     whiteboardActions: webrtc.whiteboardActions,
     annotationActions: webrtc.annotationActions,
     pinnedState: webrtc.pinnedState,
     
-    // Waiting room
+    // Waiting room (from WebRTC)
     waitingParticipants: webrtc.waitingParticipants,
     isInWaitingRoom: webrtc.isInWaitingRoom,
     isAdmitted: webrtc.isAdmitted,
     waitingRoomDenied: webrtc.waitingRoomDenied,
     
-    // Breakout rooms
+    // Breakout rooms (from WebRTC)
     breakoutConfig: webrtc.breakoutConfig,
     assignedBreakoutRoom: webrtc.assignedBreakoutRoom,
     isInBreakoutRoom: webrtc.isInBreakoutRoom,
     breakoutBroadcastMessage: webrtc.breakoutBroadcastMessage,
     
-    // Actions - Media
+    // Actions - Media (WebRTC)
     toggleAudio: webrtc.toggleAudio,
     toggleVideo: webrtc.toggleVideo,
     startScreenShare: webrtc.startScreenShare,
     stopScreenShare: webrtc.stopScreenShare,
     toggleHandRaised: webrtc.toggleHandRaised,
     
-    // Actions - Chat & Collaboration
+    // Actions - Chat & Collaboration (WebRTC)
     sendMessage: webrtc.sendMessage,
     sendWhiteboardAction: webrtc.sendWhiteboardAction,
     sendAnnotationAction: webrtc.sendAnnotationAction,
     broadcastPinState: webrtc.broadcastPinState,
     
-    // Actions - Host controls
+    // Actions - Host controls (DB + WebRTC)
     changeRole,
     banParticipant,
     muteAllParticipants: webrtc.muteAllParticipants,
     
-    // Actions - Waiting room
+    // Actions - Waiting room (WebRTC)
     admitParticipant: webrtc.admitParticipant,
     denyParticipant: webrtc.denyParticipant,
     admitAllParticipants: webrtc.admitAllParticipants,
     
-    // Actions - Breakout rooms
+    // Actions - Breakout rooms (WebRTC)
     startBreakoutRooms: webrtc.startBreakoutRooms,
     endBreakoutRooms: webrtc.endBreakoutRooms,
     broadcastToBreakoutRooms: webrtc.broadcastToBreakoutRooms,
@@ -339,7 +402,7 @@ export const useSyncedMeeting = ({
     returnToMainRoom: webrtc.returnToMainRoom,
     clearBreakoutBroadcast: webrtc.clearBreakoutBroadcast,
     
-    // Actions - Session
+    // Actions - Session (DB + WebRTC)
     endMeeting,
     leave,
   };
