@@ -31,23 +31,42 @@ const TeacherCourses = () => {
   }, [profile?.id]);
 
   const fetchCourses = async () => {
-    const { data } = await supabase.from("courses").select("*").eq("teacher_id", profile!.id);
-    if (data) {
-      setCourses(data);
+    try {
+      const { data, error } = await supabase
+        .from("courses")
+        .select("*")
+        .eq("teacher_id", profile!.id);
       
-      // Fetch enrollment counts for each course
-      const counts: Record<string, number> = {};
-      for (const course of data) {
-        const { count } = await supabase
-          .from("enrollments")
-          .select("*", { count: "exact", head: true })
-          .eq("course_id", course.id)
-          .eq("status", "active");
-        counts[course.id] = count || 0;
+      if (error) {
+        console.error("Error fetching courses:", error);
+        setIsLoading(false);
+        return;
       }
-      setEnrollmentCounts(counts);
+
+      if (data) {
+        setCourses(data);
+        
+        // Fetch enrollment counts for each course
+        const counts: Record<string, number> = {};
+        for (const course of data) {
+          const { count, error: countError } = await supabase
+            .from("enrollments")
+            .select("*", { count: "exact", head: true })
+            .eq("course_id", course.id)
+            .eq("status", "active");
+          
+          if (countError) {
+            console.error("Error fetching enrollment count:", countError);
+          }
+          counts[course.id] = count || 0;
+        }
+        setEnrollmentCounts(counts);
+      }
+    } catch (err) {
+      console.error("Error in fetchCourses:", err);
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   };
 
   return (
