@@ -14,6 +14,7 @@ import { format, isToday, isYesterday } from "date-fns";
 import { generateSecureRoomName } from "@/components/live-class/JitsiMeeting";
 import VideoCallModal from "./VideoCallModal";
 import CallHistory from "./CallHistory";
+import DeviceTestModal from "./DeviceTestModal";
 
 interface DirectMessagesProps {
   currentUserId: string;
@@ -48,6 +49,8 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
   const [searchQuery, setSearchQuery] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [showCallModal, setShowCallModal] = useState(false);
+  const [showDeviceTest, setShowDeviceTest] = useState(false);
+  const [pendingCallType, setPendingCallType] = useState<"video" | "audio" | null>(null);
   const [showCallHistory, setShowCallHistory] = useState(false);
   const [activeCall, setActiveCall] = useState<{
     id: string;
@@ -369,8 +372,20 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
       .slice(0, 2);
   };
 
-  const initiateCall = async (callType: "video" | "audio") => {
+  // Start device test before call
+  const startCallWithTest = (callType: "video" | "audio") => {
     if (!selectedContact) return;
+    setPendingCallType(callType);
+    setShowDeviceTest(true);
+  };
+
+  // Proceed with actual call after device test
+  const proceedWithCall = async () => {
+    if (!selectedContact || !pendingCallType) return;
+    
+    setShowDeviceTest(false);
+    const callType = pendingCallType;
+    setPendingCallType(null);
 
     const roomName = generateSecureRoomName(`call-${currentUserId}-${selectedContact.id}-${Date.now()}`);
     
@@ -436,6 +451,11 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
         variant: "destructive",
       });
     }
+  };
+
+  const cancelDeviceTest = () => {
+    setShowDeviceTest(false);
+    setPendingCallType(null);
   };
 
   const handleCallEnded = () => {
@@ -677,7 +697,7 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => initiateCall("audio")}
+                onClick={() => startCallWithTest("audio")}
                 title="Audio Call"
               >
                 <Phone className="w-4 h-4" />
@@ -685,7 +705,7 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => initiateCall("video")}
+                onClick={() => startCallWithTest("video")}
                 title="Video Call"
               >
                 <Video className="w-4 h-4" />
@@ -781,6 +801,14 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
         </div>
       </CardContent>
     </Card>
+
+    <DeviceTestModal
+      isOpen={showDeviceTest}
+      onClose={cancelDeviceTest}
+      onProceed={proceedWithCall}
+      callType={pendingCallType || "video"}
+      contactName={selectedContact?.full_name || ""}
+    />
 
     <VideoCallModal
       isOpen={showCallModal}
