@@ -20,7 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 
-interface MeetingControlsProps {
+export interface MeetingControlsProps {
   audioEnabled: boolean;
   videoEnabled: boolean;
   isScreenSharing: boolean;
@@ -28,6 +28,7 @@ interface MeetingControlsProps {
   isHost: boolean;
   isFullscreen: boolean;
   isChatOpen: boolean;
+  isParticipantListOpen?: boolean;
   participantCount: number;
   roomId: string;
   onToggleAudio: () => void;
@@ -35,6 +36,7 @@ interface MeetingControlsProps {
   onToggleScreenShare: () => void;
   onToggleHandRaised: () => void;
   onToggleChat: () => void;
+  onToggleParticipants?: () => void;
   onToggleFullscreen: () => void;
   onMuteAll: () => void;
   onLeave: () => void;
@@ -48,6 +50,7 @@ const MeetingControls = ({
   isHost,
   isFullscreen,
   isChatOpen,
+  isParticipantListOpen = false,
   participantCount,
   roomId,
   onToggleAudio,
@@ -55,6 +58,7 @@ const MeetingControls = ({
   onToggleScreenShare,
   onToggleHandRaised,
   onToggleChat,
+  onToggleParticipants,
   onToggleFullscreen,
   onMuteAll,
   onLeave,
@@ -173,6 +177,22 @@ const MeetingControls = ({
               {handRaised ? "Lower Hand" : "Raise Hand"}
             </TooltipContent>
           </Tooltip>
+
+          {onToggleParticipants && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={isParticipantListOpen ? "default" : "outline"}
+                  size="icon"
+                  className="rounded-full h-12 w-12"
+                  onClick={onToggleParticipants}
+                >
+                  <Users className="h-5 w-5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Participants ({participantCount})</TooltipContent>
+            </Tooltip>
+          )}
 
           <Tooltip>
             <TooltipTrigger asChild>

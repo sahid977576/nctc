@@ -1,5 +1,8 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import Peer, { MediaConnection, DataConnection } from "peerjs";
+import { supabase } from "@/integrations/supabase/client";
+
+export type ConnectionQuality = "good" | "medium" | "poor" | "disconnected";
 
 export interface Participant {
   peerId: string;
@@ -8,6 +11,7 @@ export interface Participant {
   audioEnabled: boolean;
   videoEnabled: boolean;
   isScreenShare?: boolean;
+  connectionQuality?: ConnectionQuality;
 }
 
 export interface ChatMessage {
@@ -51,6 +55,70 @@ export const useWebRTC = ({
   const dataConnectionsRef = useRef<Map<string, DataConnection>>(new Map());
   const localStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
+  const connectionQualityIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Fetch profile name from database
+  const fetchProfileName = useCallback(async (peerId: string): Promise<string> => {
+    // If it's a host, they send their name via data channel
+    // For now, return a generic name that will be updated via data channel
+    return peerId.includes("-host") ? "Teacher" : "Student";
+  }, []);
+
+  // Calculate connection quality from RTCPeerConnection stats
+  const getConnectionQuality = useCallback(async (connection: MediaConnection): Promise<ConnectionQuality> => {
+    try {
+      const pc = connection.peerConnection;
+      if (!pc) return "good";
+
+      const stats = await pc.getStats();
+      let packetsLost = 0;
+      let packetsReceived = 0;
+      let rtt = 0;
+
+      stats.forEach((report) => {
+        if (report.type === "inbound-rtp" && report.kind === "video") {
+          packetsLost += report.packetsLost || 0;
+          packetsReceived += report.packetsReceived || 0;
+        }
+        if (report.type === "candidate-pair" && report.state === "succeeded") {
+          rtt = report.currentRoundTripTime || 0;
+        }
+      });
+
+      const lossRate = packetsReceived > 0 ? packetsLost / (packetsLost + packetsReceived) : 0;
+
+      // Determine quality based on packet loss and RTT
+      if (lossRate > 0.1 || rtt > 0.5) return "poor";
+      if (lossRate > 0.05 || rtt > 0.3) return "medium";
+      return "good";
+    } catch (err) {
+      console.error("Error getting connection quality:", err);
+      return "good";
+    }
+  }, []);
+
+  // Update connection quality for all participants
+  const updateConnectionQuality = useCallback(async () => {
+    const updates: { peerId: string; quality: ConnectionQuality }[] = [];
+
+    for (const [peerId, connection] of mediaConnectionsRef.current) {
+      const quality = await getConnectionQuality(connection);
+      updates.push({ peerId, quality });
+    }
+
+    if (updates.length > 0) {
+      setParticipants((prev) => {
+        const updated = new Map(prev);
+        updates.forEach(({ peerId, quality }) => {
+          const participant = updated.get(peerId);
+          if (participant) {
+            updated.set(peerId, { ...participant, connectionQuality: quality });
+          }
+        });
+        return updated;
+      });
+    }
+  }, [getConnectionQuality]);
 
   // Generate unique peer ID based on room and role
   const generatePeerId = useCallback(() => {
@@ -205,19 +273,25 @@ export const useWebRTC = ({
   }, [displayName, audioEnabled, videoEnabled, isHost, peer?.id]);
 
   // Add a participant from a stream
-  const addParticipant = useCallback((peerId: string, stream: MediaStream) => {
+  const addParticipant = useCallback((peerId: string, stream: MediaStream, displayNameFromData?: string) => {
     console.log("Adding participant:", peerId, "with stream tracks:", stream.getTracks().length);
     
     const participant: Participant = {
       peerId: peerId,
-      displayName: peerId.includes("-host") ? "Teacher" : "Student",
+      displayName: displayNameFromData || (peerId.includes("-host") ? "Teacher" : "Student"),
       stream: stream,
       audioEnabled: stream.getAudioTracks().some(t => t.enabled),
       videoEnabled: stream.getVideoTracks().some(t => t.enabled),
+      connectionQuality: "good",
     };
     
     setParticipants((prev) => {
       const updated = new Map(prev);
+      // Preserve existing display name if we already have it from data channel
+      const existing = updated.get(peerId);
+      if (existing?.displayName && existing.displayName !== "Teacher" && existing.displayName !== "Student") {
+        participant.displayName = existing.displayName;
+      }
       updated.set(peerId, participant);
       return updated;
     });
@@ -556,6 +630,12 @@ export const useWebRTC = ({
   const endSession = useCallback(() => {
     console.log("Ending session...");
     
+    // Clear connection quality monitoring
+    if (connectionQualityIntervalRef.current) {
+      clearInterval(connectionQualityIntervalRef.current);
+      connectionQualityIntervalRef.current = null;
+    }
+    
     // Stop all tracks
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach((track) => track.stop());
@@ -580,9 +660,28 @@ export const useWebRTC = ({
     setPeer(null);
   }, [peer]);
 
+  // Start connection quality monitoring when connected
+  useEffect(() => {
+    if (isConnected && participants.size > 0) {
+      // Update quality every 5 seconds
+      connectionQualityIntervalRef.current = setInterval(() => {
+        updateConnectionQuality();
+      }, 5000);
+
+      return () => {
+        if (connectionQualityIntervalRef.current) {
+          clearInterval(connectionQualityIntervalRef.current);
+        }
+      };
+    }
+  }, [isConnected, participants.size, updateConnectionQuality]);
+
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      if (connectionQualityIntervalRef.current) {
+        clearInterval(connectionQualityIntervalRef.current);
+      }
       endSession();
     };
   }, []);
