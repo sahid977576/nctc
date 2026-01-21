@@ -133,6 +133,63 @@ const CourseChat = ({
         file_type: fileType || null,
       });
       if (error) throw error;
+
+      // Send push notifications to all enrolled students (if teacher) or teacher (if student)
+      try {
+        if (isTeacher) {
+          // Notify all enrolled students
+          const { data: enrollments } = await supabase
+            .from("enrollments")
+            .select("student:student_id(user_id)")
+            .eq("course_id", courseId)
+            .eq("status", "active");
+
+          const userIds = enrollments
+            ?.map((e: any) => e.student?.user_id)
+            .filter((id: string | null) => id && id !== currentUserId);
+
+          for (const userId of userIds || []) {
+            await supabase.functions.invoke("send-push-notification", {
+              body: {
+                userId,
+                title: `New message in ${courseTitle}`,
+                body: content || "Teacher sent an attachment",
+                url: `/student/courses/${courseId}`,
+                tag: `course-${courseId}`,
+              },
+            });
+          }
+        } else {
+          // Notify the teacher
+          const { data: course } = await supabase
+            .from("courses")
+            .select("teacher_id")
+            .eq("id", courseId)
+            .single();
+
+          if (course?.teacher_id) {
+            const { data: teacherProfile } = await supabase
+              .from("profiles")
+              .select("user_id")
+              .eq("id", course.teacher_id)
+              .single();
+
+            if (teacherProfile?.user_id) {
+              await supabase.functions.invoke("send-push-notification", {
+                body: {
+                  userId: teacherProfile.user_id,
+                  title: `New message in ${courseTitle}`,
+                  body: `${currentUserName}: ${content || "Sent an attachment"}`,
+                  url: `/teacher/courses/${courseId}`,
+                  tag: `course-${courseId}`,
+                },
+              });
+            }
+          }
+        }
+      } catch (pushError) {
+        console.error("Failed to send push notifications:", pushError);
+      }
     },
     onSuccess: () => {
       setMessage("");
