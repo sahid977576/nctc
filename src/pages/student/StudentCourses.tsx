@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { BookOpen, Clock, CheckCircle, PlayCircle, Award, Calendar, Loader2, CreditCard, Percent } from "lucide-react";
+import { BookOpen, Clock, CheckCircle, PlayCircle, Award, Calendar, Loader2, CreditCard, Percent, MessageCircle } from "lucide-react";
 
 declare global {
   interface Window {
@@ -447,7 +447,10 @@ const StudentCourses = () => {
                                 </Link>
                               </Button>
                               <Button size="sm" variant="outline" className="flex-1" asChild>
-                                <Link to={`/student/courses/${enrollment.course.id}/lessons`}>View Details</Link>
+                                <Link to={`/student/courses/${enrollment.course.id}`}>
+                                  <MessageCircle className="w-4 h-4 mr-2" />
+                                  Chat & Details
+                                </Link>
                               </Button>
                             </>
                           ) : (

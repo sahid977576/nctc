@@ -26,6 +26,7 @@ import LiveClassAttendance from "./pages/admin/LiveClassAttendance";
 // Student pages
 import StudentDashboard from "./pages/student/StudentDashboard";
 import StudentCourses from "./pages/student/StudentCourses";
+import StudentCourseDetail from "./pages/student/StudentCourseDetail";
 import StudentPayments from "./pages/student/StudentPayments";
 import StudentProfile from "./pages/student/StudentProfile";
 import StudentExams from "./pages/student/StudentExams";
@@ -39,6 +40,7 @@ import StudentAttendance from "./pages/student/StudentAttendance";
 // Teacher pages
 import TeacherDashboard from "./pages/teacher/TeacherDashboard";
 import TeacherCourses from "./pages/teacher/TeacherCourses";
+import TeacherCourseDetail from "./pages/teacher/TeacherCourseDetail";
 import TeacherStudents from "./pages/teacher/TeacherStudents";
 import TeacherProfile from "./pages/teacher/TeacherProfile";
 import TeacherExams from "./pages/teacher/TeacherExams";
@@ -89,6 +91,7 @@ const App = () => (
             {/* Student Routes */}
             <Route path="/student" element={<StudentDashboard />} />
             <Route path="/student/courses" element={<StudentCourses />} />
+            <Route path="/student/courses/:courseId" element={<StudentCourseDetail />} />
             <Route path="/student/payments" element={<StudentPayments />} />
             <Route path="/student/profile" element={<StudentProfile />} />
             <Route path="/student/exams" element={<StudentExams />} />
@@ -103,6 +106,7 @@ const App = () => (
             {/* Teacher Routes */}
             <Route path="/teacher" element={<TeacherDashboard />} />
             <Route path="/teacher/courses" element={<TeacherCourses />} />
+            <Route path="/teacher/courses/:courseId" element={<TeacherCourseDetail />} />
             <Route path="/teacher/students" element={<TeacherStudents />} />
             <Route path="/teacher/profile" element={<TeacherProfile />} />
             <Route path="/teacher/exams" element={<TeacherExams />} />
