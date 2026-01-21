@@ -1,10 +1,11 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
-import { Mic, MicOff, Video, VideoOff, Hand, User, Wifi, WifiLow, WifiOff, PenTool, Pin, Maximize2 } from "lucide-react";
+import { Mic, MicOff, Video, VideoOff, Hand, User, Wifi, WifiLow, WifiOff, PenTool, Pin, PictureInPicture2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Participant } from "@/hooks/useWebRTC";
 import { useActiveSpeaker } from "@/hooks/useActiveSpeaker";
+import { usePictureInPicture } from "@/hooks/usePictureInPicture";
 import ScreenAnnotationOverlay, { AnnotationAction } from "./ScreenAnnotationOverlay";
 
 export type ConnectionQuality = "good" | "medium" | "poor" | "disconnected";
@@ -23,6 +24,8 @@ interface VideoTileProps {
   isPinned?: boolean;
   onPin?: () => void;
   size?: "normal" | "large" | "small";
+  onRequestPip?: (video: HTMLVideoElement) => void;
+  isPipActive?: boolean;
 }
 
 const ConnectionIndicator = ({ quality }: { quality?: ConnectionQuality }) => {
@@ -64,6 +67,8 @@ const VideoTile = ({
   isPinned = false,
   onPin,
   size = "normal",
+  onRequestPip,
+  isPipActive = false,
 }: VideoTileProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -81,6 +86,12 @@ const VideoTile = ({
     large: "aspect-video min-h-[300px] lg:min-h-[400px]",
   };
 
+  const handlePipClick = () => {
+    if (videoRef.current && onRequestPip) {
+      onRequestPip(videoRef.current);
+    }
+  };
+
   return (
     <div
       className={cn(
@@ -89,7 +100,8 @@ const VideoTile = ({
         isActiveSpeaker && "ring-4 ring-primary shadow-lg shadow-primary/20",
         isSpeaking && !isActiveSpeaker && "ring-2 ring-primary/50",
         isLocal && !isActiveSpeaker && !isSpeaking && "ring-1 ring-primary/30",
-        isPinned && "ring-2 ring-accent"
+        isPinned && "ring-2 ring-accent",
+        isPipActive && "ring-2 ring-accent"
       )}
     >
       {hasVideo ? (
@@ -122,9 +134,27 @@ const VideoTile = ({
         </div>
       )}
 
-      {/* Connection quality indicator (top right) */}
+      {/* Connection quality indicator and controls (top right) */}
       <div className="absolute top-2 right-2 flex items-center gap-1">
         {!isLocal && <ConnectionIndicator quality={connectionQuality} />}
+        {hasVideo && onRequestPip && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className={cn(
+                  "h-6 w-6 bg-background/60 hover:bg-background/80",
+                  isPipActive && "text-accent-foreground bg-accent"
+                )}
+                onClick={handlePipClick}
+              >
+                <PictureInPicture2 className="w-3 h-3" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Picture-in-Picture</TooltipContent>
+          </Tooltip>
+        )}
         {onPin && (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -233,6 +263,9 @@ const VideoGrid = ({
   
   const totalParticipants = participants.length + 1;
 
+  // Picture-in-Picture hook
+  const { isPipSupported, isPipActive, togglePip } = usePictureInPicture();
+
   // Active speaker detection
   const { activeSpeakerId, isSpeaking } = useActiveSpeaker({
     localStream,
@@ -241,6 +274,13 @@ const VideoGrid = ({
     threshold: 15,
     debounceMs: 500,
   });
+
+  // Handle PiP request
+  const handleRequestPip = useCallback((videoElement: HTMLVideoElement) => {
+    if (isPipSupported) {
+      togglePip(videoElement);
+    }
+  }, [isPipSupported, togglePip]);
 
   // Detect landscape orientation
   useEffect(() => {
@@ -418,6 +458,8 @@ const VideoGrid = ({
                 isActiveSpeaker={activeSpeakerId === (localPeerId || "local")}
                 isPinned={pinnedPeerId === (localPeerId || "local")}
                 onPin={() => handlePin(localPeerId || "local")}
+                onRequestPip={isPipSupported ? handleRequestPip : undefined}
+                isPipActive={isPipActive}
                 size={showFeaturedLayout ? "small" : "normal"}
               />
             )}
@@ -438,6 +480,8 @@ const VideoGrid = ({
                   connectionQuality={participant.connectionQuality}
                   isPinned={pinnedPeerId === participant.peerId}
                   onPin={() => handlePin(participant.peerId)}
+                  onRequestPip={isPipSupported ? handleRequestPip : undefined}
+                  isPipActive={isPipActive}
                   size={showFeaturedLayout ? "small" : "normal"}
                 />
               ))}
