@@ -299,31 +299,34 @@ export const useSyncedMeeting = ({
     onLeave?.();
   }, [meetingState.endMeeting, webrtc.endSession, onLeave]);
 
-  // Refresh meeting - reinitialize without page reload
+  // Refresh meeting - reinitialize without page reload (available to ALL users)
   const refreshMeeting = useCallback(async () => {
-    console.log("🔄 [Sync] Starting meeting refresh...");
+    console.log("🔄 [Sync] Starting meeting refresh for user...");
     setIsRefreshing(true);
 
     try {
-      // Step 1: Clean up WebRTC (don't end session, just reinitialize)
-      console.log("🔄 [Sync] Step 1: Reinitializing WebRTC...");
-      
-      // Reset the peer ID to trigger re-initialization
-      setWebrtcPeerId("");
-      setIsInitialized(false);
-      initializingRef.current = false;
+      // Step 1: Re-subscribe to realtime changes
+      console.log("🔄 [Sync] Step 1: Re-subscribing to realtime...");
+      meetingState.resubscribe();
 
-      // Small delay to let state reset
-      await new Promise(resolve => setTimeout(resolve, 100));
-
-      // Step 2: Reinitialize WebRTC
-      console.log("🔄 [Sync] Step 2: Calling WebRTC initialize...");
-      await webrtc.initialize();
-      console.log("✅ [Sync] WebRTC reinitialized");
-
-      // Step 3: Re-fetch participants from DB
-      console.log("🔄 [Sync] Step 3: Refetching participants...");
+      // Step 2: Re-fetch participants from DB
+      console.log("🔄 [Sync] Step 2: Refetching participants...");
       await meetingState.fetchParticipants();
+
+      // Step 3: Small delay then reinitialize WebRTC if needed
+      console.log("🔄 [Sync] Step 3: Checking WebRTC connection...");
+      if (!webrtc.isConnected) {
+        console.log("🔄 [Sync] WebRTC not connected, reinitializing...");
+        setWebrtcPeerId("");
+        setIsInitialized(false);
+        initializingRef.current = false;
+        
+        await new Promise(resolve => setTimeout(resolve, 100));
+        await webrtc.initialize();
+        console.log("✅ [Sync] WebRTC reinitialized");
+      } else {
+        console.log("✅ [Sync] WebRTC already connected");
+      }
 
       toast({
         title: "Meeting Refreshed",
@@ -341,7 +344,7 @@ export const useSyncedMeeting = ({
     } finally {
       setIsRefreshing(false);
     }
-  }, [webrtc.initialize, meetingState.fetchParticipants, toast]);
+  }, [webrtc.initialize, webrtc.isConnected, meetingState.fetchParticipants, meetingState.resubscribe, toast]);
 
   // Leave meeting
   const leave = useCallback(async () => {
