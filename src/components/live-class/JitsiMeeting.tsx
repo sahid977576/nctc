@@ -89,12 +89,12 @@ const JitsiMeeting = ({
     }
     initializingRef.current = true;
 
-    // Set loading timeout - show retry button after 15 seconds
+    // Set loading timeout - show retry button after 30 seconds (increased from 15)
     timeoutRef.current = setTimeout(() => {
       if (isLoading) {
         setLoadingTimeout(true);
       }
-    }, 15000);
+    }, 30000);
 
     const loadJitsiScript = (): Promise<void> => {
       return new Promise((resolve, reject) => {
@@ -438,12 +438,12 @@ const JitsiMeeting = ({
           
           {loadingTimeout && (
             <div className="mt-8 text-center">
-              <p className="text-sm text-destructive mb-3">
-                Connection is slow. Check your internet connection.
+              <p className="text-sm text-muted-foreground mb-3">
+                Taking longer than expected? Try reconnecting.
               </p>
-              <Button onClick={retryConnection} variant="default" className="gap-2">
+              <Button onClick={retryConnection} variant="outline" size="sm" className="gap-2">
                 <RefreshCw className="w-4 h-4" />
-                Reconnect Now
+                Retry
               </Button>
             </div>
           )}
