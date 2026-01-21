@@ -314,6 +314,7 @@ const WebRTCMeeting = ({
               isLocalHost={isHost}
               localHandRaised={handRaised}
               screenShareStream={screenStream}
+              isLocalScreenShare={isScreenSharing}
               onAnnotationAction={sendAnnotationAction}
               remoteAnnotations={annotationActions}
               syncedPinnedState={pinnedState}
