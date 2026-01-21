@@ -56,15 +56,35 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
       // For students: get teachers from their enrolled courses
       // For teachers: get students from their courses
       if (userRole === "student") {
-        const { data: enrollments } = await supabase
+        // First get enrollments for this student
+        const { data: enrollments, error: enrollError } = await supabase
           .from("enrollments")
-          .select("course:courses(teacher_id)")
+          .select("course_id")
           .eq("student_id", currentUserId)
           .eq("status", "active");
 
-        const teacherIds = [...new Set(
-          enrollments?.map((e: any) => e.course?.teacher_id).filter(Boolean)
-        )];
+        if (enrollError) {
+          console.error("Error fetching enrollments:", enrollError);
+          return [];
+        }
+
+        if (!enrollments || enrollments.length === 0) return [];
+
+        const courseIds = enrollments.map(e => e.course_id);
+
+        // Get courses to find teacher IDs
+        const { data: courses, error: courseError } = await supabase
+          .from("courses")
+          .select("teacher_id")
+          .in("id", courseIds)
+          .not("teacher_id", "is", null);
+
+        if (courseError) {
+          console.error("Error fetching courses:", courseError);
+          return [];
+        }
+
+        const teacherIds = [...new Set(courses?.map(c => c.teacher_id).filter(Boolean) || [])];
 
         if (teacherIds.length === 0) return [];
 
@@ -75,26 +95,42 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
 
         return (teachers || []) as Contact[];
       } else {
-        const { data: courses } = await supabase
+        // For teachers: get courses they teach
+        const { data: courses, error: courseError } = await supabase
           .from("courses")
           .select("id")
           .eq("teacher_id", currentUserId);
 
+        if (courseError) {
+          console.error("Error fetching courses:", courseError);
+          return [];
+        }
+
         const courseIds = courses?.map((c) => c.id) || [];
         if (courseIds.length === 0) return [];
 
-        const { data: enrollments } = await supabase
+        // Get enrollments for those courses
+        const { data: enrollments, error: enrollError } = await supabase
           .from("enrollments")
-          .select("student:student_id(id, full_name, avatar_url, roll_number, email)")
+          .select("student_id")
           .in("course_id", courseIds)
           .eq("status", "active");
 
-        const students = enrollments?.map((e: any) => e.student).filter(Boolean) || [];
-        const uniqueStudents = Array.from(
-          new Map(students.map((s: any) => [s.id, s])).values()
-        );
+        if (enrollError) {
+          console.error("Error fetching enrollments:", enrollError);
+          return [];
+        }
 
-        return uniqueStudents as Contact[];
+        const studentIds = [...new Set(enrollments?.map(e => e.student_id) || [])];
+        if (studentIds.length === 0) return [];
+
+        // Get student profiles
+        const { data: students } = await supabase
+          .from("profiles")
+          .select("id, full_name, avatar_url, roll_number, email")
+          .in("id", studentIds);
+
+        return (students || []) as Contact[];
       }
     },
   });
