@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import WebRTCMeeting, { generateRoomId } from "@/components/webrtc/WebRTCMeeting";
+import DeviceTestModal from "@/components/webrtc/DeviceTestModal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Video, ArrowLeft, Clock, Users, Calendar, Circle, Copy, Check } from "lucide-react";
+import { Video, ArrowLeft, Clock, Users, Calendar, Circle, Copy, Check, Settings } from "lucide-react";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -40,6 +41,7 @@ const LiveClassRoom = ({
 }: LiveClassRoomProps) => {
   const { toast } = useToast();
   const [hasJoined, setHasJoined] = useState(false);
+  const [showDeviceTest, setShowDeviceTest] = useState(false);
   const [participantCount, setParticipantCount] = useState(0);
   const [isRecording, setIsRecording] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -78,6 +80,15 @@ const LiveClassRoom = ({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [hasJoined, isHost, userId, liveClass.id]);
 
+  const handleTestDevices = () => {
+    setShowDeviceTest(true);
+  };
+
+  const handleDeviceTestConfirm = () => {
+    setShowDeviceTest(false);
+    setHasJoined(true);
+  };
+
   const handleJoin = () => {
     setHasJoined(true);
   };
@@ -107,6 +118,13 @@ const LiveClassRoom = ({
   if (!hasJoined) {
     return (
       <div className="space-y-6">
+        {/* Device Test Modal */}
+        <DeviceTestModal
+          isOpen={showDeviceTest}
+          onClose={() => setShowDeviceTest(false)}
+          onConfirm={handleDeviceTestConfirm}
+        />
+
         <Button variant="ghost" onClick={onLeave} className="gap-2">
           <ArrowLeft className="w-4 h-4" />
           Back to Live Classes
@@ -195,14 +213,25 @@ const LiveClassRoom = ({
             )}
 
             <div className="flex flex-col gap-3">
-              <Button 
-                size="lg" 
-                className="w-full text-lg py-6"
-                onClick={handleJoin}
-              >
-                <Video className="w-5 h-5 mr-2" />
-                {isHost ? "Start Class" : "Join Class"}
-              </Button>
+              <div className="flex gap-3">
+                <Button 
+                  variant="outline"
+                  size="lg" 
+                  className="flex-1 text-lg py-6"
+                  onClick={handleTestDevices}
+                >
+                  <Settings className="w-5 h-5 mr-2" />
+                  Test Devices
+                </Button>
+                <Button 
+                  size="lg" 
+                  className="flex-1 text-lg py-6"
+                  onClick={handleJoin}
+                >
+                  <Video className="w-5 h-5 mr-2" />
+                  {isHost ? "Start Class" : "Join Class"}
+                </Button>
+              </div>
               
               {isHost && onEndClass && (
                 <p className="text-center text-sm text-muted-foreground">

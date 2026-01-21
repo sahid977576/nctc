@@ -2,12 +2,14 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Video, ArrowLeft, AlertCircle, RefreshCw } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Loader2, Video, ArrowLeft, AlertCircle, RefreshCw, PenTool, Users } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useWebRTC } from "@/hooks/useWebRTC";
 import VideoGrid from "./VideoGrid";
 import ChatPanel from "./ChatPanel";
 import MeetingControls from "./MeetingControls";
+import Whiteboard from "./Whiteboard";
 import { cn } from "@/lib/utils";
 
 interface WebRTCMeetingProps {
@@ -34,6 +36,7 @@ const WebRTCMeeting = ({
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
+  const [activeView, setActiveView] = useState<"video" | "whiteboard">("video");
   const containerRef = useRef<HTMLDivElement>(null);
 
   const {
@@ -214,22 +217,41 @@ const WebRTCMeeting = ({
             </div>
           </div>
         </div>
+        {/* View tabs */}
+        <div className="flex items-center gap-2">
+          <Tabs value={activeView} onValueChange={(v) => setActiveView(v as "video" | "whiteboard")}>
+            <TabsList className="h-8">
+              <TabsTrigger value="video" className="gap-1 text-xs">
+                <Users className="h-3 w-3" />
+                Video
+              </TabsTrigger>
+              <TabsTrigger value="whiteboard" className="gap-1 text-xs">
+                <PenTool className="h-3 w-3" />
+                Whiteboard
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
       </div>
 
       {/* Main content */}
       <div className="flex flex-1 overflow-hidden">
-        {/* Video grid */}
+        {/* Main view area */}
         <div className={cn("flex-1 overflow-hidden", isChatOpen && "lg:mr-80")}>
-          <VideoGrid
-            localStream={localStream}
-            participants={participants}
-            localDisplayName={displayName}
-            localAudioEnabled={audioEnabled}
-            localVideoEnabled={videoEnabled}
-            isLocalHost={isHost}
-            localHandRaised={handRaised}
-            screenShareStream={screenStream}
-          />
+          {activeView === "video" ? (
+            <VideoGrid
+              localStream={localStream}
+              participants={participants}
+              localDisplayName={displayName}
+              localAudioEnabled={audioEnabled}
+              localVideoEnabled={videoEnabled}
+              isLocalHost={isHost}
+              localHandRaised={handRaised}
+              screenShareStream={screenStream}
+            />
+          ) : (
+            <Whiteboard isReadOnly={false} />
+          )}
         </div>
 
         {/* Chat panel */}
