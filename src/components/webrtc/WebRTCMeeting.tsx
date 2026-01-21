@@ -306,6 +306,7 @@ const WebRTCMeeting = ({
               localStream={localStream}
               participants={participants}
               localDisplayName={displayName}
+              localPeerId={peerId}
               localAudioEnabled={audioEnabled}
               localVideoEnabled={videoEnabled}
               isLocalHost={isHost}

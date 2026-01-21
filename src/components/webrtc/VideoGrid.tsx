@@ -1,9 +1,10 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
-import { Mic, MicOff, Video, VideoOff, Hand, User, Wifi, WifiLow, WifiOff, PenTool } from "lucide-react";
+import { Mic, MicOff, Video, VideoOff, Hand, User, Wifi, WifiLow, WifiOff, PenTool, Pin, Maximize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Participant } from "@/hooks/useWebRTC";
+import { useActiveSpeaker } from "@/hooks/useActiveSpeaker";
 import ScreenAnnotationOverlay, { AnnotationAction } from "./ScreenAnnotationOverlay";
 
 export type ConnectionQuality = "good" | "medium" | "poor" | "disconnected";
@@ -16,8 +17,12 @@ interface VideoTileProps {
   isLocal?: boolean;
   isHost?: boolean;
   isSpeaking?: boolean;
+  isActiveSpeaker?: boolean;
   handRaised?: boolean;
   connectionQuality?: ConnectionQuality;
+  isPinned?: boolean;
+  onPin?: () => void;
+  size?: "normal" | "large" | "small";
 }
 
 const ConnectionIndicator = ({ quality }: { quality?: ConnectionQuality }) => {
@@ -53,8 +58,12 @@ const VideoTile = ({
   isLocal = false,
   isHost = false,
   isSpeaking = false,
+  isActiveSpeaker = false,
   handRaised = false,
   connectionQuality = "good",
+  isPinned = false,
+  onPin,
+  size = "normal",
 }: VideoTileProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -66,12 +75,21 @@ const VideoTile = ({
 
   const hasVideo = videoEnabled && stream && stream.getVideoTracks().length > 0;
 
+  const sizeClasses = {
+    small: "min-h-[100px]",
+    normal: "aspect-video",
+    large: "aspect-video min-h-[300px] lg:min-h-[400px]",
+  };
+
   return (
     <div
       className={cn(
-        "relative rounded-lg overflow-hidden bg-muted aspect-video transition-all",
-        isSpeaking && "ring-2 ring-primary",
-        isLocal && "ring-1 ring-primary/50"
+        "relative rounded-lg overflow-hidden bg-muted transition-all duration-300",
+        sizeClasses[size],
+        isActiveSpeaker && "ring-4 ring-primary shadow-lg shadow-primary/20",
+        isSpeaking && !isActiveSpeaker && "ring-2 ring-primary/50",
+        isLocal && !isActiveSpeaker && !isSpeaking && "ring-1 ring-primary/30",
+        isPinned && "ring-2 ring-accent"
       )}
     >
       {hasVideo ? (
@@ -84,24 +102,57 @@ const VideoTile = ({
         />
       ) : (
         <div className="w-full h-full flex items-center justify-center bg-muted">
-          <div className="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center">
-            <User className="w-10 h-10 text-primary" />
+          <div className={cn(
+            "rounded-full bg-primary/20 flex items-center justify-center",
+            size === "large" ? "w-24 h-24" : "w-16 h-16"
+          )}>
+            <User className={cn(
+              "text-primary",
+              size === "large" ? "w-12 h-12" : "w-8 h-8"
+            )} />
           </div>
         </div>
       )}
 
-      {/* Connection quality indicator (top right) */}
-      {!isLocal && (
-        <div className="absolute top-2 right-2">
-          <ConnectionIndicator quality={connectionQuality} />
+      {/* Active speaker indicator */}
+      {isActiveSpeaker && (
+        <div className="absolute top-2 left-2 flex items-center gap-1 bg-primary text-primary-foreground px-2 py-1 rounded-full text-xs font-medium animate-pulse">
+          <Mic className="w-3 h-3" />
+          Speaking
         </div>
       )}
+
+      {/* Connection quality indicator (top right) */}
+      <div className="absolute top-2 right-2 flex items-center gap-1">
+        {!isLocal && <ConnectionIndicator quality={connectionQuality} />}
+        {onPin && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className={cn(
+                  "h-6 w-6 bg-background/60 hover:bg-background/80",
+                  isPinned && "text-accent-foreground bg-accent"
+                )}
+                onClick={onPin}
+              >
+                <Pin className="w-3 h-3" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{isPinned ? "Unpin" : "Pin"}</TooltipContent>
+          </Tooltip>
+        )}
+      </div>
 
       {/* Overlay with name and status */}
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-background/90 to-transparent p-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="text-foreground text-sm font-medium truncate max-w-[120px]">
+            <span className={cn(
+              "text-foreground font-medium truncate",
+              size === "large" ? "text-base max-w-[200px]" : "text-sm max-w-[120px]"
+            )}>
               {displayName}
               {isLocal && " (You)"}
             </span>
@@ -152,6 +203,7 @@ interface VideoGridProps {
   localStream: MediaStream | null;
   participants: Participant[];
   localDisplayName: string;
+  localPeerId?: string | null;
   localAudioEnabled: boolean;
   localVideoEnabled: boolean;
   isLocalHost?: boolean;
@@ -165,6 +217,7 @@ const VideoGrid = ({
   localStream,
   participants,
   localDisplayName,
+  localPeerId,
   localAudioEnabled,
   localVideoEnabled,
   isLocalHost = false,
@@ -174,17 +227,62 @@ const VideoGrid = ({
   remoteAnnotations = [],
 }: VideoGridProps) => {
   const [isAnnotationEnabled, setIsAnnotationEnabled] = useState(false);
-  const totalParticipants = participants.length + 1; // Include local user
+  const [pinnedPeerId, setPinnedPeerId] = useState<string | null>(null);
+  const [isLandscape, setIsLandscape] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  
+  const totalParticipants = participants.length + 1;
+
+  // Active speaker detection
+  const { activeSpeakerId, isSpeaking } = useActiveSpeaker({
+    localStream,
+    localPeerId: localPeerId || "local",
+    participants: participants.map(p => ({ peerId: p.peerId, stream: p.stream })),
+    threshold: 15,
+    debounceMs: 500,
+  });
+
+  // Detect landscape orientation
+  useEffect(() => {
+    const checkOrientation = () => {
+      setIsLandscape(window.innerWidth > window.innerHeight);
+    };
+    
+    checkOrientation();
+    window.addEventListener("resize", checkOrientation);
+    window.addEventListener("orientationchange", checkOrientation);
+    
+    return () => {
+      window.removeEventListener("resize", checkOrientation);
+      window.removeEventListener("orientationchange", checkOrientation);
+    };
+  }, []);
 
   const toggleAnnotation = useCallback(() => {
     setIsAnnotationEnabled((prev) => !prev);
   }, []);
 
+  const handlePin = useCallback((peerId: string) => {
+    setPinnedPeerId(prev => prev === peerId ? null : peerId);
+  }, []);
+
+  // Auto-pin screen share
+  const hasScreenShare = !!screenShareStream;
+
+  // Determine featured participant (pinned or active speaker)
+  const featuredPeerId = pinnedPeerId || (hasScreenShare ? null : activeSpeakerId);
+  const featuredParticipant = featuredPeerId 
+    ? participants.find(p => p.peerId === featuredPeerId)
+    : null;
+  const isLocalFeatured = featuredPeerId === (localPeerId || "local");
+
   // Calculate grid layout
   const getGridClass = () => {
-    if (screenShareStream) {
-      return "grid-cols-1 lg:grid-cols-4"; // Screen share takes priority
+    // If we have a featured view (screen share, pinned, or active speaker in landscape)
+    if (hasScreenShare || (isLandscape && featuredPeerId && totalParticipants > 2)) {
+      return "grid-cols-1"; // Thumbnails will be in sidebar
     }
+    
     if (totalParticipants === 1) return "grid-cols-1 max-w-2xl mx-auto";
     if (totalParticipants === 2) return "grid-cols-1 md:grid-cols-2";
     if (totalParticipants <= 4) return "grid-cols-2";
@@ -192,83 +290,159 @@ const VideoGrid = ({
     return "grid-cols-2 md:grid-cols-3 lg:grid-cols-4";
   };
 
+  // Thumbnail grid class for sidebar view
+  const getThumbnailGridClass = () => {
+    if (totalParticipants <= 4) return "grid-cols-1";
+    return "grid-cols-2";
+  };
+
+  // Show featured layout when screen sharing or in landscape with active speaker
+  const showFeaturedLayout = hasScreenShare || (isLandscape && featuredPeerId && totalParticipants > 2);
+
   return (
     <TooltipProvider>
-      <div className="w-full h-full p-4 overflow-auto">
-        {screenShareStream && (
-          <div className="mb-4">
-            <div className="relative rounded-lg overflow-hidden bg-muted aspect-video max-h-[60vh]">
-              <video
-                autoPlay
-                playsInline
-                muted
-                ref={(el) => {
-                  if (el) el.srcObject = screenShareStream;
-                }}
-                className="w-full h-full object-contain"
-              />
-              
-              {/* Annotation overlay */}
-              <ScreenAnnotationOverlay
-                isEnabled={isAnnotationEnabled}
-                onToggle={toggleAnnotation}
-                onAnnotationAction={onAnnotationAction}
-                remoteAnnotations={remoteAnnotations}
-              />
-              
-              {/* Bottom controls */}
-              <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between">
-                <div className="bg-background/80 px-2 py-1 rounded text-foreground text-sm">
-                  Screen Share
-                </div>
+      <div 
+        ref={containerRef}
+        className={cn(
+          "w-full h-full p-4 overflow-auto",
+          showFeaturedLayout && isLandscape && "flex gap-4"
+        )}
+      >
+        {/* Featured/Screen share area */}
+        {showFeaturedLayout && (
+          <div className={cn(
+            "flex-1",
+            !isLandscape && "mb-4"
+          )}>
+            {hasScreenShare ? (
+              <div className="relative rounded-lg overflow-hidden bg-muted aspect-video max-h-[70vh]">
+                <video
+                  autoPlay
+                  playsInline
+                  muted
+                  ref={(el) => {
+                    if (el) el.srcObject = screenShareStream;
+                  }}
+                  className="w-full h-full object-contain"
+                />
                 
-                {/* Annotation toggle button */}
-                {!isAnnotationEnabled && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        className="gap-2"
-                        onClick={toggleAnnotation}
-                      >
-                        <PenTool className="h-4 w-4" />
-                        Annotate
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Draw on screen share</TooltipContent>
-                  </Tooltip>
-                )}
+                {/* Annotation overlay */}
+                <ScreenAnnotationOverlay
+                  isEnabled={isAnnotationEnabled}
+                  onToggle={toggleAnnotation}
+                  onAnnotationAction={onAnnotationAction}
+                  remoteAnnotations={remoteAnnotations}
+                />
+                
+                {/* Bottom controls */}
+                <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between">
+                  <div className="bg-background/80 px-3 py-1.5 rounded-full text-foreground text-sm flex items-center gap-2">
+                    <Pin className="h-3 w-3" />
+                    Screen Share
+                  </div>
+                  
+                  {!isAnnotationEnabled && (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="gap-2"
+                          onClick={toggleAnnotation}
+                        >
+                          <PenTool className="h-4 w-4" />
+                          Annotate
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Draw on screen share</TooltipContent>
+                    </Tooltip>
+                  )}
+                </div>
               </div>
-            </div>
+            ) : featuredParticipant ? (
+              <VideoTile
+                stream={featuredParticipant.stream}
+                displayName={featuredParticipant.displayName}
+                audioEnabled={featuredParticipant.audioEnabled}
+                videoEnabled={featuredParticipant.videoEnabled}
+                isHost={featuredParticipant.peerId.includes("-host")}
+                isSpeaking={isSpeaking(featuredParticipant.peerId)}
+                isActiveSpeaker={activeSpeakerId === featuredParticipant.peerId}
+                connectionQuality={featuredParticipant.connectionQuality}
+                isPinned={pinnedPeerId === featuredParticipant.peerId}
+                onPin={() => handlePin(featuredParticipant.peerId)}
+                size="large"
+              />
+            ) : isLocalFeatured ? (
+              <VideoTile
+                stream={localStream}
+                displayName={localDisplayName}
+                audioEnabled={localAudioEnabled}
+                videoEnabled={localVideoEnabled}
+                isLocal={true}
+                isHost={isLocalHost}
+                handRaised={localHandRaised}
+                isSpeaking={isSpeaking(localPeerId || "local")}
+                isActiveSpeaker={activeSpeakerId === (localPeerId || "local")}
+                isPinned={pinnedPeerId === (localPeerId || "local")}
+                onPin={() => handlePin(localPeerId || "local")}
+                size="large"
+              />
+            ) : null}
           </div>
         )}
-      
-      <div className={cn("grid gap-4", getGridClass())}>
-        {/* Local video tile */}
-        <VideoTile
-          stream={localStream}
-          displayName={localDisplayName}
-          audioEnabled={localAudioEnabled}
-          videoEnabled={localVideoEnabled}
-          isLocal={true}
-          isHost={isLocalHost}
-          handRaised={localHandRaised}
-        />
 
-        {/* Remote participants */}
-        {participants.map((participant) => (
-          <VideoTile
-            key={participant.peerId}
-            stream={participant.stream}
-            displayName={participant.displayName}
-            audioEnabled={participant.audioEnabled}
-            videoEnabled={participant.videoEnabled}
-            isHost={participant.peerId.includes("-host")}
-            connectionQuality={participant.connectionQuality}
-          />
-        ))}
-      </div>
+        {/* Thumbnail sidebar or regular grid */}
+        <div className={cn(
+          showFeaturedLayout 
+            ? isLandscape 
+              ? "w-48 lg:w-64 flex-shrink-0 space-y-2 overflow-y-auto max-h-full" 
+              : "w-full"
+            : "w-full"
+        )}>
+          <div className={cn(
+            "grid gap-2",
+            showFeaturedLayout ? getThumbnailGridClass() : getGridClass()
+          )}>
+            {/* Local video tile */}
+            {!(showFeaturedLayout && isLocalFeatured) && (
+              <VideoTile
+                stream={localStream}
+                displayName={localDisplayName}
+                audioEnabled={localAudioEnabled}
+                videoEnabled={localVideoEnabled}
+                isLocal={true}
+                isHost={isLocalHost}
+                handRaised={localHandRaised}
+                isSpeaking={isSpeaking(localPeerId || "local")}
+                isActiveSpeaker={activeSpeakerId === (localPeerId || "local")}
+                isPinned={pinnedPeerId === (localPeerId || "local")}
+                onPin={() => handlePin(localPeerId || "local")}
+                size={showFeaturedLayout ? "small" : "normal"}
+              />
+            )}
+
+            {/* Remote participants */}
+            {participants
+              .filter(p => !(showFeaturedLayout && featuredPeerId === p.peerId))
+              .map((participant) => (
+                <VideoTile
+                  key={participant.peerId}
+                  stream={participant.stream}
+                  displayName={participant.displayName}
+                  audioEnabled={participant.audioEnabled}
+                  videoEnabled={participant.videoEnabled}
+                  isHost={participant.peerId.includes("-host")}
+                  isSpeaking={isSpeaking(participant.peerId)}
+                  isActiveSpeaker={activeSpeakerId === participant.peerId}
+                  connectionQuality={participant.connectionQuality}
+                  isPinned={pinnedPeerId === participant.peerId}
+                  onPin={() => handlePin(participant.peerId)}
+                  size={showFeaturedLayout ? "small" : "normal"}
+                />
+              ))}
+          </div>
+        </div>
       </div>
     </TooltipProvider>
   );
