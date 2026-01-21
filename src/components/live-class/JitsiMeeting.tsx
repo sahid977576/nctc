@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Maximize2, Minimize2, PhoneOff, Video, Users, Circle, RefreshCw } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Maximize2, Minimize2, PhoneOff, Video, Users, Circle, RefreshCw, Wifi, WifiOff } from "lucide-react";
 
 interface JitsiMeetingProps {
   roomName: string;
@@ -18,6 +19,8 @@ interface JitsiMeetingProps {
   onRecordingStopped?: (recordingUrl?: string) => void;
 }
 
+type ConnectionQuality = "excellent" | "good" | "fair" | "poor" | "disconnected";
+
 declare global {
   interface Window {
     JitsiMeetExternalAPI: any;
@@ -27,6 +30,48 @@ declare global {
 const generateSecureRoomName = (liveClassId: string): string => {
   const hash = btoa(liveClassId).replace(/[^a-zA-Z0-9]/g, '').substring(0, 16);
   return `NCTC_${hash}`;
+};
+
+const ConnectionQualityIndicator = ({ quality }: { quality: ConnectionQuality }) => {
+  const config = {
+    excellent: { bars: 4, color: "bg-green-500", label: "Excellent connection" },
+    good: { bars: 3, color: "bg-green-400", label: "Good connection" },
+    fair: { bars: 2, color: "bg-yellow-500", label: "Fair connection" },
+    poor: { bars: 1, color: "bg-red-500", label: "Poor connection" },
+    disconnected: { bars: 0, color: "bg-gray-500", label: "Disconnected" },
+  };
+
+  const { bars, color, label } = config[quality];
+
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div className="flex items-center gap-1 px-2 py-1 rounded-md bg-black/40">
+            {quality === "disconnected" ? (
+              <WifiOff className="w-3 h-3 text-gray-400" />
+            ) : (
+              <Wifi className={`w-3 h-3 ${bars >= 3 ? "text-green-400" : bars >= 2 ? "text-yellow-400" : "text-red-400"}`} />
+            )}
+            <div className="flex items-end gap-0.5 h-3">
+              {[1, 2, 3, 4].map((bar) => (
+                <div
+                  key={bar}
+                  className={`w-1 rounded-sm transition-all ${
+                    bar <= bars ? color : "bg-gray-600"
+                  }`}
+                  style={{ height: `${bar * 3}px` }}
+                />
+              ))}
+            </div>
+          </div>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">
+          <p>{label}</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
 };
 
 const JitsiMeeting = ({
@@ -51,6 +96,7 @@ const JitsiMeeting = ({
   const [isRecording, setIsRecording] = useState(false);
   const [loadingTimeout, setLoadingTimeout] = useState(false);
   const [key, setKey] = useState(0);
+  const [connectionQuality, setConnectionQuality] = useState<ConnectionQuality>("good");
   const recordingStateRef = useRef(false);
 
   const onLeaveRef = useRef(onLeave);
@@ -197,6 +243,35 @@ const JitsiMeeting = ({
           }
         });
 
+        // Connection quality monitoring
+        api.addListener("videoQualityChanged", (quality: any) => {
+          console.log("Video quality changed:", quality);
+        });
+
+        // Poll for connection stats every 3 seconds
+        const statsInterval = setInterval(async () => {
+          if (apiRef.current) {
+            try {
+              const stats = await apiRef.current.getConnectionStats();
+              if (stats && stats.connectionQuality !== undefined) {
+                const q = stats.connectionQuality;
+                if (q >= 80) setConnectionQuality("excellent");
+                else if (q >= 60) setConnectionQuality("good");
+                else if (q >= 40) setConnectionQuality("fair");
+                else if (q > 0) setConnectionQuality("poor");
+                else setConnectionQuality("disconnected");
+              }
+            } catch (e) {
+              // Stats not available, use default
+            }
+          }
+        }, 3000);
+
+        // Clean up stats interval on unmount
+        api.addListener("readyToClose", () => {
+          clearInterval(statsInterval);
+        });
+
       } catch (err: any) {
         console.error("Jitsi init error:", err);
         if (mounted) {
@@ -274,6 +349,7 @@ const JitsiMeeting = ({
           {isHost && <Badge variant="outline" className="border-primary text-primary">Host</Badge>}
         </div>
         <div className="flex items-center gap-2">
+          <ConnectionQualityIndicator quality={connectionQuality} />
           <Button size="sm" variant="ghost" className="text-white hover:bg-white/20" onClick={toggleFullscreen}>
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </Button>
