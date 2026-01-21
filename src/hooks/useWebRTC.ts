@@ -70,6 +70,26 @@ export interface WaitingRoomAction {
   actionBy: string;
 }
 
+export interface BreakoutRoom {
+  id: string;
+  name: string;
+  participants: string[];
+}
+
+export interface BreakoutConfig {
+  rooms: BreakoutRoom[];
+  isActive: boolean;
+}
+
+export interface BreakoutAction {
+  type: "start" | "end" | "assign" | "broadcast";
+  rooms?: BreakoutRoom[];
+  peerId?: string;
+  roomId?: string;
+  message?: string;
+  actionBy: string;
+}
+
 interface RoomPresence {
   peerId: string;
   displayName: string;
@@ -117,6 +137,12 @@ export const useWebRTC = ({
   const [isInWaitingRoom, setIsInWaitingRoom] = useState(!isHost && enableWaitingRoom);
   const [isAdmitted, setIsAdmitted] = useState(isHost || !enableWaitingRoom);
   const [waitingRoomDenied, setWaitingRoomDenied] = useState(false);
+  
+  // Breakout room state
+  const [breakoutConfig, setBreakoutConfig] = useState<BreakoutConfig | null>(null);
+  const [assignedBreakoutRoom, setAssignedBreakoutRoom] = useState<string | null>(null);
+  const [isInBreakoutRoom, setIsInBreakoutRoom] = useState(false);
+  const [breakoutBroadcastMessage, setBreakoutBroadcastMessage] = useState<string | null>(null);
 
   const peerRef = useRef<Peer | null>(null);
   const mediaConnectionsRef = useRef<Map<string, MediaConnection>>(new Map());
@@ -581,6 +607,68 @@ export const useWebRTC = ({
           });
           return updated;
         });
+      } else if (message.type === "breakout-action") {
+        // Breakout room actions from host
+        const action = message.data as BreakoutAction;
+        console.log("🏠 Breakout action received:", action);
+        
+        if (action.type === "start" && action.rooms) {
+          // Host started breakout rooms
+          setBreakoutConfig({ rooms: action.rooms, isActive: true });
+          
+          // Check if we're assigned to a room
+          const myRoom = action.rooms.find(r => r.participants.includes(myPeerIdRef.current || ""));
+          if (myRoom) {
+            setAssignedBreakoutRoom(myRoom.name);
+            setChatMessages((prev) => [
+              ...prev,
+              {
+                id: Date.now().toString(),
+                sender: "system",
+                senderName: "System",
+                content: `You have been assigned to ${myRoom.name}. Click 'Join Room' to enter.`,
+                timestamp: new Date(),
+                type: "system",
+              },
+            ]);
+          }
+        } else if (action.type === "end") {
+          // Host ended breakout rooms - bring everyone back
+          setBreakoutConfig(null);
+          setAssignedBreakoutRoom(null);
+          setIsInBreakoutRoom(false);
+          setChatMessages((prev) => [
+            ...prev,
+            {
+              id: Date.now().toString(),
+              sender: "system",
+              senderName: "System",
+              content: "Breakout rooms have been closed. You are back in the main room.",
+              timestamp: new Date(),
+              type: "system",
+            },
+          ]);
+        } else if (action.type === "broadcast" && action.message) {
+          // Host broadcast message to all rooms
+          setBreakoutBroadcastMessage(action.message);
+        } else if (action.type === "assign" && action.peerId === myPeerIdRef.current && action.roomId) {
+          // We've been moved to a different room
+          const room = breakoutConfig?.rooms.find(r => r.id === action.roomId);
+          if (room) {
+            setAssignedBreakoutRoom(room.name);
+            setChatMessages((prev) => [
+              ...prev,
+              {
+                id: Date.now().toString(),
+                sender: "system",
+                senderName: "System",
+                content: `You have been moved to ${room.name}.`,
+                timestamp: new Date(),
+                type: "system",
+              },
+            ]);
+          }
+        }
       }
     });
 
@@ -1343,6 +1431,66 @@ export const useWebRTC = ({
     waitingParticipants.forEach((p) => admitParticipant(p.peerId));
   }, [waitingParticipants, admitParticipant]);
 
+  // Start breakout rooms (host only)
+  const startBreakoutRooms = useCallback((rooms: BreakoutRoom[]) => {
+    if (localRole !== "host" && localRole !== "cohost") return;
+    
+    const action: BreakoutAction = {
+      type: "start",
+      rooms,
+      actionBy: myPeerIdRef.current || "host",
+    };
+    
+    setBreakoutConfig({ rooms, isActive: true });
+    broadcast("breakout-action", action);
+    console.log("🏠 Started breakout rooms:", rooms);
+  }, [localRole, broadcast]);
+
+  // End breakout rooms (host only)
+  const endBreakoutRooms = useCallback(() => {
+    if (localRole !== "host" && localRole !== "cohost") return;
+    
+    const action: BreakoutAction = {
+      type: "end",
+      actionBy: myPeerIdRef.current || "host",
+    };
+    
+    setBreakoutConfig(null);
+    setAssignedBreakoutRoom(null);
+    setIsInBreakoutRoom(false);
+    broadcast("breakout-action", action);
+    console.log("🏠 Ended breakout rooms");
+  }, [localRole, broadcast]);
+
+  // Broadcast message to all breakout rooms (host only)
+  const broadcastToBreakoutRooms = useCallback((message: string) => {
+    if (localRole !== "host" && localRole !== "cohost") return;
+    
+    const action: BreakoutAction = {
+      type: "broadcast",
+      message,
+      actionBy: myPeerIdRef.current || "host",
+    };
+    
+    broadcast("breakout-action", action);
+    console.log("📢 Broadcast to breakout rooms:", message);
+  }, [localRole, broadcast]);
+
+  // Join assigned breakout room
+  const joinBreakoutRoom = useCallback(() => {
+    setIsInBreakoutRoom(true);
+  }, []);
+
+  // Return to main room
+  const returnToMainRoom = useCallback(() => {
+    setIsInBreakoutRoom(false);
+  }, []);
+
+  // Clear broadcast message
+  const clearBreakoutBroadcast = useCallback(() => {
+    setBreakoutBroadcastMessage(null);
+  }, []);
+
   return {
     // State
     localStream,
@@ -1368,6 +1516,10 @@ export const useWebRTC = ({
     isInWaitingRoom,
     isAdmitted,
     waitingRoomDenied,
+    breakoutConfig,
+    assignedBreakoutRoom,
+    isInBreakoutRoom,
+    breakoutBroadcastMessage,
     
     // Actions
     initialize,
@@ -1386,6 +1538,12 @@ export const useWebRTC = ({
     admitParticipant,
     denyParticipant,
     admitAllParticipants,
+    startBreakoutRooms,
+    endBreakoutRooms,
+    broadcastToBreakoutRooms,
+    joinBreakoutRoom,
+    returnToMainRoom,
+    clearBreakoutBroadcast,
     endSession,
   };
 };
