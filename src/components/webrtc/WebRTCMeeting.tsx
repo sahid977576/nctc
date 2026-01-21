@@ -3,9 +3,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Video, ArrowLeft, AlertCircle, RefreshCw, PenTool, Users, UserMinus } from "lucide-react";
+import { Loader2, Video, ArrowLeft, AlertCircle, RefreshCw, PenTool, Users, UserMinus, LayoutGrid } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { useWebRTC, WhiteboardAction } from "@/hooks/useWebRTC";
+import { useWebRTC, WhiteboardAction, BreakoutRoom } from "@/hooks/useWebRTC";
 import { useRecording } from "@/hooks/useRecording";
 import { useToast } from "@/hooks/use-toast";
 import VideoGrid from "./VideoGrid";
@@ -13,6 +13,8 @@ import ChatPanel from "./ChatPanel";
 import MeetingControls from "./MeetingControls";
 import Whiteboard from "./Whiteboard";
 import ParticipantListSidebar from "./ParticipantListSidebar";
+import BreakoutRoomManager from "./BreakoutRoomManager";
+import BreakoutRoomNotification from "./BreakoutRoomNotification";
 import { cn } from "@/lib/utils";
 
 interface WebRTCMeetingProps {
@@ -43,6 +45,8 @@ const WebRTCMeeting = ({
   const [hasInitialized, setHasInitialized] = useState(false);
   const [activeView, setActiveView] = useState<"video" | "whiteboard">("video");
   const [recordingBlob, setRecordingBlob] = useState<Blob | null>(null);
+  const [isBreakoutManagerOpen, setIsBreakoutManagerOpen] = useState(false);
+  const [breakoutRooms, setBreakoutRooms] = useState<BreakoutRoom[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
   const videoGridRef = useRef<HTMLDivElement>(null);
 
@@ -65,6 +69,10 @@ const WebRTCMeeting = ({
     pinnedState,
     localRole,
     isBanned,
+    breakoutConfig,
+    assignedBreakoutRoom,
+    isInBreakoutRoom,
+    breakoutBroadcastMessage,
     initialize,
     toggleAudio,
     toggleVideo,
@@ -78,6 +86,12 @@ const WebRTCMeeting = ({
     broadcastPinState,
     changeParticipantRole,
     banParticipant,
+    startBreakoutRooms,
+    endBreakoutRooms,
+    broadcastToBreakoutRooms,
+    joinBreakoutRoom,
+    returnToMainRoom,
+    clearBreakoutBroadcast,
     endSession,
   } = useWebRTC({
     roomId,
@@ -186,6 +200,44 @@ const WebRTCMeeting = ({
   const handleRetry = useCallback(() => {
     setHasInitialized(false);
   }, []);
+
+  // Handle breakout room creation
+  const handleCreateBreakoutRooms = useCallback((rooms: BreakoutRoom[]) => {
+    setBreakoutRooms(rooms);
+  }, []);
+
+  // Handle starting breakout rooms
+  const handleStartBreakout = useCallback(() => {
+    startBreakoutRooms(breakoutRooms);
+    setIsBreakoutManagerOpen(false);
+    toast({
+      title: "Breakout Rooms Started",
+      description: `${breakoutRooms.length} rooms are now active.`,
+    });
+  }, [breakoutRooms, startBreakoutRooms, toast]);
+
+  // Handle ending breakout rooms
+  const handleEndBreakout = useCallback(() => {
+    endBreakoutRooms();
+    setBreakoutRooms([]);
+    toast({
+      title: "Breakout Rooms Closed",
+      description: "All participants have returned to the main room.",
+    });
+  }, [endBreakoutRooms, toast]);
+
+  // Handle moving participant between rooms (for live session)
+  const handleMoveParticipant = useCallback((peerId: string, roomId: string) => {
+    // This is handled internally by breakout config updates
+    console.log("Move participant:", peerId, "to room:", roomId);
+  }, []);
+
+  // Get assigned breakout room name
+  const getAssignedRoomName = useCallback(() => {
+    if (!assignedBreakoutRoom || !breakoutConfig) return null;
+    const room = breakoutConfig.rooms.find(r => r.id === assignedBreakoutRoom);
+    return room?.name || null;
+  }, [assignedBreakoutRoom, breakoutConfig]);
 
   // Banned state
   if (isBanned) {
@@ -304,7 +356,7 @@ const WebRTCMeeting = ({
             </div>
           </div>
         </div>
-        {/* View tabs */}
+        {/* View tabs and breakout button */}
         <div className="flex items-center gap-2">
           <Tabs value={activeView} onValueChange={(v) => setActiveView(v as "video" | "whiteboard")}>
             <TabsList className="h-8">
@@ -318,6 +370,25 @@ const WebRTCMeeting = ({
               </TabsTrigger>
             </TabsList>
           </Tabs>
+          {/* Breakout rooms button - host/cohost only */}
+          {(isHost || localRole === "host" || localRole === "cohost") && (
+            <Button
+              variant={breakoutConfig?.isActive ? "default" : "outline"}
+              size="sm"
+              className="h-8 gap-1"
+              onClick={() => setIsBreakoutManagerOpen(true)}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">
+                {breakoutConfig?.isActive ? "Manage Rooms" : "Breakout"}
+              </span>
+              {breakoutConfig?.isActive && (
+                <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-[10px]">
+                  {breakoutConfig.rooms.length}
+                </Badge>
+              )}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -427,6 +498,29 @@ const WebRTCMeeting = ({
         onToggleFullscreen={toggleFullscreen}
         onMuteAll={muteAllParticipants}
         onLeave={handleLeave}
+      />
+
+      {/* Breakout Room Manager Dialog */}
+      <BreakoutRoomManager
+        isOpen={isBreakoutManagerOpen}
+        onClose={() => setIsBreakoutManagerOpen(false)}
+        participants={participants}
+        breakoutConfig={breakoutConfig}
+        onCreateRooms={handleCreateBreakoutRooms}
+        onStartBreakout={handleStartBreakout}
+        onEndBreakout={handleEndBreakout}
+        onMoveParticipant={handleMoveParticipant}
+        onBroadcastMessage={broadcastToBreakoutRooms}
+      />
+
+      {/* Breakout Room Notification (for participants) */}
+      <BreakoutRoomNotification
+        roomName={getAssignedRoomName()}
+        isInBreakoutRoom={isInBreakoutRoom}
+        onJoinBreakoutRoom={joinBreakoutRoom}
+        onReturnToMain={returnToMainRoom}
+        broadcastMessage={breakoutBroadcastMessage}
+        onDismissBroadcast={clearBreakoutBroadcast}
       />
     </div>
   );
