@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Badge } from "@/components/ui/badge";
 import {
   Mic,
   MicOff,
@@ -16,6 +17,10 @@ import {
   VolumeX,
   Copy,
   Check,
+  Circle,
+  Pause,
+  Play,
+  Square,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -31,6 +36,15 @@ export interface MeetingControlsProps {
   isParticipantListOpen?: boolean;
   participantCount: number;
   roomId: string;
+  // Recording props
+  isRecording?: boolean;
+  isRecordingPaused?: boolean;
+  recordingDuration?: string;
+  onStartRecording?: () => void;
+  onPauseRecording?: () => void;
+  onResumeRecording?: () => void;
+  onStopRecording?: () => void;
+  // Other callbacks
   onToggleAudio: () => void;
   onToggleVideo: () => void;
   onToggleScreenShare: () => void;
@@ -53,6 +67,13 @@ const MeetingControls = ({
   isParticipantListOpen = false,
   participantCount,
   roomId,
+  isRecording = false,
+  isRecordingPaused = false,
+  recordingDuration = "00:00",
+  onStartRecording,
+  onPauseRecording,
+  onResumeRecording,
+  onStopRecording,
   onToggleAudio,
   onToggleVideo,
   onToggleScreenShare,
@@ -207,6 +228,64 @@ const MeetingControls = ({
             </TooltipTrigger>
             <TooltipContent>Chat</TooltipContent>
           </Tooltip>
+
+          {/* Recording controls - host only */}
+          {isHost && onStartRecording && (
+            <>
+              {!isRecording ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="rounded-full h-12 w-12"
+                      onClick={onStartRecording}
+                    >
+                      <Circle className="h-5 w-5 text-destructive fill-destructive" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Start Recording</TooltipContent>
+                </Tooltip>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Badge variant="destructive" className="flex items-center gap-1 animate-pulse">
+                    <Circle className="h-2 w-2 fill-current" />
+                    {recordingDuration}
+                  </Badge>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="rounded-full h-10 w-10"
+                        onClick={isRecordingPaused ? onResumeRecording : onPauseRecording}
+                      >
+                        {isRecordingPaused ? (
+                          <Play className="h-4 w-4" />
+                        ) : (
+                          <Pause className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{isRecordingPaused ? "Resume" : "Pause"}</TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="destructive"
+                        size="icon"
+                        className="rounded-full h-10 w-10"
+                        onClick={onStopRecording}
+                      >
+                        <Square className="h-4 w-4 fill-current" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Stop Recording</TooltipContent>
+                  </Tooltip>
+                </div>
+              )}
+            </>
+          )}
 
           {isHost && (
             <Tooltip>
