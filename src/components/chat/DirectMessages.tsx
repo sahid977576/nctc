@@ -1,0 +1,519 @@
+import { useState, useEffect, useRef } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/hooks/use-toast";
+import { Send, MessageCircle, ArrowLeft, Users, Search, Paperclip, X, Image, File } from "lucide-react";
+import { format, isToday, isYesterday } from "date-fns";
+
+interface DirectMessagesProps {
+  currentUserId: string;
+  currentUserName: string;
+  userRole: "student" | "teacher";
+}
+
+interface Contact {
+  id: string;
+  full_name: string;
+  avatar_url: string | null;
+  roll_number: string | null;
+  email: string | null;
+  unread_count?: number;
+}
+
+interface Message {
+  id: string;
+  sender_id: string;
+  receiver_id: string;
+  content: string | null;
+  file_url: string | null;
+  file_name: string | null;
+  file_type: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMessagesProps) => {
+  const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
+  const [message, setMessage] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  // Fetch contacts (teachers for students, students for teachers)
+  const { data: contacts = [], isLoading: contactsLoading } = useQuery({
+    queryKey: ["dm-contacts", currentUserId, userRole],
+    queryFn: async () => {
+      // For students: get teachers from their enrolled courses
+      // For teachers: get students from their courses
+      if (userRole === "student") {
+        const { data: enrollments } = await supabase
+          .from("enrollments")
+          .select("course:courses(teacher_id)")
+          .eq("student_id", currentUserId)
+          .eq("status", "active");
+
+        const teacherIds = [...new Set(
+          enrollments?.map((e: any) => e.course?.teacher_id).filter(Boolean)
+        )];
+
+        if (teacherIds.length === 0) return [];
+
+        const { data: teachers } = await supabase
+          .from("profiles")
+          .select("id, full_name, avatar_url, email")
+          .in("id", teacherIds);
+
+        return (teachers || []) as Contact[];
+      } else {
+        const { data: courses } = await supabase
+          .from("courses")
+          .select("id")
+          .eq("teacher_id", currentUserId);
+
+        const courseIds = courses?.map((c) => c.id) || [];
+        if (courseIds.length === 0) return [];
+
+        const { data: enrollments } = await supabase
+          .from("enrollments")
+          .select("student:student_id(id, full_name, avatar_url, roll_number, email)")
+          .in("course_id", courseIds)
+          .eq("status", "active");
+
+        const students = enrollments?.map((e: any) => e.student).filter(Boolean) || [];
+        const uniqueStudents = Array.from(
+          new Map(students.map((s: any) => [s.id, s])).values()
+        );
+
+        return uniqueStudents as Contact[];
+      }
+    },
+  });
+
+  // Fetch unread counts
+  const { data: unreadCounts = {} } = useQuery({
+    queryKey: ["dm-unread-counts", currentUserId],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("direct_messages")
+        .select("sender_id")
+        .eq("receiver_id", currentUserId)
+        .eq("is_read", false);
+
+      const counts: Record<string, number> = {};
+      data?.forEach((msg) => {
+        counts[msg.sender_id] = (counts[msg.sender_id] || 0) + 1;
+      });
+      return counts;
+    },
+    refetchInterval: 10000,
+  });
+
+  // Fetch messages for selected contact
+  const { data: messages = [], isLoading: messagesLoading } = useQuery({
+    queryKey: ["dm-messages", currentUserId, selectedContact?.id],
+    queryFn: async () => {
+      if (!selectedContact) return [];
+
+      const { data, error } = await supabase
+        .from("direct_messages")
+        .select("*")
+        .or(
+          `and(sender_id.eq.${currentUserId},receiver_id.eq.${selectedContact.id}),and(sender_id.eq.${selectedContact.id},receiver_id.eq.${currentUserId})`
+        )
+        .order("created_at", { ascending: true });
+
+      if (error) throw error;
+      return data as Message[];
+    },
+    enabled: !!selectedContact,
+  });
+
+  // Mark messages as read
+  useEffect(() => {
+    if (selectedContact && messages.length > 0) {
+      const unreadMessages = messages.filter(
+        (m) => m.receiver_id === currentUserId && !m.is_read
+      );
+      if (unreadMessages.length > 0) {
+        supabase
+          .from("direct_messages")
+          .update({ is_read: true })
+          .eq("receiver_id", currentUserId)
+          .eq("sender_id", selectedContact.id)
+          .eq("is_read", false)
+          .then(() => {
+            queryClient.invalidateQueries({ queryKey: ["dm-unread-counts"] });
+          });
+      }
+    }
+  }, [selectedContact, messages, currentUserId, queryClient]);
+
+  // Real-time subscription for new messages
+  useEffect(() => {
+    const channel = supabase
+      .channel("dm-updates")
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "direct_messages",
+          filter: `receiver_id=eq.${currentUserId}`,
+        },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["dm-messages"] });
+          queryClient.invalidateQueries({ queryKey: ["dm-unread-counts"] });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [currentUserId, queryClient]);
+
+  // Scroll to bottom on new messages
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages]);
+
+  // Send message mutation
+  const sendMessage = useMutation({
+    mutationFn: async ({ content, fileUrl, fileName, fileType }: { content?: string; fileUrl?: string; fileName?: string; fileType?: string }) => {
+      if (!selectedContact) throw new Error("No contact selected");
+      
+      const { error } = await supabase.from("direct_messages").insert({
+        sender_id: currentUserId,
+        receiver_id: selectedContact.id,
+        content: content || null,
+        file_url: fileUrl || null,
+        file_name: fileName || null,
+        file_type: fileType || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setMessage("");
+      queryClient.invalidateQueries({ queryKey: ["dm-messages"] });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to send message. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSend = () => {
+    if (!message.trim()) return;
+    sendMessage.mutate({ content: message });
+  };
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedContact) return;
+
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    if (file.size > maxSize) {
+      toast({
+        title: "File too large",
+        description: "Maximum file size is 10MB",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const fileExt = file.name.split(".").pop();
+      const filePath = `${currentUserId}/${Date.now()}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("chat-attachments")
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from("chat-attachments")
+        .getPublicUrl(filePath);
+
+      await sendMessage.mutateAsync({
+        fileUrl: urlData.publicUrl,
+        fileName: file.name,
+        fileType: file.type,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Upload failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  const formatMessageDate = (dateString: string) => {
+    const date = new Date(dateString);
+    if (isToday(date)) {
+      return format(date, "h:mm a");
+    } else if (isYesterday(date)) {
+      return `Yesterday ${format(date, "h:mm a")}`;
+    }
+    return format(date, "MMM d, h:mm a");
+  };
+
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
+  };
+
+  const filteredContacts = contacts.filter((c) =>
+    c.full_name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const totalUnread = Object.values(unreadCounts).reduce((a, b) => a + b, 0);
+
+  const renderFileAttachment = (msg: Message) => {
+    if (!msg.file_url) return null;
+
+    const isImage = msg.file_type?.startsWith("image/");
+
+    if (isImage) {
+      return (
+        <a href={msg.file_url} target="_blank" rel="noopener noreferrer">
+          <img
+            src={msg.file_url}
+            alt={msg.file_name || "Image"}
+            className="max-w-[200px] rounded-lg mt-2"
+          />
+        </a>
+      );
+    }
+
+    return (
+      <a
+        href={msg.file_url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center gap-2 mt-2 p-2 bg-background/50 rounded-lg hover:bg-background/80"
+      >
+        <File className="w-4 h-4" />
+        <span className="text-sm truncate">{msg.file_name}</span>
+      </a>
+    );
+  };
+
+  // Contact list view
+  if (!selectedContact) {
+    return (
+      <Card className="h-[500px] flex flex-col">
+        <CardHeader className="pb-3 border-b">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <MessageCircle className="w-5 h-5 text-primary" />
+              <CardTitle className="text-lg">Messages</CardTitle>
+            </div>
+            {totalUnread > 0 && (
+              <Badge className="bg-destructive">{totalUnread}</Badge>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
+          <div className="p-3 border-b">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input
+                placeholder={`Search ${userRole === "student" ? "teachers" : "students"}...`}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+          </div>
+          <ScrollArea className="flex-1">
+            {contactsLoading ? (
+              <div className="flex items-center justify-center h-full">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
+              </div>
+            ) : filteredContacts.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-4">
+                <Users className="w-12 h-12 mb-2 opacity-50" />
+                <p>No {userRole === "student" ? "teachers" : "students"} found</p>
+                <p className="text-sm text-center">
+                  {userRole === "student"
+                    ? "Enroll in courses to message teachers"
+                    : "Students from your courses will appear here"}
+                </p>
+              </div>
+            ) : (
+              <div className="p-2 space-y-1">
+                {filteredContacts.map((contact) => (
+                  <button
+                    key={contact.id}
+                    onClick={() => setSelectedContact(contact)}
+                    className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors text-left"
+                  >
+                    <Avatar>
+                      <AvatarImage src={contact.avatar_url || undefined} />
+                      <AvatarFallback>{getInitials(contact.full_name)}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{contact.full_name}</p>
+                      <p className="text-sm text-muted-foreground truncate">
+                        {contact.roll_number || contact.email}
+                      </p>
+                    </div>
+                    {unreadCounts[contact.id] > 0 && (
+                      <Badge className="bg-destructive">{unreadCounts[contact.id]}</Badge>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Chat view
+  return (
+    <Card className="h-[500px] flex flex-col">
+      <CardHeader className="pb-3 border-b">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => setSelectedContact(null)}>
+            <ArrowLeft className="w-4 h-4" />
+          </Button>
+          <Avatar>
+            <AvatarImage src={selectedContact.avatar_url || undefined} />
+            <AvatarFallback>{getInitials(selectedContact.full_name)}</AvatarFallback>
+          </Avatar>
+          <div>
+            <CardTitle className="text-base">{selectedContact.full_name}</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {selectedContact.roll_number || selectedContact.email}
+            </p>
+          </div>
+        </div>
+      </CardHeader>
+
+      <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
+        <ScrollArea className="flex-1 p-4" ref={scrollRef}>
+          {messagesLoading ? (
+            <div className="flex items-center justify-center h-full">
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+              <MessageCircle className="w-12 h-12 mb-2 opacity-50" />
+              <p>No messages yet</p>
+              <p className="text-sm">Start the conversation!</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {messages.map((msg) => {
+                const isOwn = msg.sender_id === currentUserId;
+                return (
+                  <div
+                    key={msg.id}
+                    className={`flex ${isOwn ? "justify-end" : "justify-start"}`}
+                  >
+                    <div className={`max-w-[70%] ${isOwn ? "items-end" : "items-start"}`}>
+                      <div
+                        className={`rounded-2xl px-4 py-2 ${
+                          isOwn
+                            ? "bg-primary text-primary-foreground rounded-br-md"
+                            : "bg-muted rounded-bl-md"
+                        }`}
+                      >
+                        {msg.content && (
+                          <p className="text-sm whitespace-pre-wrap break-words">
+                            {msg.content}
+                          </p>
+                        )}
+                        {renderFileAttachment(msg)}
+                      </div>
+                      <div
+                        className={`text-xs text-muted-foreground mt-1 ${
+                          isOwn ? "text-right" : "text-left"
+                        }`}
+                      >
+                        {formatMessageDate(msg.created_at)}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </ScrollArea>
+
+        <div className="p-4 border-t">
+          <div className="flex gap-2">
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileUpload}
+              className="hidden"
+              accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+            />
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+            >
+              <Paperclip className="w-4 h-4" />
+            </Button>
+            <Input
+              placeholder="Type a message..."
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              onKeyPress={handleKeyPress}
+              disabled={sendMessage.isPending || isUploading}
+              className="flex-1"
+            />
+            <Button
+              onClick={handleSend}
+              disabled={!message.trim() || sendMessage.isPending || isUploading}
+              size="icon"
+            >
+              <Send className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+export default DirectMessages;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Maximize2, Minimize2, PhoneOff, Video, Users, Circle } from "lucide-react";
+import { Maximize2, Minimize2, PhoneOff, Video, Users, Circle, RefreshCw } from "lucide-react";
 
 interface JitsiMeetingProps {
   roomName: string;
@@ -24,7 +24,6 @@ declare global {
 }
 
 const generateSecureRoomName = (liveClassId: string): string => {
-  // Create a secure, non-guessable room name using the class ID
   const hash = btoa(liveClassId).replace(/[^a-zA-Z0-9]/g, '').substring(0, 16);
   return `NCTC_${hash}`;
 };
@@ -48,17 +47,17 @@ const JitsiMeeting = ({
   const [participantCount, setParticipantCount] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
+  const [loadingTimeout, setLoadingTimeout] = useState(false);
   const initializingRef = useRef(false);
   const recordingStateRef = useRef(false);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Store callbacks in refs to avoid dependency issues
   const onLeaveRef = useRef(onLeave);
   const onParticipantJoinedRef = useRef(onParticipantJoined);
   const onParticipantLeftRef = useRef(onParticipantLeft);
   const onRecordingStartedRef = useRef(onRecordingStarted);
   const onRecordingStoppedRef = useRef(onRecordingStopped);
 
-  // Update refs when callbacks change
   useEffect(() => {
     onLeaveRef.current = onLeave;
     onParticipantJoinedRef.current = onParticipantJoined;
@@ -67,14 +66,34 @@ const JitsiMeeting = ({
     onRecordingStoppedRef.current = onRecordingStopped;
   }, [onLeave, onParticipantJoined, onParticipantLeft, onRecordingStarted, onRecordingStopped]);
 
+  const retryConnection = useCallback(() => {
+    setError(null);
+    setIsLoading(true);
+    setLoadingTimeout(false);
+    initializingRef.current = false;
+    if (apiRef.current) {
+      try {
+        apiRef.current.dispose();
+      } catch (e) {}
+      apiRef.current = null;
+    }
+    // Force re-mount by changing key in parent or reload
+    window.location.reload();
+  }, []);
+
   useEffect(() => {
-    // Prevent double initialization
     if (initializingRef.current || apiRef.current) {
       return;
     }
     initializingRef.current = true;
 
-    // Load Jitsi Meet API script
+    // Set loading timeout - show retry button after 15 seconds
+    timeoutRef.current = setTimeout(() => {
+      if (isLoading) {
+        setLoadingTimeout(true);
+      }
+    }, 15000);
+
     const loadJitsiScript = (): Promise<void> => {
       return new Promise((resolve, reject) => {
         if (window.JitsiMeetExternalAPI) {
@@ -82,18 +101,40 @@ const JitsiMeeting = ({
           return;
         }
 
-        // Check if script is already being loaded
         const existingScript = document.querySelector('script[src="https://meet.jit.si/external_api.js"]');
         if (existingScript) {
-          existingScript.addEventListener('load', () => resolve());
-          existingScript.addEventListener('error', () => reject(new Error("Failed to load Jitsi API")));
+          if (window.JitsiMeetExternalAPI) {
+            resolve();
+            return;
+          }
+          const checkLoaded = setInterval(() => {
+            if (window.JitsiMeetExternalAPI) {
+              clearInterval(checkLoaded);
+              resolve();
+            }
+          }, 100);
+          setTimeout(() => {
+            clearInterval(checkLoaded);
+            if (!window.JitsiMeetExternalAPI) {
+              reject(new Error("Jitsi API load timeout"));
+            }
+          }, 10000);
           return;
         }
 
         const script = document.createElement("script");
         script.src = "https://meet.jit.si/external_api.js";
         script.async = true;
-        script.onload = () => resolve();
+        script.onload = () => {
+          // Wait a moment for API to initialize
+          setTimeout(() => {
+            if (window.JitsiMeetExternalAPI) {
+              resolve();
+            } else {
+              reject(new Error("Jitsi API not available after load"));
+            }
+          }, 500);
+        };
         script.onerror = () => reject(new Error("Failed to load Jitsi API"));
         document.head.appendChild(script);
       });
@@ -111,7 +152,6 @@ const JitsiMeeting = ({
           throw new Error("Jitsi API not loaded");
         }
 
-        // Jitsi configuration
         const options = {
           roomName: roomName,
           width: "100%",
@@ -129,7 +169,6 @@ const JitsiMeeting = ({
             enableWelcomePage: false,
             enableClosePage: false,
             disableModeratorIndicator: false,
-            // Enable simple toolbar
             toolbarButtons: [
               'camera',
               'chat',
@@ -145,21 +184,16 @@ const JitsiMeeting = ({
               'videoquality',
               ...(isHost ? ['recording', 'mute-everyone', 'security'] : []),
             ],
-            // Disable features that cause issues
             enableLobby: false,
             enableInsecureRoomNameWarning: false,
             hideConferenceSubject: false,
             hideConferenceTimer: false,
-            // Recording settings - only notify once
             fileRecordingsEnabled: isHost,
             liveStreamingEnabled: isHost,
-            // Disable auto-kick for inactive users
             enableAutomaticUrlCopy: false,
-            // Reduce complexity
             disablePolls: true,
             disableReactions: false,
             disableSelfView: false,
-            // Non-host restrictions
             ...(isHost ? {} : {
               remoteVideoMenu: {
                 disableKick: true,
@@ -190,15 +224,16 @@ const JitsiMeeting = ({
           lang: 'en',
         };
 
-        // Create the Jitsi Meet instance
         const api = new window.JitsiMeetExternalAPI("meet.jit.si", options);
         apiRef.current = api;
 
-        // Set up event listeners
         api.addListener("videoConferenceJoined", () => {
           console.log("Jitsi: Conference joined successfully");
           setIsLoading(false);
-          // Set subject/title
+          setLoadingTimeout(false);
+          if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+          }
           if (classTitle) {
             api.executeCommand('subject', classTitle);
           }
@@ -224,7 +259,6 @@ const JitsiMeeting = ({
           onLeaveRef.current?.();
         });
 
-        // Get initial participant count after a delay
         setTimeout(() => {
           if (apiRef.current) {
             try {
@@ -238,10 +272,8 @@ const JitsiMeeting = ({
           }
         }, 2000);
 
-        // Recording events - with debounce to prevent cycling
         api.addListener("recordingStatusChanged", (status: any) => {
           const newState = !!status.on;
-          // Only trigger if state actually changed
           if (recordingStateRef.current !== newState) {
             recordingStateRef.current = newState;
             setIsRecording(newState);
@@ -253,7 +285,6 @@ const JitsiMeeting = ({
           }
         });
 
-        // Handle errors
         api.addListener("errorOccurred", (error: any) => {
           console.error("Jitsi error:", error);
         });
@@ -269,6 +300,9 @@ const JitsiMeeting = ({
     initJitsi();
 
     return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
       if (apiRef.current) {
         try {
           apiRef.current.dispose();
@@ -297,7 +331,6 @@ const JitsiMeeting = ({
     }
   }, []);
 
-  // Listen for fullscreen changes
   useEffect(() => {
     const handleFullscreenChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
@@ -313,7 +346,10 @@ const JitsiMeeting = ({
           <Video className="w-16 h-16 mx-auto mb-4 text-destructive" />
           <h3 className="text-lg font-semibold mb-2">Connection Error</h3>
           <p className="text-muted-foreground mb-4">{error}</p>
-          <Button onClick={() => window.location.reload()}>Retry</Button>
+          <Button onClick={retryConnection} className="gap-2">
+            <RefreshCw className="w-4 h-4" />
+            Retry Connection
+          </Button>
         </CardContent>
       </Card>
     );
@@ -376,6 +412,17 @@ const JitsiMeeting = ({
           <p className="text-sm text-muted-foreground mt-2">
             Please allow camera and microphone access when prompted
           </p>
+          {loadingTimeout && (
+            <div className="mt-6 text-center">
+              <p className="text-sm text-yellow-600 mb-3">
+                Connection is taking longer than expected
+              </p>
+              <Button onClick={retryConnection} variant="outline" className="gap-2">
+                <RefreshCw className="w-4 h-4" />
+                Retry Connection
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
