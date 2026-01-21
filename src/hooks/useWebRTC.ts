@@ -272,21 +272,47 @@ export const useWebRTC = ({
     });
   }, [displayName]);
 
-  // Remove a participant
+  // Remove a participant - PROPER CLEANUP
   const removeParticipant = useCallback((peerId: string) => {
-    console.log("🚪 Removing participant:", peerId);
-    mediaConnectionsRef.current.get(peerId)?.close();
-    mediaConnectionsRef.current.delete(peerId);
-    dataConnectionsRef.current.get(peerId)?.close();
-    dataConnectionsRef.current.delete(peerId);
+    console.log("🚪 [WebRTC] Removing participant:", peerId);
+    
+    // Close media connection and underlying RTCPeerConnection
+    const mediaConn = mediaConnectionsRef.current.get(peerId);
+    if (mediaConn) {
+      try {
+        if (mediaConn.peerConnection) {
+          mediaConn.peerConnection.close();
+        }
+        mediaConn.close();
+      } catch (e) {
+        console.error("Error closing media connection:", e);
+      }
+      mediaConnectionsRef.current.delete(peerId);
+    }
+    
+    // Close data connection
+    const dataConn = dataConnectionsRef.current.get(peerId);
+    if (dataConn) {
+      try {
+        dataConn.close();
+      } catch (e) {
+        console.error("Error closing data connection:", e);
+      }
+      dataConnectionsRef.current.delete(peerId);
+    }
+    
+    // Clear from tracking sets
     knownPeersRef.current.delete(peerId);
     connectingPeersRef.current.delete(peerId);
     
+    // Remove from UI immediately
     setParticipants((prev) => {
       const updated = new Map(prev);
       updated.delete(peerId);
+      console.log("🚪 [WebRTC] Participants after removal:", updated.size);
       return updated;
     });
+    
     onParticipantLeft?.(peerId);
   }, [onParticipantLeft]);
 
@@ -1192,55 +1218,113 @@ export const useWebRTC = ({
     ]);
   }, [isHost, broadcast]);
 
-  // End session
+  // End session - CRITICAL: Full cleanup of all resources
   const endSession = useCallback(() => {
-    console.log("🛑 Ending session...");
+    console.log("🛑 [WebRTC] Ending session - FULL CLEANUP...");
     
-    // Clear connection quality monitoring
+    // Step 1: Clear all intervals first
+    console.log("🛑 [WebRTC] Step 1: Clearing intervals...");
     if (connectionQualityIntervalRef.current) {
       clearInterval(connectionQualityIntervalRef.current);
       connectionQualityIntervalRef.current = null;
     }
     
-    // Unsubscribe from room presence
+    // Step 2: Unsubscribe from room presence
+    console.log("🛑 [WebRTC] Step 2: Unsubscribing from room presence...");
     if (roomChannelRef.current) {
-      supabase.removeChannel(roomChannelRef.current);
+      try {
+        supabase.removeChannel(roomChannelRef.current);
+      } catch (e) {
+        console.error("Error removing room channel:", e);
+      }
       roomChannelRef.current = null;
     }
     
-    // Stop all tracks
+    // Step 3: Stop all media tracks
+    console.log("🛑 [WebRTC] Step 3: Stopping all media tracks...");
     if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach((track) => track.stop());
+      localStreamRef.current.getTracks().forEach((track) => {
+        console.log("  Stopping track:", track.kind, track.label);
+        track.stop();
+      });
       localStreamRef.current = null;
     }
     if (screenStreamRef.current) {
-      screenStreamRef.current.getTracks().forEach((track) => track.stop());
+      screenStreamRef.current.getTracks().forEach((track) => {
+        console.log("  Stopping screen track:", track.kind);
+        track.stop();
+      });
       screenStreamRef.current = null;
     }
     
-    // Close all connections
-    mediaConnectionsRef.current.forEach((call) => call.close());
-    dataConnectionsRef.current.forEach((conn) => conn.close());
+    // Step 4: Close ALL peer connections properly
+    console.log("🛑 [WebRTC] Step 4: Closing", mediaConnectionsRef.current.size, "media connections...");
+    mediaConnectionsRef.current.forEach((call, peerId) => {
+      try {
+        console.log("  Closing media connection to:", peerId);
+        // Close underlying RTCPeerConnection first
+        if (call.peerConnection) {
+          call.peerConnection.close();
+        }
+        call.close();
+      } catch (e) {
+        console.error("Error closing media connection:", peerId, e);
+      }
+    });
     mediaConnectionsRef.current.clear();
+    
+    console.log("🛑 [WebRTC] Step 5: Closing", dataConnectionsRef.current.size, "data connections...");
+    dataConnectionsRef.current.forEach((conn, peerId) => {
+      try {
+        console.log("  Closing data connection to:", peerId);
+        conn.close();
+      } catch (e) {
+        console.error("Error closing data connection:", peerId, e);
+      }
+    });
     dataConnectionsRef.current.clear();
     
-    // Clear tracking
+    // Step 6: Clear all tracking sets
+    console.log("🛑 [WebRTC] Step 6: Clearing tracking sets...");
     knownPeersRef.current.clear();
     connectingPeersRef.current.clear();
+    admittedPeersRef.current.clear();
+    processedMessagesRef.current.clear();
     
-    // Destroy peer
+    // Step 7: Destroy peer instance
+    console.log("🛑 [WebRTC] Step 7: Destroying peer instance...");
     const currentPeer = peerRef.current;
-    if (currentPeer && !currentPeer.destroyed) {
-      currentPeer.destroy();
+    if (currentPeer) {
+      try {
+        if (!currentPeer.destroyed) {
+          currentPeer.destroy();
+        }
+      } catch (e) {
+        console.error("Error destroying peer:", e);
+      }
     }
     
+    // Step 8: Reset all state
+    console.log("🛑 [WebRTC] Step 8: Resetting state...");
     peerRef.current = null;
     myPeerIdRef.current = null;
     setLocalStream(null);
     setScreenStream(null);
     setParticipants(new Map());
     setIsConnected(false);
+    setIsConnecting(false);
     setPeer(null);
+    setChatMessages([]);
+    setWhiteboardActions([]);
+    setAnnotationActions([]);
+    setPinnedState(null);
+    setWaitingParticipants([]);
+    setBreakoutConfig(null);
+    setAssignedBreakoutRoom(null);
+    setIsInBreakoutRoom(false);
+    setBreakoutBroadcastMessage(null);
+    
+    console.log("✅ [WebRTC] Session ended - all resources cleaned up");
   }, []);
 
   // Start connection quality monitoring when connected
