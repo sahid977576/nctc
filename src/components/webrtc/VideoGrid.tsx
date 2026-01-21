@@ -239,6 +239,7 @@ interface VideoGridProps {
   isLocalHost?: boolean;
   localHandRaised?: boolean;
   screenShareStream?: MediaStream | null;
+  isLocalScreenShare?: boolean; // True if this user is sharing their screen
   onAnnotationAction?: (action: AnnotationAction) => void;
   remoteAnnotations?: AnnotationAction[];
   syncedPinnedState?: PinnedState | null;
@@ -255,6 +256,7 @@ const VideoGrid = ({
   isLocalHost = false,
   localHandRaised = false,
   screenShareStream,
+  isLocalScreenShare = false,
   onAnnotationAction,
   remoteAnnotations = [],
   syncedPinnedState,
@@ -303,15 +305,28 @@ const VideoGrid = ({
     };
   }, []);
 
-  // Set screen share video srcObject with audio
+  // Set screen share video srcObject with audio handling
   useEffect(() => {
     if (screenShareVideoRef.current && screenShareStream) {
       screenShareVideoRef.current.srcObject = screenShareStream;
-      // Ensure audio plays
-      screenShareVideoRef.current.volume = 1;
-      screenShareVideoRef.current.muted = false;
+      
+      // CRITICAL: Mute for local screen sharer to prevent echo
+      // The host hears system audio directly, so we must mute the video element
+      // Remote viewers should hear the audio
+      if (isLocalScreenShare) {
+        screenShareVideoRef.current.muted = true;
+        screenShareVideoRef.current.volume = 0;
+      } else {
+        // Remote viewer - play the audio
+        screenShareVideoRef.current.muted = false;
+        screenShareVideoRef.current.volume = 1;
+        // Force play in case autoplay was blocked
+        screenShareVideoRef.current.play().catch(err => {
+          console.warn("Screen share autoplay blocked:", err);
+        });
+      }
     }
-  }, [screenShareStream]);
+  }, [screenShareStream, isLocalScreenShare]);
 
   const toggleAnnotation = useCallback(() => {
     setIsAnnotationEnabled((prev) => !prev);
