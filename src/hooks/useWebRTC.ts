@@ -58,10 +58,23 @@ export interface BanEvent {
   reason?: string;
 }
 
+export interface WaitingParticipant {
+  peerId: string;
+  displayName: string;
+  requestedAt: Date;
+}
+
+export interface WaitingRoomAction {
+  type: "admit" | "deny";
+  peerId: string;
+  actionBy: string;
+}
+
 interface RoomPresence {
   peerId: string;
   displayName: string;
   isHost: boolean;
+  isWaiting?: boolean;
   joinedAt: number;
 }
 
@@ -69,6 +82,7 @@ interface UseWebRTCProps {
   roomId: string;
   displayName: string;
   isHost: boolean;
+  enableWaitingRoom?: boolean;
   onParticipantJoined?: (participant: Participant) => void;
   onParticipantLeft?: (peerId: string) => void;
 }
@@ -77,6 +91,7 @@ export const useWebRTC = ({
   roomId,
   displayName,
   isHost,
+  enableWaitingRoom = false,
   onParticipantJoined,
   onParticipantLeft,
 }: UseWebRTCProps) => {
@@ -98,6 +113,10 @@ export const useWebRTC = ({
   const [localRole, setLocalRole] = useState<ParticipantRole>(isHost ? "host" : "participant");
   const [isBanned, setIsBanned] = useState(false);
   const [bannedPeers, setBannedPeers] = useState<Set<string>>(new Set());
+  const [waitingParticipants, setWaitingParticipants] = useState<WaitingParticipant[]>([]);
+  const [isInWaitingRoom, setIsInWaitingRoom] = useState(!isHost && enableWaitingRoom);
+  const [isAdmitted, setIsAdmitted] = useState(isHost || !enableWaitingRoom);
+  const [waitingRoomDenied, setWaitingRoomDenied] = useState(false);
 
   const peerRef = useRef<Peer | null>(null);
   const mediaConnectionsRef = useRef<Map<string, MediaConnection>>(new Map());
@@ -110,6 +129,7 @@ export const useWebRTC = ({
   const connectingPeersRef = useRef<Set<string>>(new Set());
   const myPeerIdRef = useRef<string | null>(null);
   const bannedPeersRef = useRef<Set<string>>(new Set());
+  const admittedPeersRef = useRef<Set<string>>(new Set());
 
   // Calculate connection quality from RTCPeerConnection stats
   const getConnectionQuality = useCallback(async (connection: MediaConnection): Promise<ConnectionQuality> => {
@@ -409,6 +429,55 @@ export const useWebRTC = ({
             },
           ]);
         }
+      } else if (message.type === "waiting-room-request") {
+        // Someone is requesting to join (host receives this)
+        if (isHost || localRole === "host" || localRole === "cohost") {
+          const waitingData = message.data as { peerId: string; displayName: string };
+          console.log("🚪 Waiting room request from:", waitingData);
+          setWaitingParticipants((prev) => {
+            // Don't add duplicates
+            if (prev.some(p => p.peerId === waitingData.peerId)) return prev;
+            return [...prev, {
+              peerId: waitingData.peerId,
+              displayName: waitingData.displayName,
+              requestedAt: new Date(),
+            }];
+          });
+        }
+      } else if (message.type === "waiting-room-action") {
+        // Host admitted or denied someone
+        const action = message.data as WaitingRoomAction;
+        console.log("🚪 Waiting room action:", action);
+        
+        // If this action is for us
+        if (action.peerId === myPeerIdRef.current) {
+          if (action.type === "admit") {
+            setIsInWaitingRoom(false);
+            setIsAdmitted(true);
+            setChatMessages((prev) => [
+              ...prev,
+              {
+                id: Date.now().toString(),
+                sender: "system",
+                senderName: "System",
+                content: "You have been admitted to the meeting",
+                timestamp: new Date(),
+                type: "system",
+              },
+            ]);
+          } else if (action.type === "deny") {
+            setWaitingRoomDenied(true);
+            setIsInWaitingRoom(false);
+          }
+        }
+        
+        // Remove from waiting list (for hosts)
+        setWaitingParticipants((prev) => prev.filter(p => p.peerId !== action.peerId));
+        
+        // If admitted, add to admitted peers
+        if (action.type === "admit") {
+          admittedPeersRef.current.add(action.peerId);
+        }
       }
     });
 
@@ -573,13 +642,30 @@ export const useWebRTC = ({
           if (presences && presences.length > 0) {
             const presence = presences[0] as unknown as RoomPresence;
             if (presence.peerId && presence.peerId !== peerId && !knownPeersRef.current.has(presence.peerId)) {
-              console.log("🆕 Discovered peer:", presence.peerId);
-              knownPeersRef.current.add(presence.peerId);
+              console.log("🆕 Discovered peer:", presence.peerId, "isWaiting:", presence.isWaiting);
               
-              // Connect to discovered peer
-              setTimeout(() => {
-                connectToPeer(presence.peerId);
-              }, 500);
+              // If waiting room is enabled and this peer is waiting, add to waiting list (host only)
+              if (enableWaitingRoom && presence.isWaiting && (isHost || localRole === "host" || localRole === "cohost")) {
+                setWaitingParticipants((prev) => {
+                  if (prev.some(p => p.peerId === presence.peerId)) return prev;
+                  return [...prev, {
+                    peerId: presence.peerId,
+                    displayName: presence.displayName,
+                    requestedAt: new Date(),
+                  }];
+                });
+                return; // Don't connect to waiting peers
+              }
+              
+              // Only connect if admitted or waiting room not enabled
+              if (!enableWaitingRoom || isHost || isAdmitted || admittedPeersRef.current.has(presence.peerId)) {
+                knownPeersRef.current.add(presence.peerId);
+                
+                // Connect to discovered peer
+                setTimeout(() => {
+                  connectToPeer(presence.peerId);
+                }, 500);
+              }
             }
           }
         });
@@ -1111,6 +1197,49 @@ export const useWebRTC = ({
     console.log("🚫 Ban broadcast:", banData);
   }, [localRole, broadcast]);
 
+  // Admit participant from waiting room (host/cohost only)
+  const admitParticipant = useCallback((peerId: string) => {
+    if (localRole !== "host" && localRole !== "cohost" && !isHost) return;
+    
+    const action: WaitingRoomAction = {
+      type: "admit",
+      peerId,
+      actionBy: myPeerIdRef.current || "host",
+    };
+    
+    broadcast("waiting-room-action", action);
+    admittedPeersRef.current.add(peerId);
+    setWaitingParticipants((prev) => prev.filter(p => p.peerId !== peerId));
+    
+    // Now connect to the admitted peer
+    setTimeout(() => {
+      connectToPeer(peerId);
+    }, 500);
+    
+    console.log("✅ Admitted participant:", peerId);
+  }, [localRole, isHost, broadcast, connectToPeer]);
+
+  // Deny participant from waiting room (host/cohost only)
+  const denyParticipant = useCallback((peerId: string) => {
+    if (localRole !== "host" && localRole !== "cohost" && !isHost) return;
+    
+    const action: WaitingRoomAction = {
+      type: "deny",
+      peerId,
+      actionBy: myPeerIdRef.current || "host",
+    };
+    
+    broadcast("waiting-room-action", action);
+    setWaitingParticipants((prev) => prev.filter(p => p.peerId !== peerId));
+    
+    console.log("❌ Denied participant:", peerId);
+  }, [localRole, isHost, broadcast]);
+
+  // Admit all waiting participants
+  const admitAllParticipants = useCallback(() => {
+    waitingParticipants.forEach((p) => admitParticipant(p.peerId));
+  }, [waitingParticipants, admitParticipant]);
+
   return {
     // State
     localStream,
@@ -1132,6 +1261,10 @@ export const useWebRTC = ({
     pinnedState,
     localRole,
     isBanned,
+    waitingParticipants,
+    isInWaitingRoom,
+    isAdmitted,
+    waitingRoomDenied,
     
     // Actions
     initialize,
@@ -1147,6 +1280,9 @@ export const useWebRTC = ({
     broadcastPinState,
     changeParticipantRole,
     banParticipant,
+    admitParticipant,
+    denyParticipant,
+    admitAllParticipants,
     endSession,
   };
 };
