@@ -98,15 +98,22 @@ const Courses = () => {
                   </div>
                 </CardContent>
                 <CardFooter className="flex items-center justify-between border-t pt-4">
-                  <div className="flex items-center gap-2">
-                    <IndianRupee className="w-4 h-4" />
+                  <div className="flex flex-col">
                     {course.offer_price && course.offer_price < course.price ? (
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg font-bold">{course.offer_price.toLocaleString()}</span>
-                        <span className="text-sm text-muted-foreground line-through">₹{course.price.toLocaleString()}</span>
-                      </div>
+                      <>
+                        <div className="flex items-center gap-1 text-muted-foreground">
+                          <span className="text-sm line-through">₹{course.price.toLocaleString()}</span>
+                        </div>
+                        <div className="flex items-center gap-1 text-primary font-bold text-xl">
+                          <IndianRupee className="w-5 h-5" />
+                          <span>{course.offer_price.toLocaleString()}</span>
+                        </div>
+                      </>
                     ) : (
-                      <span className="text-lg font-bold">{course.price.toLocaleString()}</span>
+                      <div className="flex items-center gap-1 font-bold text-xl">
+                        <IndianRupee className="w-5 h-5" />
+                        <span>{course.price.toLocaleString()}</span>
+                      </div>
                     )}
                   </div>
                   <Button asChild>
