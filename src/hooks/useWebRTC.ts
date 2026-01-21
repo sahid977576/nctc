@@ -708,12 +708,60 @@ export const useWebRTC = ({
     });
   }, [displayName, audioEnabled, videoEnabled, isHost, localRole]);
 
-  // Setup media call handlers
+  // Setup media call handlers - CRITICAL for receiving remote streams
+  // Each MediaConnection represents a separate RTCPeerConnection to one peer
   const setupMediaCallHandlers = useCallback((call: MediaConnection) => {
-    console.log("📹 Setting up media call handlers for:", call.peer);
+    console.log("📹 [Mesh] Setting up media call handlers for:", call.peer);
+    
+    // Store the connection immediately
+    mediaConnectionsRef.current.set(call.peer, call);
+    
+    // Monitor connection state
+    const pc = call.peerConnection;
+    if (pc) {
+      console.log("📹 [Mesh] RTCPeerConnection state for", call.peer, ":", pc.connectionState, pc.iceConnectionState);
+      
+      pc.oniceconnectionstatechange = () => {
+        console.log("🧊 [Mesh] ICE state change for", call.peer, ":", pc.iceConnectionState);
+        
+        // Handle reconnection if ICE fails
+        if (pc.iceConnectionState === "failed" || pc.iceConnectionState === "disconnected") {
+          console.warn("⚠️ [Mesh] ICE connection issue with", call.peer, "- may need reconnection");
+          
+          // Update connection quality
+          setParticipants((prev) => {
+            const updated = new Map(prev);
+            const existing = updated.get(call.peer);
+            if (existing) {
+              updated.set(call.peer, { 
+                ...existing, 
+                connectionQuality: pc.iceConnectionState === "failed" ? "disconnected" : "poor" 
+              });
+            }
+            return updated;
+          });
+        }
+      };
+      
+      pc.onconnectionstatechange = () => {
+        console.log("🔗 [Mesh] Connection state change for", call.peer, ":", pc.connectionState);
+      };
+    }
     
     call.on("stream", (remoteStream) => {
-      console.log("✅ RECEIVED STREAM from:", call.peer, "tracks:", remoteStream.getTracks().map(t => `${t.kind}:${t.enabled}`));
+      console.log("✅ [Mesh] RECEIVED STREAM from:", call.peer, 
+        "tracks:", remoteStream.getTracks().map(t => `${t.kind}:${t.enabled}:${t.readyState}`));
+      
+      // CRITICAL: Ensure track is live
+      const videoTracks = remoteStream.getVideoTracks();
+      const audioTracks = remoteStream.getAudioTracks();
+      
+      if (videoTracks.length > 0) {
+        console.log("🎥 [Mesh] Video track from", call.peer, ":", videoTracks[0].label, "enabled:", videoTracks[0].enabled);
+      }
+      if (audioTracks.length > 0) {
+        console.log("🔊 [Mesh] Audio track from", call.peer, ":", audioTracks[0].label, "enabled:", audioTracks[0].enabled);
+      }
       
       setParticipants((prev) => {
         const updated = new Map(prev);
@@ -722,12 +770,13 @@ export const useWebRTC = ({
           peerId: call.peer,
           displayName: existing?.displayName || (call.peer.includes("-host") ? "Teacher" : "Student"),
           stream: remoteStream,
-          audioEnabled: remoteStream.getAudioTracks().some(t => t.enabled),
-          videoEnabled: remoteStream.getVideoTracks().some(t => t.enabled),
+          audioEnabled: audioTracks.some(t => t.enabled),
+          videoEnabled: videoTracks.some(t => t.enabled),
           connectionQuality: "good",
+          role: existing?.role,
         };
         updated.set(call.peer, participant);
-        console.log("📊 Participants updated, count:", updated.size);
+        console.log("📊 [Mesh] Participants updated with stream, count:", updated.size);
         return updated;
       });
       
@@ -741,99 +790,154 @@ export const useWebRTC = ({
     });
 
     call.on("close", () => {
-      console.log("📹 Media call closed with:", call.peer);
+      console.log("📹 [Mesh] Media call closed with:", call.peer);
       removeParticipant(call.peer);
     });
 
     call.on("error", (err) => {
-      console.error("📹 Media call error with:", call.peer, err);
+      console.error("📹 [Mesh] Media call error with:", call.peer, err);
+      // Don't remove participant on error - may be recoverable
     });
-
-    mediaConnectionsRef.current.set(call.peer, call);
   }, [onParticipantJoined, removeParticipant]);
 
   // Connect to a specific peer (full mesh - bidirectional)
-  const connectToPeer = useCallback((remotePeerId: string) => {
+  // CRITICAL: This function MUST create a new RTCPeerConnection for EACH remote peer
+  const connectToPeer = useCallback((remotePeerId: string, forceCall: boolean = false) => {
     const currentPeer = peerRef.current;
     const myId = myPeerIdRef.current;
     
     if (!currentPeer || !myId) {
-      console.warn("⚠️ Cannot connect: peer not initialized");
+      console.warn("⚠️ [Mesh] Cannot connect: peer not initialized");
       return;
     }
     
     if (remotePeerId === myId) {
-      console.log("⚠️ Skipping self-connection");
+      console.log("⚠️ [Mesh] Skipping self-connection");
       return;
     }
     
     if (!localStreamRef.current) {
-      console.warn("⚠️ Cannot connect: no local stream");
+      console.warn("⚠️ [Mesh] Cannot connect: no local stream");
       return;
     }
     
-    // Check if already connected or connecting
-    if (mediaConnectionsRef.current.has(remotePeerId)) {
-      console.log("⚠️ Already connected to:", remotePeerId);
-      return;
+    // Check if already connected (have active stream)
+    const existingConn = mediaConnectionsRef.current.get(remotePeerId);
+    if (existingConn) {
+      // Check if connection is actually working
+      const pc = existingConn.peerConnection;
+      if (pc && (pc.connectionState === "connected" || pc.iceConnectionState === "connected")) {
+        console.log("⚠️ [Mesh] Already connected to:", remotePeerId);
+        return;
+      }
+      // Connection exists but may be broken - remove and retry
+      console.log("🔄 [Mesh] Existing connection may be broken, cleaning up:", remotePeerId);
+      existingConn.close();
+      mediaConnectionsRef.current.delete(remotePeerId);
     }
     
     if (connectingPeersRef.current.has(remotePeerId)) {
-      console.log("⚠️ Already connecting to:", remotePeerId);
+      console.log("⚠️ [Mesh] Already connecting to:", remotePeerId);
       return;
     }
     
-    // Use deterministic connection initiation: lower peer ID initiates
-    // This prevents both sides from calling each other simultaneously
-    if (myId > remotePeerId) {
-      console.log("🔄 Waiting for", remotePeerId, "to call us (deterministic order)");
+    // FULL MESH: Both sides should attempt connection
+    // Lower peer ID initiates first, but higher ID will call if no incoming call received
+    // forceCall=true bypasses the deterministic check (used when receiving presence but no call)
+    if (!forceCall && myId > remotePeerId) {
+      console.log("🔄 [Mesh] Waiting for", remotePeerId, "to call us (deterministic order)");
+      
+      // Set a timeout - if we don't receive a call, initiate one ourselves
+      setTimeout(() => {
+        if (!mediaConnectionsRef.current.has(remotePeerId) && knownPeersRef.current.has(remotePeerId)) {
+          console.log("⏰ [Mesh] Timeout waiting for call from", remotePeerId, "- initiating connection");
+          connectToPeer(remotePeerId, true); // Force call
+        }
+      }, 3000);
       return;
     }
     
-    console.log("📞 CALLING peer:", remotePeerId);
+    console.log("📞 [Mesh] CALLING peer:", remotePeerId, "(forceCall:", forceCall, ")");
     connectingPeersRef.current.add(remotePeerId);
     
-    // Establish data connection
+    // Establish data connection first
     if (!dataConnectionsRef.current.has(remotePeerId)) {
-      const dataConn = currentPeer.connect(remotePeerId, { reliable: true });
-      setupDataConnection(dataConn);
+      try {
+        const dataConn = currentPeer.connect(remotePeerId, { reliable: true });
+        setupDataConnection(dataConn);
+      } catch (err) {
+        console.error("❌ [Mesh] Failed to create data connection:", err);
+      }
     }
     
-    // Establish media connection
-    const mediaConn = currentPeer.call(remotePeerId, localStreamRef.current);
-    if (!mediaConn) {
-      console.error("❌ Failed to create media call to:", remotePeerId);
+    // Establish media connection - THIS CREATES A NEW RTCPeerConnection
+    try {
+      const mediaConn = currentPeer.call(remotePeerId, localStreamRef.current);
+      if (!mediaConn) {
+        console.error("❌ [Mesh] Failed to create media call to:", remotePeerId);
+        connectingPeersRef.current.delete(remotePeerId);
+        return;
+      }
+      
+      console.log("✅ [Mesh] Media call created to:", remotePeerId);
+      setupMediaCallHandlers(mediaConn);
+    } catch (err) {
+      console.error("❌ [Mesh] Error calling peer:", remotePeerId, err);
+    } finally {
       connectingPeersRef.current.delete(remotePeerId);
-      return;
     }
-    
-    setupMediaCallHandlers(mediaConn);
-    connectingPeersRef.current.delete(remotePeerId);
   }, [setupDataConnection, setupMediaCallHandlers]);
 
-  // Handle incoming call
+  // Handle incoming call - CRITICAL for mesh to work
+  // When we receive a call, we MUST answer with our local stream
   const handleIncomingCall = useCallback((call: MediaConnection) => {
-    console.log("📞 INCOMING CALL from:", call.peer);
+    console.log("📞 [Mesh] INCOMING CALL from:", call.peer);
     
-    if (mediaConnectionsRef.current.has(call.peer)) {
-      console.log("⚠️ Already have connection to:", call.peer, "- ignoring duplicate");
-      return;
+    // Check if we already have a working connection
+    const existingConn = mediaConnectionsRef.current.get(call.peer);
+    if (existingConn) {
+      const pc = existingConn.peerConnection;
+      if (pc && (pc.connectionState === "connected" || pc.iceConnectionState === "connected")) {
+        console.log("⚠️ [Mesh] Already have working connection to:", call.peer, "- ignoring duplicate call");
+        return;
+      }
+      // Existing connection is broken, clean it up
+      console.log("🔄 [Mesh] Replacing broken connection to:", call.peer);
+      existingConn.close();
+      mediaConnectionsRef.current.delete(call.peer);
     }
     
     if (!localStreamRef.current) {
-      console.error("❌ No local stream to answer with!");
+      console.error("❌ [Mesh] No local stream to answer with! Waiting for media...");
+      // Retry after a short delay
+      setTimeout(() => {
+        if (localStreamRef.current) {
+          console.log("🔄 [Mesh] Retrying answer to:", call.peer);
+          handleIncomingCall(call);
+        }
+      }, 1000);
       return;
     }
     
-    console.log("✅ ANSWERING call from:", call.peer);
+    console.log("✅ [Mesh] ANSWERING call from:", call.peer, "with stream tracks:", 
+      localStreamRef.current.getTracks().map(t => `${t.kind}:${t.enabled}`));
+    
+    // CRITICAL: Answer with our local stream - this sends our media to the caller
     call.answer(localStreamRef.current);
     setupMediaCallHandlers(call);
+    
+    // Mark this peer as known
+    knownPeersRef.current.add(call.peer);
     
     // Also establish data connection if we don't have one
     const currentPeer = peerRef.current;
     if (currentPeer && !dataConnectionsRef.current.has(call.peer)) {
-      const dataConn = currentPeer.connect(call.peer, { reliable: true });
-      setupDataConnection(dataConn);
+      try {
+        const dataConn = currentPeer.connect(call.peer, { reliable: true });
+        setupDataConnection(dataConn);
+      } catch (err) {
+        console.error("❌ [Mesh] Failed to create reciprocal data connection:", err);
+      }
     }
   }, [setupMediaCallHandlers, setupDataConnection]);
 
@@ -990,6 +1094,45 @@ export const useWebRTC = ({
         
         // Setup room presence after peer is ready
         setupRoomPresence(id);
+        
+        // Start mesh health check - periodically verify all known peers are connected
+        const meshHealthCheck = setInterval(() => {
+          if (!peerRef.current || peerRef.current.destroyed) {
+            clearInterval(meshHealthCheck);
+            return;
+          }
+          
+          const knownPeers = Array.from(knownPeersRef.current);
+          const connectedPeers = Array.from(mediaConnectionsRef.current.keys());
+          
+          console.log("🔍 [Mesh Health] Known peers:", knownPeers.length, "Connected:", connectedPeers.length);
+          
+          // Find peers that are known but not connected
+          knownPeers.forEach(peerId => {
+            if (peerId === myPeerIdRef.current) return;
+            
+            const conn = mediaConnectionsRef.current.get(peerId);
+            if (!conn) {
+              console.log("⚠️ [Mesh Health] Peer", peerId, "known but not connected - attempting connection");
+              connectToPeer(peerId, true);
+            } else {
+              // Check if connection is still alive
+              const pc = conn.peerConnection;
+              if (pc && (pc.connectionState === "failed" || pc.iceConnectionState === "failed")) {
+                console.log("⚠️ [Mesh Health] Connection to", peerId, "failed - reconnecting");
+                conn.close();
+                mediaConnectionsRef.current.delete(peerId);
+                connectToPeer(peerId, true);
+              }
+            }
+          });
+        }, 5000); // Check every 5 seconds
+        
+        // Store interval ref for cleanup
+        if (connectionQualityIntervalRef.current) {
+          clearInterval(connectionQualityIntervalRef.current);
+        }
+        connectionQualityIntervalRef.current = meshHealthCheck;
         
         setChatMessages([{
           id: Date.now().toString(),
