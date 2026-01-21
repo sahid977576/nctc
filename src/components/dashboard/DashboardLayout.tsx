@@ -24,7 +24,8 @@ import {
   Layers,
   Receipt,
   ImageIcon,
-  Video
+  Video,
+  MessageSquare
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +57,7 @@ const navigationItems = {
     { icon: ClipboardList, label: "Exams", href: "/teacher/exams" },
     { icon: Award, label: "Certificates", href: "/teacher/certificates" },
     { icon: Video, label: "Live Classes", href: "/teacher/live-classes" },
+    { icon: MessageSquare, label: "Messages", href: "/teacher/messages" },
     { icon: Users, label: "Students", href: "/teacher/students" },
     { icon: UserCircle, label: "Profile", href: "/teacher/profile" },
   ],
@@ -66,6 +68,7 @@ const navigationItems = {
     { icon: ClipboardList, label: "Exams", href: "/student/exams" },
     { icon: BarChart3, label: "Results", href: "/student/results" },
     { icon: Video, label: "Live Classes", href: "/student/live-classes" },
+    { icon: MessageSquare, label: "Messages", href: "/student/messages" },
     { icon: Award, label: "Certificates", href: "/student/certificates" },
     { icon: CreditCard, label: "Payments", href: "/student/payments" },
     { icon: Receipt, label: "Payment History", href: "/student/payment-history" },

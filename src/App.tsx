@@ -105,6 +105,7 @@ const App = () => (
             <Route path="/student/payment-history" element={<StudentPaymentHistory />} />
             <Route path="/student/live-classes" element={<StudentLiveClasses />} />
             <Route path="/student/attendance" element={<StudentAttendance />} />
+            <Route path="/student/messages" element={<StudentMessages />} />
             {/* Teacher Routes */}
             <Route path="/teacher" element={<TeacherDashboard />} />
             <Route path="/teacher/courses" element={<TeacherCourses />} />
@@ -118,6 +119,7 @@ const App = () => (
             <Route path="/teacher/modules" element={<TeacherModules />} />
             <Route path="/teacher/live-classes" element={<TeacherLiveClasses />} />
             <Route path="/teacher/live-classes/attendance" element={<LiveClassAttendance />} />
+            <Route path="/teacher/messages" element={<TeacherMessages />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
