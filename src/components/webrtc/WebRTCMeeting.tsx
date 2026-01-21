@@ -312,14 +312,16 @@ const WebRTCMeeting = ({
   });
 
   // Handle role change using database participant ID
-  const handleRoleChange = useCallback((peerId: string, newRole: any) => {
+  const handleRoleChange = useCallback(async (peerId: string, newRole: any) => {
     // Find the database ID for this peer
     const dbParticipant = dbParticipants.find(dp => dp.peer_id === peerId);
     if (dbParticipant) {
-      console.log("📊 Changing role for dbId:", dbParticipant.id, "peerId:", peerId, "to:", newRole);
-      changeRole(dbParticipant.id, newRole);
+      console.log("📊 [WebRTC] Changing role for dbId:", dbParticipant.id, "peerId:", peerId, "to:", newRole);
+      const success = await changeRole(dbParticipant.id, newRole);
+      console.log("📊 [WebRTC] Role change result:", success);
     } else {
-      console.warn("Could not find DB participant for peerId:", peerId);
+      console.warn("⚠️ [WebRTC] Could not find DB participant for peerId:", peerId);
+      console.log("📊 [WebRTC] Available dbParticipants:", dbParticipants.map(p => ({ id: p.id, peer_id: p.peer_id, display_name: p.display_name })));
     }
   }, [dbParticipants, changeRole]);
 
@@ -520,14 +522,15 @@ const WebRTCMeeting = ({
               localPeerId={peerId}
               localAudioEnabled={audioEnabled}
               localVideoEnabled={videoEnabled}
-              isLocalHost={isHost}
+              isLocalHost={isHost || localRole === "host"}
+              localRole={localRole}
               localHandRaised={handRaised}
               screenShareStream={screenStream}
               isLocalScreenShare={isScreenSharing}
               onAnnotationAction={sendAnnotationAction}
               remoteAnnotations={annotationActions}
               syncedPinnedState={pinnedState}
-              onBroadcastPin={isHost ? broadcastPinState : undefined}
+              onBroadcastPin={(isHost || localRole === "host") ? broadcastPinState : undefined}
             />
           ) : (
             <Whiteboard 

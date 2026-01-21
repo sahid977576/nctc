@@ -17,6 +17,7 @@ interface VideoTileProps {
   videoEnabled: boolean;
   isLocal?: boolean;
   isHost?: boolean;
+  role?: "host" | "cohost" | "participant";
   isSpeaking?: boolean;
   isActiveSpeaker?: boolean;
   handRaised?: boolean;
@@ -60,6 +61,7 @@ const VideoTile = ({
   videoEnabled,
   isLocal = false,
   isHost = false,
+  role,
   isSpeaking = false,
   isActiveSpeaker = false,
   handRaised = false,
@@ -186,9 +188,14 @@ const VideoTile = ({
               {displayName}
               {isLocal && " (You)"}
             </span>
-            {isHost && (
+            {(role === "host" || isHost) && (
               <span className="px-1.5 py-0.5 bg-primary text-primary-foreground text-xs rounded">
                 Host
+              </span>
+            )}
+            {role === "cohost" && (
+              <span className="px-1.5 py-0.5 bg-accent text-accent-foreground text-xs rounded">
+                Co-Host
               </span>
             )}
           </div>
@@ -237,6 +244,7 @@ interface VideoGridProps {
   localAudioEnabled: boolean;
   localVideoEnabled: boolean;
   isLocalHost?: boolean;
+  localRole?: "host" | "cohost" | "participant";
   localHandRaised?: boolean;
   screenShareStream?: MediaStream | null;
   isLocalScreenShare?: boolean; // True if this user is sharing their screen
@@ -254,6 +262,7 @@ const VideoGrid = ({
   localAudioEnabled,
   localVideoEnabled,
   isLocalHost = false,
+  localRole = "participant",
   localHandRaised = false,
   screenShareStream,
   isLocalScreenShare = false,
@@ -444,7 +453,8 @@ const VideoGrid = ({
                 displayName={featuredParticipant.displayName}
                 audioEnabled={featuredParticipant.audioEnabled}
                 videoEnabled={featuredParticipant.videoEnabled}
-                isHost={featuredParticipant.peerId.includes("-host")}
+                isHost={featuredParticipant.role === "host" || featuredParticipant.peerId.includes("-host")}
+                role={featuredParticipant.role}
                 isSpeaking={isSpeaking(featuredParticipant.peerId)}
                 isActiveSpeaker={activeSpeakerId === featuredParticipant.peerId}
                 connectionQuality={featuredParticipant.connectionQuality}
@@ -459,7 +469,8 @@ const VideoGrid = ({
                 audioEnabled={localAudioEnabled}
                 videoEnabled={localVideoEnabled}
                 isLocal={true}
-                isHost={isLocalHost}
+                isHost={isLocalHost || localRole === "host"}
+                role={localRole}
                 handRaised={localHandRaised}
                 isSpeaking={isSpeaking(localPeerId || "local")}
                 isActiveSpeaker={activeSpeakerId === (localPeerId || "local")}
@@ -491,7 +502,8 @@ const VideoGrid = ({
                 audioEnabled={localAudioEnabled}
                 videoEnabled={localVideoEnabled}
                 isLocal={true}
-                isHost={isLocalHost}
+                isHost={isLocalHost || localRole === "host"}
+                role={localRole}
                 handRaised={localHandRaised}
                 isSpeaking={isSpeaking(localPeerId || "local")}
                 isActiveSpeaker={activeSpeakerId === (localPeerId || "local")}
@@ -513,7 +525,8 @@ const VideoGrid = ({
                   displayName={participant.displayName}
                   audioEnabled={participant.audioEnabled}
                   videoEnabled={participant.videoEnabled}
-                  isHost={participant.peerId.includes("-host")}
+                  isHost={participant.role === "host" || participant.peerId.includes("-host")}
+                  role={participant.role}
                   isSpeaking={isSpeaking(participant.peerId)}
                   isActiveSpeaker={activeSpeakerId === participant.peerId}
                   connectionQuality={participant.connectionQuality}
