@@ -1,0 +1,282 @@
+import { useState, useEffect, useCallback, useRef } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, Video, ArrowLeft, AlertCircle, RefreshCw } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useWebRTC } from "@/hooks/useWebRTC";
+import VideoGrid from "./VideoGrid";
+import ChatPanel from "./ChatPanel";
+import MeetingControls from "./MeetingControls";
+import { cn } from "@/lib/utils";
+
+interface WebRTCMeetingProps {
+  roomId: string;
+  displayName: string;
+  email?: string;
+  isHost?: boolean;
+  classTitle?: string;
+  onLeave?: () => void;
+  onParticipantJoined?: (participant: any) => void;
+  onParticipantLeft?: (peerId: string) => void;
+}
+
+const WebRTCMeeting = ({
+  roomId,
+  displayName,
+  email,
+  isHost = false,
+  classTitle,
+  onLeave,
+  onParticipantJoined,
+  onParticipantLeft,
+}: WebRTCMeetingProps) => {
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [hasInitialized, setHasInitialized] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const {
+    localStream,
+    screenStream,
+    participants,
+    participantCount,
+    chatMessages,
+    isConnected,
+    isConnecting,
+    error,
+    audioEnabled,
+    videoEnabled,
+    isScreenSharing,
+    handRaised,
+    peerId,
+    initialize,
+    toggleAudio,
+    toggleVideo,
+    startScreenShare,
+    stopScreenShare,
+    sendMessage,
+    toggleHandRaised,
+    muteAllParticipants,
+    endSession,
+  } = useWebRTC({
+    roomId,
+    displayName,
+    isHost,
+    onParticipantJoined,
+    onParticipantLeft,
+  });
+
+  // Initialize on mount
+  useEffect(() => {
+    if (!hasInitialized) {
+      setHasInitialized(true);
+      initialize().catch(console.error);
+    }
+  }, [hasInitialized, initialize]);
+
+  // Handle fullscreen
+  const toggleFullscreen = useCallback(() => {
+    if (!document.fullscreenElement) {
+      containerRef.current?.requestFullscreen();
+      setIsFullscreen(true);
+    } else {
+      document.exitFullscreen();
+      setIsFullscreen(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
+
+  // Handle leave
+  const handleLeave = useCallback(() => {
+    endSession();
+    onLeave?.();
+  }, [endSession, onLeave]);
+
+  // Handle screen share toggle
+  const handleToggleScreenShare = useCallback(async () => {
+    if (isScreenSharing) {
+      stopScreenShare();
+    } else {
+      try {
+        await startScreenShare();
+      } catch (err) {
+        console.error("Failed to start screen share:", err);
+      }
+    }
+  }, [isScreenSharing, startScreenShare, stopScreenShare]);
+
+  // Retry connection
+  const handleRetry = useCallback(() => {
+    setHasInitialized(false);
+  }, []);
+
+  // Loading state
+  if (isConnecting && !isConnected) {
+    return (
+      <Card className="w-full max-w-md mx-auto">
+        <CardHeader className="text-center">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-primary/10 flex items-center justify-center">
+            <Loader2 className="w-8 h-8 text-primary animate-spin" />
+          </div>
+          <CardTitle>Connecting...</CardTitle>
+          <CardDescription>
+            Setting up your {isHost ? "class" : "connection"}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+              <span className="text-sm text-muted-foreground">
+                Requesting camera and microphone access...
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="w-2 h-2 rounded-full bg-accent animate-pulse" />
+              <span className="text-sm text-muted-foreground">
+                Establishing peer connection...
+              </span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Error state
+  if (error && !isConnected) {
+    return (
+      <Card className="w-full max-w-md mx-auto">
+        <CardHeader className="text-center">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-destructive/10 flex items-center justify-center">
+            <AlertCircle className="w-8 h-8 text-destructive" />
+          </div>
+          <CardTitle>Connection Failed</CardTitle>
+          <CardDescription>{error}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Unable to connect</AlertTitle>
+            <AlertDescription>
+              {isHost
+                ? "Could not start the class. Please check your camera/microphone permissions."
+                : "Could not join the class. Make sure the host has started and the Room ID is correct."}
+            </AlertDescription>
+          </Alert>
+          <div className="flex gap-3 justify-center">
+            <Button variant="outline" onClick={handleLeave}>
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Go Back
+            </Button>
+            <Button onClick={handleRetry}>
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Retry
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Meeting view
+  return (
+    <div
+      ref={containerRef}
+      className={cn(
+        "flex flex-col h-full bg-background",
+        isFullscreen && "fixed inset-0 z-50"
+      )}
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-2 border-b bg-background/95 backdrop-blur">
+        <div className="flex items-center gap-3">
+          <Video className="h-5 w-5 text-primary" />
+          <div>
+            <h2 className="font-semibold">
+              {classTitle || (isHost ? "Live Class" : "Joined Class")}
+            </h2>
+            <div className="flex items-center gap-2">
+              <Badge variant={isConnected ? "default" : "secondary"} className="text-xs">
+                {isConnected ? "Connected" : "Connecting..."}
+              </Badge>
+              {isHost && (
+                <Badge variant="outline" className="text-xs">Host</Badge>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main content */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Video grid */}
+        <div className={cn("flex-1 overflow-hidden", isChatOpen && "lg:mr-80")}>
+          <VideoGrid
+            localStream={localStream}
+            participants={participants}
+            localDisplayName={displayName}
+            localAudioEnabled={audioEnabled}
+            localVideoEnabled={videoEnabled}
+            isLocalHost={isHost}
+            localHandRaised={handRaised}
+            screenShareStream={screenStream}
+          />
+        </div>
+
+        {/* Chat panel */}
+        {isChatOpen && (
+          <div className="w-80 h-full absolute right-0 top-0 bottom-0 lg:relative z-10">
+            <ChatPanel
+              messages={chatMessages}
+              onSendMessage={sendMessage}
+              onClose={() => setIsChatOpen(false)}
+              currentPeerId={peerId}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Controls */}
+      <MeetingControls
+        audioEnabled={audioEnabled}
+        videoEnabled={videoEnabled}
+        isScreenSharing={isScreenSharing}
+        handRaised={handRaised}
+        isHost={isHost}
+        isFullscreen={isFullscreen}
+        isChatOpen={isChatOpen}
+        participantCount={participantCount}
+        roomId={roomId}
+        onToggleAudio={toggleAudio}
+        onToggleVideo={toggleVideo}
+        onToggleScreenShare={handleToggleScreenShare}
+        onToggleHandRaised={toggleHandRaised}
+        onToggleChat={() => setIsChatOpen(!isChatOpen)}
+        onToggleFullscreen={toggleFullscreen}
+        onMuteAll={muteAllParticipants}
+        onLeave={handleLeave}
+      />
+    </div>
+  );
+};
+
+export default WebRTCMeeting;
+
+// Export helper for generating room IDs
+export const generateRoomId = (): string => {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let result = "";
+  for (let i = 0; i < 8; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return result;
+};

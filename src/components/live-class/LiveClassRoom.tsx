@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
-import { JitsiMeeting, generateSecureRoomName } from "./JitsiMeeting";
+import WebRTCMeeting, { generateRoomId } from "@/components/webrtc/WebRTCMeeting";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Video, ArrowLeft, Clock, Users, Calendar, Circle } from "lucide-react";
+import { Video, ArrowLeft, Clock, Users, Calendar, Circle, Copy, Check } from "lucide-react";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -42,9 +42,10 @@ const LiveClassRoom = ({
   const [hasJoined, setHasJoined] = useState(false);
   const [participantCount, setParticipantCount] = useState(0);
   const [isRecording, setIsRecording] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  // Generate or use existing room name (stored in meeting_url field)
-  const roomName = liveClass.meeting_url || generateSecureRoomName(liveClass.id);
+  // Generate or use existing room name
+  const roomId = liveClass.meeting_url || generateRoomId();
 
   // Update left_at when leaving
   const recordLeaveTime = async () => {
@@ -95,17 +96,11 @@ const LiveClassRoom = ({
     setParticipantCount((prev) => Math.max(0, prev - 1));
   };
 
-  const handleRecordingStarted = () => {
-    setIsRecording(true);
-    toast({ title: "Recording started", description: "This session is being recorded." });
-  };
-
-  const handleRecordingStopped = (recordingUrl?: string) => {
-    setIsRecording(false);
-    toast({ 
-      title: "Recording stopped", 
-      description: recordingUrl ? "Recording saved successfully." : "Recording ended."
-    });
+  const handleCopyRoomId = () => {
+    navigator.clipboard.writeText(roomId);
+    setCopied(true);
+    toast({ title: "Room ID copied!", description: "Share this with your students." });
+    setTimeout(() => setCopied(false), 2000);
   };
 
   // Pre-join lobby
@@ -182,14 +177,20 @@ const LiveClassRoom = ({
 
             {isHost && (
               <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
-                <div className="flex items-center gap-2 text-primary font-medium mb-2">
-                  <Circle className="w-4 h-4" />
-                  Recording Available
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 text-primary font-medium mb-2">
+                      <Circle className="w-4 h-4" />
+                      Room ID: {roomId}
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      Share this Room ID with students so they can join.
+                    </p>
+                  </div>
+                  <Button variant="outline" onClick={handleCopyRoomId}>
+                    {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                  </Button>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  As a host, you can start recording during the session. Use the recording button in the meeting controls 
-                  to save the session for students who missed it. Recording requires a connected Dropbox or YouTube account.
-                </p>
               </div>
             )}
 
@@ -246,8 +247,8 @@ const LiveClassRoom = ({
         </div>
       </div>
 
-      <JitsiMeeting
-        roomName={roomName}
+      <WebRTCMeeting
+        roomId={roomId}
         displayName={userName}
         email={userEmail}
         isHost={isHost}
@@ -255,30 +256,7 @@ const LiveClassRoom = ({
         onLeave={handleLeave}
         onParticipantJoined={handleParticipantJoined}
         onParticipantLeft={handleParticipantLeft}
-        onRecordingStarted={handleRecordingStarted}
-        onRecordingStopped={handleRecordingStopped}
       />
-
-      {/* Info bar below the meeting */}
-      <Card>
-        <CardContent className="py-3 flex items-center justify-between">
-          <div className="flex items-center gap-4 text-sm text-muted-foreground">
-            <span>{liveClass.title}</span>
-            {liveClass.courses?.title && (
-              <>
-                <span>•</span>
-                <span>{liveClass.courses.title}</span>
-              </>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="flex items-center gap-1">
-              <Users className="w-3 h-3" />
-              {participantCount} participants
-            </Badge>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 };
