@@ -198,16 +198,21 @@ export const useSyncedMeeting = ({
 
   // Change role - updates DB first, realtime propagates to all clients
   const changeRole = useCallback(async (participantId: string, newRole: MeetingRole): Promise<boolean> => {
+    // CRITICAL FIX: Use both meetingState.canManageParticipants AND initialIsHost as fallback
+    const canManage = meetingState.canManageParticipants || initialIsHost;
+    
     console.log("👑 [Sync] changeRole called:", {
       participantId,
       newRole,
-      canManage: meetingState.canManageParticipants,
+      canManage,
+      canManageFromState: meetingState.canManageParticipants,
+      initialIsHost,
       localRole: meetingState.localParticipant?.role,
       localParticipantId: meetingState.localParticipant?.id,
     });
     
-    if (!meetingState.canManageParticipants) {
-      console.error("❌ [Sync] Not authorized to change roles. Local role:", meetingState.localParticipant?.role);
+    if (!canManage) {
+      console.error("❌ [Sync] Not authorized to change roles. Local role:", meetingState.localParticipant?.role, "initialIsHost:", initialIsHost);
       toast({
         title: "Permission Denied",
         description: "Only hosts and co-hosts can change roles",
@@ -245,19 +250,24 @@ export const useSyncedMeeting = ({
     }
     
     return success;
-  }, [meetingState.canManageParticipants, meetingState.changeParticipantRole, meetingState.participants, meetingState.localParticipant?.role, meetingState.localParticipant?.id, webrtc.changeParticipantRole, toast]);
+  }, [meetingState.canManageParticipants, meetingState.changeParticipantRole, meetingState.participants, meetingState.localParticipant?.role, meetingState.localParticipant?.id, webrtc.changeParticipantRole, toast, initialIsHost]);
 
   // Ban participant - DB triggers realtime, WebRTC disconnects immediately
   const banParticipant = useCallback(async (peerId: string, reason?: string) => {
+    // CRITICAL FIX: Use both meetingState.canManageParticipants AND initialIsHost as fallback
+    const canManage = meetingState.canManageParticipants || initialIsHost;
+    
     console.log("🚫 [Sync] banParticipant called:", {
       peerId,
       reason,
-      canManage: meetingState.canManageParticipants,
+      canManage,
+      canManageFromState: meetingState.canManageParticipants,
+      initialIsHost,
       localRole: meetingState.localParticipant?.role,
     });
     
-    if (!meetingState.canManageParticipants) {
-      console.error("❌ [Sync] Not authorized to ban participants");
+    if (!canManage) {
+      console.error("❌ [Sync] Not authorized to ban participants. initialIsHost:", initialIsHost);
       toast({
         title: "Permission Denied",
         description: "Only hosts and co-hosts can remove participants",
@@ -294,7 +304,7 @@ export const useSyncedMeeting = ({
     } else {
       console.error("❌ [Sync] Could not find participant with peerId:", peerId);
     }
-  }, [meetingState.canManageParticipants, meetingState.participants, meetingState.banParticipantInDb, meetingState.localParticipant?.role, webrtc.banParticipant, toast]);
+  }, [meetingState.canManageParticipants, meetingState.participants, meetingState.banParticipantInDb, meetingState.localParticipant?.role, webrtc.banParticipant, toast, initialIsHost]);
 
   // End meeting - updates DB, realtime notifies all clients
   const endMeeting = useCallback(async () => {

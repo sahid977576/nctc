@@ -599,15 +599,17 @@ export const useMeetingState = ({
 
   // Change participant role (host/cohost only)
   const changeParticipantRole = useCallback(async (participantId: string, newRole: MeetingRole) => {
-    console.log("👑 [DB] Attempting role change:", { participantId, newRole, localRole: localParticipant?.role });
+    console.log("👑 [DB] Attempting role change:", { participantId, newRole, localRole: localParticipant?.role, isHostProp: isHost });
     
-    if (!localParticipant) {
-      console.error("❌ [DB] Role change FAILED: No local participant");
-      return false;
-    }
+    // CRITICAL FIX: Use either localParticipant.role OR isHost prop as fallback
+    // This handles the race condition where localParticipant may not be set yet
+    const effectiveRole = localParticipant?.role || (isHost ? "host" : "participant");
+    const canManage = effectiveRole === "host" || effectiveRole === "cohost";
     
-    if (localParticipant.role !== "host" && localParticipant.role !== "cohost") {
-      console.error("❌ [DB] Role change FAILED: Not authorized (role:", localParticipant.role, ")");
+    console.log("👑 [DB] Permission check:", { effectiveRole, canManage, localParticipantRole: localParticipant?.role, isHostProp: isHost });
+    
+    if (!canManage) {
+      console.error("❌ [DB] Role change FAILED: Not authorized (effectiveRole:", effectiveRole, ")");
       return false;
     }
 
@@ -648,19 +650,20 @@ export const useMeetingState = ({
       console.error("❌ [DB] Role change EXCEPTION:", err);
       return false;
     }
-  }, [localParticipant]);
+  }, [localParticipant, isHost]);
 
   // Ban a participant (host/cohost only) - marks as disconnected then deletes
   const banParticipantInDb = useCallback(async (participantId: string) => {
-    console.log("🚫 [DB] Attempting to ban participant:", participantId, "localRole:", localParticipant?.role);
+    console.log("🚫 [DB] Attempting to ban participant:", participantId, "localRole:", localParticipant?.role, "isHostProp:", isHost);
     
-    if (!localParticipant) {
-      console.error("❌ [DB] Ban FAILED: No local participant");
-      return false;
-    }
+    // CRITICAL FIX: Use either localParticipant.role OR isHost prop as fallback
+    const effectiveRole = localParticipant?.role || (isHost ? "host" : "participant");
+    const canManage = effectiveRole === "host" || effectiveRole === "cohost";
     
-    if (localParticipant.role !== "host" && localParticipant.role !== "cohost") {
-      console.error("❌ [DB] Ban FAILED: Not authorized (role:", localParticipant.role, ")");
+    console.log("🚫 [DB] Permission check:", { effectiveRole, canManage });
+    
+    if (!canManage) {
+      console.error("❌ [DB] Ban FAILED: Not authorized (effectiveRole:", effectiveRole, ")");
       return false;
     }
 
@@ -706,7 +709,7 @@ export const useMeetingState = ({
       console.error("❌ [DB] Ban EXCEPTION:", err);
       return false;
     }
-  }, [localParticipant]);
+  }, [localParticipant, isHost]);
 
   // End meeting (host only)
   const endMeeting = useCallback(async () => {
@@ -908,6 +911,13 @@ export const useMeetingState = ({
     };
   }, []);
 
+  // CRITICAL FIX: Compute effective role using both localParticipant AND isHost prop
+  // This handles the race condition where localParticipant may not be set yet
+  const effectiveRole = localParticipant?.role || (isHost ? "host" : "participant");
+  const effectiveIsHost = effectiveRole === "host";
+  const effectiveIsCohost = effectiveRole === "cohost";
+  const effectiveCanManage = effectiveIsHost || effectiveIsCohost;
+
   return {
     // State
     meetingRoom,
@@ -917,9 +927,9 @@ export const useMeetingState = ({
     error,
     isBanned,
     isSubscribed,
-    isHost: localParticipant?.role === "host",
-    isCohost: localParticipant?.role === "cohost",
-    canManageParticipants: localParticipant?.role === "host" || localParticipant?.role === "cohost",
+    isHost: effectiveIsHost,
+    isCohost: effectiveIsCohost,
+    canManageParticipants: effectiveCanManage,
 
     // Actions
     updateLocalState,

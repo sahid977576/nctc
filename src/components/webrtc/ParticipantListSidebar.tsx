@@ -269,7 +269,9 @@ const ParticipantListSidebar = ({
   changingRoleForPeerId = null,
 }: ParticipantListSidebarProps) => {
   const totalCount = participants.length + 1; // +1 for local participant
-  const canManage = localRole === "host" || localRole === "cohost";
+  // CRITICAL FIX: Use isHost prop as fallback for canManage
+  // This handles the race condition where localRole may not be set yet from DB
+  const canManage = localRole === "host" || localRole === "cohost" || isHost;
 
   // Separate hosts/cohosts from regular participants
   const hostsAndCohosts = participants.filter(
