@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useWebRTC, Participant, ParticipantRole } from "./useWebRTC";
 import { useMeetingState, MeetingParticipant, MeetingRole } from "./useMeetingState";
 import { useAuth } from "./useAuth";
+import { useToast } from "./use-toast";
 
 interface UseSyncedMeetingProps {
   roomId: string;
@@ -26,12 +27,15 @@ export const useSyncedMeeting = ({
   onLeave,
 }: UseSyncedMeetingProps) => {
   const { user, profile } = useAuth();
+  const { toast } = useToast();
   const userId = user?.id || "";
   const profileId = profile?.id || "";
 
   // Track if WebRTC has initialized and provided a peer ID
   const [webrtcPeerId, setWebrtcPeerId] = useState<string>("");
   const [isInitialized, setIsInitialized] = useState(false);
+  const [localRoleOverride, setLocalRoleOverride] = useState<MeetingRole | null>(null);
+  const [wasBannedFromDb, setWasBannedFromDb] = useState(false);
   const initializingRef = useRef(false);
 
   // Callbacks for meeting state
@@ -43,14 +47,35 @@ export const useSyncedMeeting = ({
     console.log("📊 [State] Participant left:", participantId);
   }, []);
 
-  const handleRoleChanged = useCallback((participantId: string, newRole: MeetingRole) => {
-    console.log("📊 [State] Role changed:", participantId, "->", newRole);
-  }, []);
+  const handleRoleChanged = useCallback((participantId: string, newRole: MeetingRole, isLocalUser: boolean) => {
+    console.log("📊 [State] Role changed:", participantId, "->", newRole, "isLocal:", isLocalUser);
+    
+    if (isLocalUser) {
+      // Immediately update local role override so UI reflects instantly
+      setLocalRoleOverride(newRole);
+      
+      const roleLabels: Record<string, string> = {
+        host: "Host",
+        cohost: "Co-Host", 
+        participant: "Participant"
+      };
+      
+      toast({
+        title: "Role Updated",
+        description: `You are now a ${roleLabels[newRole] || newRole}`,
+      });
+    }
+  }, [toast]);
 
   const handleMeetingEnded = useCallback(() => {
     console.log("📊 [State] Meeting ended");
     onLeave?.();
   }, [onLeave]);
+
+  const handleBanned = useCallback(() => {
+    console.log("🚫 [State] User was banned from DB");
+    setWasBannedFromDb(true);
+  }, []);
 
   // WebRTC hook for media
   const webrtc = useWebRTC({
@@ -73,6 +98,7 @@ export const useSyncedMeeting = ({
     onParticipantLeft: handleParticipantLeftState,
     onRoleChanged: handleRoleChanged,
     onMeetingEnded: handleMeetingEnded,
+    onBanned: handleBanned,
   });
 
   // Initialize WebRTC first, then meeting state uses the peer ID
@@ -138,24 +164,49 @@ export const useSyncedMeeting = ({
     }
   }, [meetingState.localParticipant?.role, webrtc.localRole]);
 
-  // Combined change role function
+  // Combined change role function - uses database as source of truth
   const changeRole = useCallback(async (participantId: string, newRole: MeetingRole) => {
     if (!meetingState.canManageParticipants) {
       console.warn("Not authorized to change roles");
       return false;
     }
 
-    // Update in database first (source of truth)
+    console.log("🔄 [Sync] Changing role for:", participantId, "to:", newRole);
+
+    // Update in database first (source of truth) - realtime subscription will propagate
     const success = await meetingState.changeParticipantRole(participantId, newRole);
+    
     if (success) {
-      // Find the peer ID for this participant and broadcast via WebRTC too
+      // Also broadcast via WebRTC for immediate mesh notification
       const participant = meetingState.participants.find(p => p.id === participantId);
       if (participant) {
         webrtc.changeParticipantRole(participant.peer_id, newRole);
       }
     }
+    
     return success;
   }, [meetingState.canManageParticipants, meetingState.changeParticipantRole, meetingState.participants, webrtc.changeParticipantRole]);
+
+  // Combined ban function - uses both DB and WebRTC
+  const banParticipant = useCallback(async (peerId: string, reason?: string) => {
+    if (!meetingState.canManageParticipants) {
+      console.warn("Not authorized to ban participants");
+      return;
+    }
+
+    console.log("🚫 [Sync] Banning participant with peerId:", peerId);
+
+    // Find the participant in DB by peer_id
+    const participant = meetingState.participants.find(p => p.peer_id === peerId);
+    
+    // Ban via WebRTC (immediate disconnect via P2P)
+    webrtc.banParticipant(peerId, reason);
+    
+    // Also ban via database (triggers realtime subscription on banned user)
+    if (participant) {
+      await meetingState.banParticipantInDb(participant.id);
+    }
+  }, [meetingState.canManageParticipants, meetingState.participants, meetingState.banParticipantInDb, webrtc.banParticipant]);
 
   // Combined end meeting function
   const endMeeting = useCallback(async () => {
@@ -191,11 +242,14 @@ export const useSyncedMeeting = ({
     });
   }, [webrtc.participants, meetingState.participants]);
 
-  // Determine effective role (database is source of truth)
-  const effectiveRole = meetingState.localParticipant?.role as ParticipantRole || webrtc.localRole;
+  // Determine effective role - prefer override (from realtime), then DB, then WebRTC
+  const effectiveRole = localRoleOverride || (meetingState.localParticipant?.role as ParticipantRole) || webrtc.localRole;
   const isEffectiveHost = effectiveRole === "host";
   const isEffectiveCohost = effectiveRole === "cohost";
   const canManage = isEffectiveHost || isEffectiveCohost;
+
+  // Combined banned state from both sources
+  const isBannedCombined = webrtc.isBanned || wasBannedFromDb || meetingState.isBanned;
 
   return {
     // Initialization
@@ -208,7 +262,7 @@ export const useSyncedMeeting = ({
     
     // Connection state
     isConnected: webrtc.isConnected && !!meetingState.meetingRoom,
-    isBanned: webrtc.isBanned,
+    isBanned: isBannedCombined,
     
     // Participants (combined view)
     participants: getCombinedParticipants(),
@@ -269,7 +323,7 @@ export const useSyncedMeeting = ({
     
     // Actions - Host controls
     changeRole,
-    banParticipant: webrtc.banParticipant,
+    banParticipant,
     muteAllParticipants: webrtc.muteAllParticipants,
     
     // Actions - Waiting room

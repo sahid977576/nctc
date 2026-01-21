@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Video, ArrowLeft, AlertCircle, RefreshCw, PenTool, Users, UserMinus, LayoutGrid, Crown, Shield } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useSyncedMeeting } from "@/hooks/useSyncedMeeting";
-import { BreakoutRoom, WhiteboardAction } from "@/hooks/useWebRTC";
+import { BreakoutRoom, WhiteboardAction, ParticipantRole } from "@/hooks/useWebRTC";
 import { useRecording } from "@/hooks/useRecording";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -18,6 +18,19 @@ import ParticipantListSidebar from "./ParticipantListSidebar";
 import BreakoutRoomManager from "./BreakoutRoomManager";
 import BreakoutRoomNotification from "./BreakoutRoomNotification";
 import { cn } from "@/lib/utils";
+
+interface ParticipantWithDbId {
+  peerId: string;
+  displayName: string;
+  audioEnabled: boolean;
+  videoEnabled: boolean;
+  stream?: MediaStream | null;
+  isHost?: boolean;
+  role?: ParticipantRole;
+  handRaised?: boolean;
+  connectionQuality?: "good" | "medium" | "poor" | "disconnected";
+  dbId?: string; // Database participant ID for role changes
+}
 
 interface WebRTCMeetingProps {
   roomId: string;
@@ -150,21 +163,7 @@ const WebRTCMeeting = ({
     onLeave,
   });
 
-  // Show toast when role changes
-  useEffect(() => {
-    if (localRole && previousRole && localRole !== previousRole) {
-      const roleLabels: Record<string, string> = {
-        host: "Host",
-        cohost: "Co-Host", 
-        participant: "Participant"
-      };
-      toast({
-        title: "Role Updated",
-        description: `You are now a ${roleLabels[localRole] || localRole}`,
-      });
-    }
-    setPreviousRole(localRole);
-  }, [localRole, previousRole, toast]);
+  // Role change is now handled by useSyncedMeeting with toast notifications
 
   // Recording hook
   const {
@@ -302,6 +301,33 @@ const WebRTCMeeting = ({
     const room = breakoutConfig.rooms.find(r => r.id === assignedBreakoutRoom);
     return room?.name || null;
   }, [assignedBreakoutRoom, breakoutConfig]);
+
+  // Map participants to include database IDs for role changes
+  const participantsWithDbIds: ParticipantWithDbId[] = participants.map(p => {
+    const dbParticipant = dbParticipants.find(dp => dp.peer_id === p.peerId);
+    return {
+      ...p,
+      dbId: dbParticipant?.id,
+    };
+  });
+
+  // Handle role change using database participant ID
+  const handleRoleChange = useCallback((peerId: string, newRole: any) => {
+    // Find the database ID for this peer
+    const dbParticipant = dbParticipants.find(dp => dp.peer_id === peerId);
+    if (dbParticipant) {
+      console.log("📊 Changing role for dbId:", dbParticipant.id, "peerId:", peerId, "to:", newRole);
+      changeRole(dbParticipant.id, newRole);
+    } else {
+      console.warn("Could not find DB participant for peerId:", peerId);
+    }
+  }, [dbParticipants, changeRole]);
+
+  // Handle ban using peer ID (WebRTC handles it)
+  const handleBan = useCallback((peerId: string) => {
+    console.log("🚫 Banning participant with peerId:", peerId);
+    banParticipant(peerId);
+  }, [banParticipant]);
 
   // Banned state
   if (isBanned) {
@@ -493,7 +519,7 @@ const WebRTCMeeting = ({
         {isParticipantListOpen && (
           <div className="w-80 h-full absolute right-0 top-0 bottom-0 lg:relative z-10">
             <ParticipantListSidebar
-              participants={participants.map(p => ({
+              participants={participantsWithDbIds.map(p => ({
                 ...p,
                 isHost: p.peerId.includes("-host"),
               }))}
@@ -509,8 +535,8 @@ const WebRTCMeeting = ({
               onClose={() => setIsParticipantListOpen(false)}
               isHost={isHost}
               localRole={localRole}
-              onChangeRole={changeRole}
-              onBanParticipant={banParticipant}
+              onChangeRole={handleRoleChange}
+              onBanParticipant={handleBan}
             />
           </div>
         )}
