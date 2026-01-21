@@ -197,16 +197,17 @@ export const useSyncedMeeting = ({
   ]);
 
   // Change role - updates DB first, realtime propagates to all clients
-  const changeRole = useCallback(async (participantId: string, newRole: MeetingRole) => {
+  const changeRole = useCallback(async (participantId: string, newRole: MeetingRole): Promise<boolean> => {
     console.log("👑 [Sync] changeRole called:", {
       participantId,
       newRole,
       canManage: meetingState.canManageParticipants,
       localRole: meetingState.localParticipant?.role,
+      localParticipantId: meetingState.localParticipant?.id,
     });
     
     if (!meetingState.canManageParticipants) {
-      console.error("❌ [Sync] Not authorized to change roles");
+      console.error("❌ [Sync] Not authorized to change roles. Local role:", meetingState.localParticipant?.role);
       toast({
         title: "Permission Denied",
         description: "Only hosts and co-hosts can change roles",
@@ -215,7 +216,7 @@ export const useSyncedMeeting = ({
       return false;
     }
 
-    console.log("👑 [Sync] Calling DB to change role...");
+    console.log("👑 [Sync] Calling DB to change role for participant:", participantId, "to:", newRole);
 
     // Update DB - realtime subscription will propagate to all clients
     const success = await meetingState.changeParticipantRole(participantId, newRole);
@@ -226,13 +227,13 @@ export const useSyncedMeeting = ({
       // Also notify via WebRTC for mesh awareness
       const participant = meetingState.participants.find(p => p.id === participantId);
       if (participant) {
-        console.log("👑 [Sync] Also broadcasting role via WebRTC:", participant.peer_id);
+        console.log("👑 [Sync] Also broadcasting role via WebRTC to peer:", participant.peer_id);
         webrtc.changeParticipantRole(participant.peer_id, newRole);
       }
       
       toast({
         title: "Role Updated",
-        description: `Participant is now a ${newRole}`,
+        description: `Participant is now a ${newRole === "cohost" ? "Co-Host" : newRole === "host" ? "Host" : "Participant"}`,
       });
     } else {
       console.error("❌ [Sync] Role change failed in DB");
@@ -244,7 +245,7 @@ export const useSyncedMeeting = ({
     }
     
     return success;
-  }, [meetingState.canManageParticipants, meetingState.changeParticipantRole, meetingState.participants, meetingState.localParticipant?.role, webrtc.changeParticipantRole, toast]);
+  }, [meetingState.canManageParticipants, meetingState.changeParticipantRole, meetingState.participants, meetingState.localParticipant?.role, meetingState.localParticipant?.id, webrtc.changeParticipantRole, toast]);
 
   // Ban participant - DB triggers realtime, WebRTC disconnects immediately
   const banParticipant = useCallback(async (peerId: string, reason?: string) => {
