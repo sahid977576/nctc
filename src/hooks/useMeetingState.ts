@@ -798,6 +798,7 @@ export const useMeetingState = ({
     endMeeting,
     leaveMeeting,
     fetchParticipants,
+    resubscribe: subscribeToChanges,
   };
 };
 
