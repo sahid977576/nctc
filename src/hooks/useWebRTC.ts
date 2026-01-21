@@ -3,6 +3,7 @@ import Peer, { MediaConnection, DataConnection } from "peerjs";
 import { supabase } from "@/integrations/supabase/client";
 
 export type ConnectionQuality = "good" | "medium" | "poor" | "disconnected";
+export type ParticipantRole = "host" | "cohost" | "participant";
 
 export interface Participant {
   peerId: string;
@@ -12,6 +13,7 @@ export interface Participant {
   videoEnabled: boolean;
   isScreenShare?: boolean;
   connectionQuality?: ConnectionQuality;
+  role?: ParticipantRole;
 }
 
 export interface ChatMessage {
@@ -42,6 +44,18 @@ export interface AnnotationAction {
 export interface PinnedState {
   peerId: string | null;
   pinnedBy: string;
+}
+
+export interface RoleChangeEvent {
+  peerId: string;
+  newRole: ParticipantRole;
+  changedBy: string;
+}
+
+export interface BanEvent {
+  peerId: string;
+  bannedBy: string;
+  reason?: string;
 }
 
 interface RoomPresence {
@@ -81,6 +95,9 @@ export const useWebRTC = ({
   const [videoEnabled, setVideoEnabled] = useState(true);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [handRaised, setHandRaised] = useState(false);
+  const [localRole, setLocalRole] = useState<ParticipantRole>(isHost ? "host" : "participant");
+  const [isBanned, setIsBanned] = useState(false);
+  const [bannedPeers, setBannedPeers] = useState<Set<string>>(new Set());
 
   const peerRef = useRef<Peer | null>(null);
   const mediaConnectionsRef = useRef<Map<string, MediaConnection>>(new Map());
@@ -92,6 +109,7 @@ export const useWebRTC = ({
   const knownPeersRef = useRef<Set<string>>(new Set());
   const connectingPeersRef = useRef<Set<string>>(new Set());
   const myPeerIdRef = useRef<string | null>(null);
+  const bannedPeersRef = useRef<Set<string>>(new Set());
 
   // Calculate connection quality from RTCPeerConnection stats
   const getConnectionQuality = useCallback(async (connection: MediaConnection): Promise<ConnectionQuality> => {
@@ -318,6 +336,79 @@ export const useWebRTC = ({
         const pinData = message.data as PinnedState;
         console.log("📌 Pin state received:", pinData);
         setPinnedState(pinData);
+      } else if (message.type === "role-change") {
+        // Role change from host/cohost
+        const roleData = message.data as RoleChangeEvent;
+        console.log("👑 Role change received:", roleData);
+        
+        // If this is for us, update local role
+        if (roleData.peerId === myPeerIdRef.current) {
+          setLocalRole(roleData.newRole);
+          setChatMessages((prev) => [
+            ...prev,
+            {
+              id: Date.now().toString(),
+              sender: "system",
+              senderName: "System",
+              content: `You have been ${roleData.newRole === "host" ? "promoted to Host" : roleData.newRole === "cohost" ? "promoted to Co-Host" : "changed to Participant"}`,
+              timestamp: new Date(),
+              type: "system",
+            },
+          ]);
+        }
+        
+        // Update participant role in state
+        setParticipants((prev) => {
+          const updated = new Map(prev);
+          const participant = updated.get(roleData.peerId);
+          if (participant) {
+            updated.set(roleData.peerId, { ...participant, role: roleData.newRole });
+          }
+          return updated;
+        });
+      } else if (message.type === "ban") {
+        // Someone got banned
+        const banData = message.data as BanEvent;
+        console.log("🚫 Ban received:", banData);
+        
+        // If this is for us, we've been banned
+        if (banData.peerId === myPeerIdRef.current) {
+          setIsBanned(true);
+          setChatMessages((prev) => [
+            ...prev,
+            {
+              id: Date.now().toString(),
+              sender: "system",
+              senderName: "System",
+              content: `You have been removed from the meeting${banData.reason ? `: ${banData.reason}` : ""}`,
+              timestamp: new Date(),
+              type: "system",
+            },
+          ]);
+        } else {
+          // Add to banned list and remove participant
+          bannedPeersRef.current.add(banData.peerId);
+          setBannedPeers(new Set(bannedPeersRef.current));
+          
+          // Remove the banned participant
+          setParticipants((prev) => {
+            const updated = new Map(prev);
+            updated.delete(banData.peerId);
+            return updated;
+          });
+          
+          setChatMessages((prev) => [
+            ...prev,
+            {
+              id: Date.now().toString(),
+              sender: "system",
+              senderName: "System",
+              content: `A participant was removed from the meeting`,
+              timestamp: new Date(),
+              type: "system",
+            },
+          ]);
+        }
       }
     });
 
@@ -921,6 +1012,105 @@ export const useWebRTC = ({
     console.log("📌 Broadcasting pin state:", pinData);
   }, [broadcast]);
 
+  // Change participant role (host/cohost only)
+  const changeParticipantRole = useCallback((peerId: string, newRole: ParticipantRole) => {
+    if (localRole !== "host" && localRole !== "cohost") {
+      console.warn("Only hosts and co-hosts can change roles");
+      return;
+    }
+    
+    // Can't demote yourself if you're the original host
+    if (peerId === myPeerIdRef.current && isHost && newRole !== "host") {
+      console.warn("Original host cannot demote themselves");
+      return;
+    }
+    
+    const roleData: RoleChangeEvent = {
+      peerId,
+      newRole,
+      changedBy: myPeerIdRef.current || "host",
+    };
+    
+    broadcast("role-change", roleData);
+    
+    // Update local state
+    setParticipants((prev) => {
+      const updated = new Map(prev);
+      const participant = updated.get(peerId);
+      if (participant) {
+        updated.set(peerId, { ...participant, role: newRole });
+      }
+      return updated;
+    });
+    
+    const roleLabel = newRole === "host" ? "Host" : newRole === "cohost" ? "Co-Host" : "Participant";
+    setChatMessages((prev) => [
+      ...prev,
+      {
+        id: Date.now().toString(),
+        sender: "system",
+        senderName: "System",
+        content: `You changed a participant's role to ${roleLabel}`,
+        timestamp: new Date(),
+        type: "system",
+      },
+    ]);
+    
+    console.log("👑 Role change broadcast:", roleData);
+  }, [localRole, isHost, broadcast]);
+
+  // Ban a participant (host/cohost only)
+  const banParticipant = useCallback((peerId: string, reason?: string) => {
+    if (localRole !== "host" && localRole !== "cohost") {
+      console.warn("Only hosts and co-hosts can ban participants");
+      return;
+    }
+    
+    // Can't ban yourself
+    if (peerId === myPeerIdRef.current) {
+      console.warn("Cannot ban yourself");
+      return;
+    }
+    
+    const banData: BanEvent = {
+      peerId,
+      bannedBy: myPeerIdRef.current || "host",
+      reason,
+    };
+    
+    broadcast("ban", banData);
+    
+    // Add to banned list
+    bannedPeersRef.current.add(peerId);
+    setBannedPeers(new Set(bannedPeersRef.current));
+    
+    // Remove from participants and close connections
+    mediaConnectionsRef.current.get(peerId)?.close();
+    mediaConnectionsRef.current.delete(peerId);
+    dataConnectionsRef.current.get(peerId)?.close();
+    dataConnectionsRef.current.delete(peerId);
+    
+    setParticipants((prev) => {
+      const updated = new Map(prev);
+      updated.delete(peerId);
+      return updated;
+    });
+    
+    setChatMessages((prev) => [
+      ...prev,
+      {
+        id: Date.now().toString(),
+        sender: "system",
+        senderName: "System",
+        content: `You removed a participant from the meeting`,
+        timestamp: new Date(),
+        type: "system",
+      },
+    ]);
+    
+    console.log("🚫 Ban broadcast:", banData);
+  }, [localRole, broadcast]);
+
   return {
     // State
     localStream,
@@ -940,6 +1130,8 @@ export const useWebRTC = ({
     peerId: myPeerIdRef.current,
     roomId,
     pinnedState,
+    localRole,
+    isBanned,
     
     // Actions
     initialize,
@@ -953,6 +1145,8 @@ export const useWebRTC = ({
     toggleHandRaised,
     muteAllParticipants,
     broadcastPinState,
+    changeParticipantRole,
+    banParticipant,
     endSession,
   };
 };

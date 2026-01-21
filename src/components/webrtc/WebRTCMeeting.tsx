@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Video, ArrowLeft, AlertCircle, RefreshCw, PenTool, Users } from "lucide-react";
+import { Loader2, Video, ArrowLeft, AlertCircle, RefreshCw, PenTool, Users, UserMinus } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useWebRTC, WhiteboardAction } from "@/hooks/useWebRTC";
 import { useRecording } from "@/hooks/useRecording";
@@ -63,6 +63,8 @@ const WebRTCMeeting = ({
     handRaised,
     peerId,
     pinnedState,
+    localRole,
+    isBanned,
     initialize,
     toggleAudio,
     toggleVideo,
@@ -74,6 +76,8 @@ const WebRTCMeeting = ({
     toggleHandRaised,
     muteAllParticipants,
     broadcastPinState,
+    changeParticipantRole,
+    banParticipant,
     endSession,
   } = useWebRTC({
     roomId,
@@ -182,6 +186,27 @@ const WebRTCMeeting = ({
   const handleRetry = useCallback(() => {
     setHasInitialized(false);
   }, []);
+
+  // Banned state
+  if (isBanned) {
+    return (
+      <Card className="w-full max-w-md mx-auto">
+        <CardHeader className="text-center">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-destructive/10 flex items-center justify-center">
+            <UserMinus className="w-8 h-8 text-destructive" />
+          </div>
+          <CardTitle>Removed from Meeting</CardTitle>
+          <CardDescription>You have been removed from this meeting by the host.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button className="w-full" onClick={handleLeave}>
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Leave
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   // Loading state
   if (isConnecting && !isConnected) {
@@ -348,6 +373,9 @@ const WebRTCMeeting = ({
               }}
               onClose={() => setIsParticipantListOpen(false)}
               isHost={isHost}
+              localRole={localRole}
+              onChangeRole={changeParticipantRole}
+              onBanParticipant={banParticipant}
             />
           </div>
         )}
