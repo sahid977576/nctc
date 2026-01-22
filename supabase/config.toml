@@ -1,1 +1,10 @@
 project_id = "mzcucgeaigmwxeyxvwwm"
+
+[functions.ai-study-helper]
+verify_jwt = false
+
+[functions.ai-grading-assistant]
+verify_jwt = false
+
+[functions.ai-course-chatbot]
+verify_jwt = false
