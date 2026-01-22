@@ -134,14 +134,30 @@ export function LessonComments({ lessonId }: LessonCommentsProps) {
 
     setIsSubmitting(true);
     try {
-      const { error } = await supabase.from("lesson_comments").insert({
+      const { data: newReply, error } = await supabase.from("lesson_comments").insert({
         lesson_id: lessonId,
         user_id: user.id,
         parent_id: parentId,
         content: replyContent.trim(),
-      });
+      }).select().single();
 
       if (error) throw error;
+
+      // Send push notification to original commenter (if teacher/admin is replying)
+      if (role === "teacher" || role === "admin") {
+        try {
+          await supabase.functions.invoke("send-comment-notification", {
+            body: {
+              commentId: newReply.id,
+              parentCommentId: parentId,
+              lessonId,
+              replyAuthorId: user.id,
+            },
+          });
+        } catch (notifyError) {
+          console.error("Failed to send notification:", notifyError);
+        }
+      }
 
       setReplyContent("");
       setReplyingTo(null);

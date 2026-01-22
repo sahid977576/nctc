@@ -3,9 +3,9 @@ import { useAuth } from "@/hooks/useAuth";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import DirectMessages from "@/components/chat/DirectMessages";
 import { AIAssistantChat } from "@/components/chat/AIAssistantChat";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StudentPerformanceViewer } from "@/components/teacher/StudentPerformanceViewer";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageCircle, Bot, Users } from "lucide-react";
+import { MessageCircle, Bot, Users, BarChart3 } from "lucide-react";
 
 const TeacherMessages = () => {
   const { profile } = useAuth();
@@ -29,14 +29,18 @@ const TeacherMessages = () => {
             <MessageCircle className="w-6 h-6" />
             Messages
           </h1>
-          <p className="text-muted-foreground">Chat with students or use AI assistant</p>
+          <p className="text-muted-foreground">Chat with students, view performance, or use AI assistant</p>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full max-w-md grid-cols-2">
+          <TabsList className="grid w-full max-w-lg grid-cols-3">
             <TabsTrigger value="students" className="gap-2">
               <Users className="h-4 w-4" />
               Students
+            </TabsTrigger>
+            <TabsTrigger value="performance" className="gap-2">
+              <BarChart3 className="h-4 w-4" />
+              Performance
             </TabsTrigger>
             <TabsTrigger value="ai" className="gap-2">
               <Bot className="h-4 w-4" />
@@ -50,6 +54,10 @@ const TeacherMessages = () => {
               currentUserName={profile.full_name}
               userRole="teacher"
             />
+          </TabsContent>
+
+          <TabsContent value="performance" className="mt-4">
+            <StudentPerformanceViewer teacherId={profile.id} />
           </TabsContent>
 
           <TabsContent value="ai" className="mt-4">
