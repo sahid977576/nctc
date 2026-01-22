@@ -19,6 +19,7 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { AICourseRecommendations } from "@/components/ai/AICourseRecommendations";
 
 declare global {
   interface Window {
@@ -435,6 +436,11 @@ const StudentDashboard = () => {
                 </div>
               </CardContent>
             </Card>
+
+            {/* AI Course Recommendations for enrolled students */}
+            <div className="lg:col-span-3">
+              {profile?.id && <AICourseRecommendations studentId={profile.id} />}
+            </div>
           </div>
         ) : pendingEnrollment ? (
           // Pending Payment View
@@ -506,107 +512,112 @@ const StudentDashboard = () => {
           </Card>
         ) : (
           // Not Enrolled View - Course Selection
-          <Card className="border-border/50 max-w-2xl">
-            <CardHeader>
-              <CardTitle className="font-display text-xl">Enroll in a Course</CardTitle>
-              <CardDescription>
-                Select a course and complete payment to start learning
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {/* Course Selector */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Select Course</label>
-                <Select value={selectedCourse} onValueChange={setSelectedCourse}>
-                  <SelectTrigger className="h-12">
-                    <SelectValue placeholder="Choose a course to enroll" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {courses.map(course => {
-                      const effectivePrice = getEffectivePrice(course);
-                      const discount = getDiscountPercentage(course);
-                      return (
-                        <SelectItem key={course.id} value={course.id}>
-                          <div className="flex items-center gap-2">
-                            <span>{course.title}</span>
-                            {discount ? (
-                              <>
-                                <span className="text-muted-foreground line-through text-sm">₹{course.price.toLocaleString()}</span>
-                                <span className="text-green-600 font-semibold">
-                                  {effectivePrice === 0 ? "FREE" : `₹${effectivePrice.toLocaleString()}`}
-                                </span>
-                              </>
-                            ) : (
-                              <span className="text-muted-foreground">₹{course.price.toLocaleString()}</span>
-                            )}
-                          </div>
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
+          <div className="space-y-6">
+            <Card className="border-border/50 max-w-2xl">
+              <CardHeader>
+                <CardTitle className="font-display text-xl">Enroll in a Course</CardTitle>
+                <CardDescription>
+                  Select a course and complete payment to start learning
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* Course Selector */}
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Select Course</label>
+                  <Select value={selectedCourse} onValueChange={setSelectedCourse}>
+                    <SelectTrigger className="h-12">
+                      <SelectValue placeholder="Choose a course to enroll" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {courses.map(course => {
+                        const effectivePrice = getEffectivePrice(course);
+                        const discount = getDiscountPercentage(course);
+                        return (
+                          <SelectItem key={course.id} value={course.id}>
+                            <div className="flex items-center gap-2">
+                              <span>{course.title}</span>
+                              {discount ? (
+                                <>
+                                  <span className="text-muted-foreground line-through text-sm">₹{course.price.toLocaleString()}</span>
+                                  <span className="text-success font-semibold">
+                                    {effectivePrice === 0 ? "FREE" : `₹${effectivePrice.toLocaleString()}`}
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="text-muted-foreground">₹{course.price.toLocaleString()}</span>
+                              )}
+                            </div>
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                </div>
 
-              {/* Selected Course Details */}
-              {selectedCourseData && (
-                <div className="p-6 rounded-xl bg-gradient-to-r from-student-primary/10 to-student-accent/10 border border-student-primary/20">
-                  <div className="flex items-start justify-between mb-4">
-                    <div>
-                      <h3 className="font-display font-bold text-lg">{selectedCourseData.title}</h3>
-                      <p className="text-sm text-muted-foreground">Duration: {selectedCourseData.duration_months} months</p>
-                    </div>
-                    {getDiscountPercentage(selectedCourseData) && (
-                      <Badge className="bg-green-500 text-white">
-                        <Percent className="w-3 h-3 mr-1" />
-                        {getDiscountPercentage(selectedCourseData)}% OFF
-                      </Badge>
-                    )}
-                  </div>
-
-                  <div className="space-y-3 mb-6">
-                    <div className="flex justify-between items-center">
-                      <span className="text-muted-foreground">Course Fee</span>
-                      {getDiscountPercentage(selectedCourseData) ? (
-                        <span className="text-muted-foreground line-through">₹{selectedCourseData.price.toLocaleString()}</span>
-                      ) : (
-                        <span className="font-medium">₹{selectedCourseData.price.toLocaleString()}</span>
+                {/* Selected Course Details */}
+                {selectedCourseData && (
+                  <div className="p-6 rounded-xl bg-gradient-to-r from-student-primary/10 to-student-accent/10 border border-student-primary/20">
+                    <div className="flex items-start justify-between mb-4">
+                      <div>
+                        <h3 className="font-display font-bold text-lg">{selectedCourseData.title}</h3>
+                        <p className="text-sm text-muted-foreground">Duration: {selectedCourseData.duration_months} months</p>
+                      </div>
+                      {getDiscountPercentage(selectedCourseData) && (
+                        <Badge className="bg-success text-success-foreground">
+                          <Percent className="w-3 h-3 mr-1" />
+                          {getDiscountPercentage(selectedCourseData)}% OFF
+                        </Badge>
                       )}
                     </div>
-                    {getDiscountPercentage(selectedCourseData) && (
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Discount</span>
-                        <span className="text-green-600 font-medium">-₹{(selectedCourseData.price - getEffectivePrice(selectedCourseData)).toLocaleString()}</span>
+
+                    <div className="space-y-3 mb-6">
+                      <div className="flex justify-between items-center">
+                        <span className="text-muted-foreground">Course Fee</span>
+                        {getDiscountPercentage(selectedCourseData) ? (
+                          <span className="text-muted-foreground line-through">₹{selectedCourseData.price.toLocaleString()}</span>
+                        ) : (
+                          <span className="font-medium">₹{selectedCourseData.price.toLocaleString()}</span>
+                        )}
                       </div>
-                    )}
-                    <div className="border-t border-border pt-3 flex justify-between">
-                      <span className="font-medium">Total Payable</span>
-                      <span className="font-display font-bold text-xl text-student-primary">
-                        {getEffectivePrice(selectedCourseData) === 0 ? "FREE" : `₹${getEffectivePrice(selectedCourseData).toLocaleString()}`}
-                      </span>
+                      {getDiscountPercentage(selectedCourseData) && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Discount</span>
+                          <span className="text-success font-medium">-₹{(selectedCourseData.price - getEffectivePrice(selectedCourseData)).toLocaleString()}</span>
+                        </div>
+                      )}
+                      <div className="border-t border-border pt-3 flex justify-between">
+                        <span className="font-medium">Total Payable</span>
+                        <span className="font-display font-bold text-xl text-student-primary">
+                          {getEffectivePrice(selectedCourseData) === 0 ? "FREE" : `₹${getEffectivePrice(selectedCourseData).toLocaleString()}`}
+                        </span>
+                      </div>
                     </div>
+
+                    <Button variant="success" size="lg" className="w-full" onClick={handleEnroll}>
+                      <CreditCard className="w-5 h-5 mr-2" />
+                      {getEffectivePrice(selectedCourseData) === 0 ? "Enroll for FREE" : "Enroll Now"}
+                    </Button>
+
+                    {getEffectivePrice(selectedCourseData) > 0 && (
+                      <p className="text-xs text-center text-muted-foreground mt-4">
+                        <IndianRupee className="w-3 h-3 inline" /> Secure payment powered by Razorpay
+                      </p>
+                    )}
                   </div>
+                )}
 
-                  <Button variant="success" size="lg" className="w-full" onClick={handleEnroll}>
-                    <CreditCard className="w-5 h-5 mr-2" />
-                    {getEffectivePrice(selectedCourseData) === 0 ? "Enroll for FREE" : "Enroll Now"}
-                  </Button>
+                {!selectedCourse && (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <BookOpen className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                    <p>Select a course above to see pricing details</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
-                  {getEffectivePrice(selectedCourseData) > 0 && (
-                    <p className="text-xs text-center text-muted-foreground mt-4">
-                      <IndianRupee className="w-3 h-3 inline" /> Secure payment powered by Razorpay
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {!selectedCourse && (
-                <div className="text-center py-8 text-muted-foreground">
-                  <BookOpen className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                  <p>Select a course above to see pricing details</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+            {/* AI Course Recommendations for not enrolled students */}
+            {profile?.id && <AICourseRecommendations studentId={profile.id} />}
+          </div>
         )}
       </div>
     </DashboardLayout>

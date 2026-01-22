@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.ai-course-chatbot]
 verify_jwt = false
+
+[functions.ai-course-recommendations]
+verify_jwt = false
