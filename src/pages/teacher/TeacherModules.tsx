@@ -465,7 +465,7 @@ const TeacherModules = () => {
                 <Label>Title</Label>
                 <Input
                   value={lessonForm.title}
-                  onChange={(e) => setLessonForm({ ...lessonForm, title: e.target.value })}
+                  onChange={(e) => setLessonForm(prev => ({ ...prev, title: e.target.value }))}
                   placeholder="e.g., Variables and Data Types"
                 />
               </div>
@@ -474,7 +474,7 @@ const TeacherModules = () => {
                 <Input
                   type="number"
                   value={lessonForm.duration_minutes}
-                  onChange={(e) => setLessonForm({ ...lessonForm, duration_minutes: parseInt(e.target.value) || 0 })}
+                  onChange={(e) => setLessonForm(prev => ({ ...prev, duration_minutes: parseInt(e.target.value) || 0 }))}
                 />
               </div>
               
@@ -535,7 +535,7 @@ const TeacherModules = () => {
                 <Label>Content</Label>
                 <Textarea
                   value={lessonForm.content}
-                  onChange={(e) => setLessonForm({ ...lessonForm, content: e.target.value })}
+                  onChange={(e) => setLessonForm(prev => ({ ...prev, content: e.target.value }))}
                   placeholder="Lesson content or notes..."
                   rows={6}
                 />
@@ -544,7 +544,7 @@ const TeacherModules = () => {
                 <Label>Published</Label>
                 <Switch
                   checked={lessonForm.is_published}
-                  onCheckedChange={(checked) => setLessonForm({ ...lessonForm, is_published: checked })}
+                  onCheckedChange={(checked) => setLessonForm(prev => ({ ...prev, is_published: checked }))}
                 />
               </div>
             </div>
