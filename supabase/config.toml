@@ -11,3 +11,9 @@ verify_jwt = false
 
 [functions.ai-course-recommendations]
 verify_jwt = false
+
+[functions.ai-lesson-summary]
+verify_jwt = false
+
+[functions.ai-chat-assistant]
+verify_jwt = false

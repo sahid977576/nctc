@@ -6,6 +6,8 @@ import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import LessonVideoPlayer from "@/components/student/LessonVideoPlayer";
 import AIStudyHelper from "@/components/ai/AIStudyHelper";
 import AICourseChat from "@/components/ai/AICourseChat";
+import { AILessonSummary } from "@/components/ai/AILessonSummary";
+import { LessonComments } from "@/components/lesson/LessonComments";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -311,6 +313,13 @@ const StudentLessonViewer = () => {
                   hasPrevious={currentIndex > 0}
                 />
                 
+                {/* AI Lesson Summary */}
+                <AILessonSummary
+                  lessonId={currentLesson.id}
+                  lessonTitle={currentLesson.title}
+                  lessonContent={currentLesson.content || ""}
+                />
+                
                 {/* AI Study Helper */}
                 {currentLesson.content && (
                   <AIStudyHelper
@@ -318,6 +327,9 @@ const StudentLessonViewer = () => {
                     lessonContent={currentLesson.content}
                   />
                 )}
+
+                {/* Lesson Comments */}
+                <LessonComments lessonId={currentLesson.id} />
               </>
             ) : (
               <Card>
