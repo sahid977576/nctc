@@ -23,8 +23,10 @@ Deno.serve(async (req) => {
     }
 
     if (action === "generate") {
+      console.log("Generating assignment for student:", studentId);
+      
       // Get student's active enrollment and recent lesson
-      const { data: enrollment } = await supabase
+      const { data: enrollments, error: enrollError } = await supabase
         .from("enrollments")
         .select(`
           course_id,
@@ -39,15 +41,19 @@ Deno.serve(async (req) => {
           )
         `)
         .eq("student_id", studentId)
-        .eq("status", "active")
-        .single();
+        .eq("status", "active");
 
-      if (!enrollment) {
+      console.log("Enrollments found:", enrollments?.length, "Error:", enrollError?.message);
+
+      if (!enrollments || enrollments.length === 0) {
         return new Response(
-          JSON.stringify({ error: "No active enrollment found" }),
+          JSON.stringify({ error: "No active enrollment found. Please enroll in a course first." }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
+
+      // Use the first active enrollment
+      const enrollment = enrollments[0];
 
       // Check if assignment already exists for today
       const today = new Date().toISOString().split("T")[0];
@@ -67,6 +73,8 @@ Deno.serve(async (req) => {
 
       // Get random lesson content for assignment
       const course = enrollment.courses as any;
+      console.log("Course:", course?.title, "Modules:", course?.modules?.length);
+      
       const allLessons: any[] = [];
       course?.modules?.forEach((m: any) => {
         m.lessons?.forEach((l: any) => {
@@ -74,9 +82,11 @@ Deno.serve(async (req) => {
         });
       });
 
+      console.log("Lessons with content found:", allLessons.length);
+
       if (allLessons.length === 0) {
         return new Response(
-          JSON.stringify({ error: "No lesson content available" }),
+          JSON.stringify({ error: "No lesson content available. Please ask your teacher to add lesson content to the course." }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
