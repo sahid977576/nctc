@@ -123,6 +123,7 @@ const App = () => (
             <Route path="/teacher" element={<TeacherDashboard />} />
             <Route path="/teacher/courses" element={<TeacherCourses />} />
             <Route path="/teacher/courses/:courseId" element={<TeacherCourseDetail />} />
+            <Route path="/teacher/courses/:courseId/lessons/:lessonId" element={<StudentLessonViewer />} />
             <Route path="/teacher/students" element={<TeacherStudents />} />
             <Route path="/teacher/profile" element={<TeacherProfile />} />
             <Route path="/teacher/exams" element={<TeacherExams />} />
