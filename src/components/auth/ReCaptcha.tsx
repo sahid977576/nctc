@@ -22,7 +22,7 @@ interface ReCaptchaProps {
   className?: string;
 }
 
-const SITE_KEY = "6LdKCVMsAAAAAJSsC0EpZyZ5R71hiN94b2JOAmnU";
+const SITE_KEY = "6LczF1MsAAAAANMpVehgoYMjwpIYQ7UBurR_dsWn";
 
 const ReCaptcha = ({ onVerify, className }: ReCaptchaProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
