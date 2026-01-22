@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -6,10 +6,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Switch } from "@/components/ui/switch";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { Route, Loader2, Calendar, Clock, Target, CheckCircle2, BookOpen, Sparkles } from "lucide-react";
+import { Route, Loader2, Calendar, Clock, Target, CheckCircle2, BookOpen, Sparkles, Bell, BellOff } from "lucide-react";
 
 interface DailyLesson {
   courseTitle: string;
@@ -52,7 +53,53 @@ export const AILearningPath = ({ studentId }: AILearningPathProps) => {
   const [goals, setGoals] = useState("");
   const [hoursPerWeek, setHoursPerWeek] = useState("10");
   const [targetWeeks, setTargetWeeks] = useState("12");
+  const [remindersEnabled, setRemindersEnabled] = useState(false);
+  const [isTogglingReminders, setIsTogglingReminders] = useState(false);
   const { toast } = useToast();
+
+  // Fetch current reminder preference
+  useEffect(() => {
+    const fetchReminderPreference = async () => {
+      const { data } = await supabase
+        .from("profiles")
+        .select("study_reminders_enabled")
+        .eq("id", studentId)
+        .single();
+      
+      if (data) {
+        setRemindersEnabled(data.study_reminders_enabled || false);
+      }
+    };
+    fetchReminderPreference();
+  }, [studentId]);
+
+  const toggleReminders = async (enabled: boolean) => {
+    setIsTogglingReminders(true);
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ study_reminders_enabled: enabled })
+        .eq("id", studentId);
+
+      if (error) throw error;
+
+      setRemindersEnabled(enabled);
+      toast({
+        title: enabled ? "Reminders Enabled" : "Reminders Disabled",
+        description: enabled 
+          ? "You'll receive email reminders for your scheduled study sessions" 
+          : "Study session reminders have been turned off",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Failed to update preference",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsTogglingReminders(false);
+    }
+  };
 
   const generatePath = async () => {
     setIsLoading(true);
@@ -78,6 +125,29 @@ export const AILearningPath = ({ studentId }: AILearningPathProps) => {
     }
   };
 
+  const ReminderToggle = () => (
+    <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
+      <div className="flex items-center gap-3">
+        {remindersEnabled ? (
+          <Bell className="w-5 h-5 text-primary" />
+        ) : (
+          <BellOff className="w-5 h-5 text-muted-foreground" />
+        )}
+        <div>
+          <p className="font-medium text-sm">Study Reminders</p>
+          <p className="text-xs text-muted-foreground">
+            Get email reminders for scheduled sessions
+          </p>
+        </div>
+      </div>
+      <Switch
+        checked={remindersEnabled}
+        onCheckedChange={toggleReminders}
+        disabled={isTogglingReminders}
+      />
+    </div>
+  );
+
   if (!learningPath) {
     return (
       <Card>
@@ -91,6 +161,7 @@ export const AILearningPath = ({ studentId }: AILearningPathProps) => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <ReminderToggle />
           <div>
             <Label>Your Learning Goals</Label>
             <Textarea
@@ -150,6 +221,9 @@ export const AILearningPath = ({ studentId }: AILearningPathProps) => {
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
+        {/* Reminder Toggle */}
+        <ReminderToggle />
+
         {/* Stats */}
         <div className="grid grid-cols-3 gap-4">
           <div className="p-4 rounded-lg bg-primary/10 text-center">

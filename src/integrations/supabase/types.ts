@@ -1126,6 +1126,7 @@ export type Database = {
           phone: string | null
           registration_number: string | null
           roll_number: string | null
+          study_reminders_enabled: boolean | null
           updated_at: string
           user_id: string
           username: string
@@ -1141,6 +1142,7 @@ export type Database = {
           phone?: string | null
           registration_number?: string | null
           roll_number?: string | null
+          study_reminders_enabled?: boolean | null
           updated_at?: string
           user_id: string
           username: string
@@ -1156,6 +1158,7 @@ export type Database = {
           phone?: string | null
           registration_number?: string | null
           roll_number?: string | null
+          study_reminders_enabled?: boolean | null
           updated_at?: string
           user_id?: string
           username?: string
