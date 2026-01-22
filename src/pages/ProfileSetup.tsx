@@ -4,14 +4,25 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { GraduationCap, User, Phone, Calendar, Users, Loader2 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { GraduationCap, User, Phone, Calendar, Users, Loader2, BookOpen, IndianRupee, Tag } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+
+interface Course {
+  id: string;
+  title: string;
+  price: number;
+  offer_price: number | null;
+  duration_months: number;
+}
 
 const ProfileSetup = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isCheckingProfile, setIsCheckingProfile] = useState(true);
   const [user, setUser] = useState<any>(null);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [isLoadingCourses, setIsLoadingCourses] = useState(true);
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -20,7 +31,27 @@ const ProfileSetup = () => {
     fatherName: "",
     phone: "",
     dateOfBirth: "",
+    courseId: "",
   });
+
+  // Fetch available courses
+  useEffect(() => {
+    const fetchCourses = async () => {
+      setIsLoadingCourses(true);
+      const { data, error } = await supabase
+        .from("courses")
+        .select("id, title, price, offer_price, duration_months")
+        .eq("is_active", true)
+        .order("title");
+
+      if (!error && data) {
+        setCourses(data);
+      }
+      setIsLoadingCourses(false);
+    };
+
+    fetchCourses();
+  }, []);
 
   useEffect(() => {
     const checkAuthAndProfile = async () => {
@@ -67,13 +98,27 @@ const ProfileSetup = () => {
     checkAuthAndProfile();
   }, [navigate]);
 
+  // Helper functions for pricing
+  const selectedCourse = courses.find(c => c.id === formData.courseId);
+  
+  const getEffectivePrice = (course: Course) => {
+    return course.offer_price !== null ? course.offer_price : course.price;
+  };
+
+  const getDiscountPercentage = (course: Course) => {
+    if (course.offer_price !== null && course.price > 0) {
+      return Math.round(((course.price - course.offer_price) / course.price) * 100);
+    }
+    return null;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.fullName.trim() || !formData.fatherName.trim() || !formData.dateOfBirth) {
+    if (!formData.fullName.trim() || !formData.fatherName.trim() || !formData.dateOfBirth || !formData.courseId) {
       toast({
         title: "Missing Information",
-        description: "Please fill in all required fields.",
+        description: "Please fill in all required fields including course selection.",
         variant: "destructive",
       });
       return;
@@ -132,6 +177,17 @@ const ProfileSetup = () => {
         if (insertError) throw insertError;
       }
 
+      // Get profile ID for enrollment
+      const { data: profileData } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("user_id", user.id)
+        .single();
+
+      if (!profileData) {
+        throw new Error("Failed to retrieve profile");
+      }
+
       // Check if role exists, create if not
       const { data: existingRole } = await supabase
         .from("user_roles")
@@ -146,9 +202,28 @@ const ProfileSetup = () => {
         });
       }
 
+      // Create enrollment
+      const course = courses.find(c => c.id === formData.courseId);
+      const isFreeEnrollment = course ? getEffectivePrice(course) === 0 : false;
+      const enrollmentStatus = isFreeEnrollment ? "active" : "pending_payment";
+
+      const { error: enrollError } = await supabase.from("enrollments").insert({
+        student_id: profileData.id,
+        course_id: formData.courseId,
+        status: enrollmentStatus,
+      });
+
+      if (enrollError) {
+        console.error("Enrollment error:", enrollError);
+      }
+
+      const enrollmentMessage = isFreeEnrollment 
+        ? "Your enrollment is now active!"
+        : "Please complete payment to activate your course.";
+
       toast({
         title: "Profile Created! 🎉",
-        description: `Your roll number is ${rollNumber}. Redirecting to dashboard...`,
+        description: `Your roll number is ${rollNumber}. ${enrollmentMessage}`,
       });
 
       setTimeout(() => navigate("/student"), 1500);
@@ -276,6 +351,66 @@ const ProfileSetup = () => {
                   />
                 </div>
               </div>
+
+              {/* Course Selection */}
+              <div className="space-y-2">
+                <Label htmlFor="course">Select Course *</Label>
+                <div className="relative">
+                  <BookOpen className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground z-10" />
+                  <Select
+                    value={formData.courseId}
+                    onValueChange={(value) => setFormData({ ...formData, courseId: value })}
+                    disabled={isLoadingCourses}
+                  >
+                    <SelectTrigger className="pl-10 h-12">
+                      <SelectValue placeholder={isLoadingCourses ? "Loading courses..." : "Choose a course to enroll"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {courses.map((course) => (
+                        <SelectItem key={course.id} value={course.id}>
+                          {course.title} - {getEffectivePrice(course) === 0 ? "FREE" : `₹${getEffectivePrice(course).toLocaleString()}`}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {/* Selected Course Details */}
+              {selectedCourse && (
+                <div className="p-4 rounded-lg bg-primary/5 border border-primary/20 space-y-2">
+                  <h4 className="font-medium text-foreground">{selectedCourse.title}</h4>
+                  <div className="flex flex-wrap gap-3 text-sm">
+                    <span className="flex items-center gap-1 text-muted-foreground">
+                      <Calendar className="w-4 h-4" />
+                      {selectedCourse.duration_months} months
+                    </span>
+                    {getEffectivePrice(selectedCourse) === 0 ? (
+                      <span className="flex items-center gap-1 text-student-accent font-semibold">
+                        <Tag className="w-4 h-4" />
+                        FREE Course
+                      </span>
+                    ) : (
+                      <>
+                        <span className="flex items-center gap-1 text-foreground font-semibold">
+                          <IndianRupee className="w-4 h-4" />
+                          {getEffectivePrice(selectedCourse).toLocaleString()}
+                        </span>
+                        {getDiscountPercentage(selectedCourse) && (
+                          <>
+                            <span className="line-through text-muted-foreground">
+                              ₹{selectedCourse.price.toLocaleString()}
+                            </span>
+                            <span className="text-student-accent font-medium">
+                              {getDiscountPercentage(selectedCourse)}% OFF
+                            </span>
+                          </>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Email Display */}
               <div className="p-3 rounded-lg bg-muted/50 border border-border/50">
