@@ -8,6 +8,7 @@ const corsHeaders = {
 interface LoginRequest {
   userId: string;
   password: string;
+  recaptchaToken?: string;
 }
 
 // Admin credentials (hardcoded as per requirements)
@@ -18,6 +19,29 @@ const ADMIN_EMAIL = "admin@nctc.edu.in";
 // Lockout settings
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MINUTES = 15;
+
+// Verify reCAPTCHA token
+async function verifyRecaptcha(token: string): Promise<boolean> {
+  const secretKey = Deno.env.get("RECAPTCHA_SECRET_KEY");
+  if (!secretKey) {
+    console.warn("RECAPTCHA_SECRET_KEY not configured, skipping verification");
+    return true;
+  }
+
+  try {
+    const response = await fetch("https://www.google.com/recaptcha/api/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: `secret=${secretKey}&response=${token}`,
+    });
+
+    const data = await response.json();
+    return data.success === true;
+  } catch (error) {
+    console.error("reCAPTCHA verification failed:", error);
+    return false;
+  }
+}
 
 async function checkAndUpdateLoginAttempts(
   supabase: any,
@@ -122,13 +146,24 @@ Deno.serve(async (req) => {
       },
     });
 
-    const { userId, password }: LoginRequest = await req.json();
+    const { userId, password, recaptchaToken }: LoginRequest = await req.json();
 
     if (!userId || !password) {
       return new Response(
         JSON.stringify({ error: "User ID and password are required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
+    }
+
+    // Verify reCAPTCHA
+    if (recaptchaToken) {
+      const isValidCaptcha = await verifyRecaptcha(recaptchaToken);
+      if (!isValidCaptcha) {
+        return new Response(
+          JSON.stringify({ error: "reCAPTCHA verification failed. Please try again." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
     }
 
     // Check if account is locked BEFORE attempting login
