@@ -45,6 +45,7 @@ const navigationItems = {
     { icon: Users, label: "Students", href: "/admin/students" },
     { icon: BookOpen, label: "Courses", href: "/admin/courses" },
     { icon: UserCircle, label: "Teachers", href: "/admin/teachers" },
+    { icon: BarChart3, label: "Performance", href: "/admin/student-performance" },
     { icon: Award, label: "Certificates", href: "/admin/certificates" },
     { icon: FileText, label: "Cert. Templates", href: "/admin/certificates/templates" },
     { icon: CreditCard, label: "ID Card Templates", href: "/admin/id-cards/templates" },
