@@ -27,7 +27,8 @@ import {
   Receipt,
   ImageIcon,
   Video,
-  MessageSquare
+  MessageSquare,
+  Brain
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -67,6 +68,7 @@ const navigationItems = {
     { icon: LayoutDashboard, label: "Dashboard", href: "/student" },
     { icon: BookOpen, label: "My Courses", href: "/student/courses" },
     { icon: TrendingUp, label: "Progress", href: "/student/progress" },
+    { icon: Brain, label: "AI Analytics", href: "/student/analytics" },
     { icon: ClipboardList, label: "Exams", href: "/student/exams" },
     { icon: BarChart3, label: "Results", href: "/student/results" },
     { icon: Video, label: "Live Classes", href: "/student/live-classes" },
