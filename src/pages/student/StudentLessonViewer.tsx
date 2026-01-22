@@ -4,6 +4,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import LessonVideoPlayer from "@/components/student/LessonVideoPlayer";
+import AIStudyHelper from "@/components/ai/AIStudyHelper";
+import AICourseChat from "@/components/ai/AICourseChat";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -297,16 +299,26 @@ const StudentLessonViewer = () => {
 
         <div className="flex gap-6">
           {/* Main Content */}
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 space-y-6">
             {currentLesson ? (
-              <LessonVideoPlayer
-                lesson={currentLesson}
-                onComplete={handleLessonComplete}
-                onNext={handleNext}
-                onPrevious={handlePrevious}
-                hasNext={currentIndex < allLessons.length - 1}
-                hasPrevious={currentIndex > 0}
-              />
+              <>
+                <LessonVideoPlayer
+                  lesson={currentLesson}
+                  onComplete={handleLessonComplete}
+                  onNext={handleNext}
+                  onPrevious={handlePrevious}
+                  hasNext={currentIndex < allLessons.length - 1}
+                  hasPrevious={currentIndex > 0}
+                />
+                
+                {/* AI Study Helper */}
+                {currentLesson.content && (
+                  <AIStudyHelper
+                    lessonTitle={currentLesson.title}
+                    lessonContent={currentLesson.content}
+                  />
+                )}
+              </>
             ) : (
               <Card>
                 <CardContent className="py-12 text-center">
@@ -327,6 +339,13 @@ const StudentLessonViewer = () => {
             </Card>
           </div>
         </div>
+
+        {/* AI Course Chat */}
+        <AICourseChat
+          courseId={courseId}
+          courseName={course?.title}
+          studentId={profile?.id}
+        />
       </div>
     </DashboardLayout>
   );

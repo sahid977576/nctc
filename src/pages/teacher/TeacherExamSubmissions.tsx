@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import AIGradingAssistant from "@/components/ai/AIGradingAssistant";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -479,6 +480,15 @@ const TeacherExamSubmissions = () => {
                   rows={3}
                 />
               </div>
+
+              {/* AI Grading Assistant */}
+              <AIGradingAssistant
+                questions={questions}
+                studentAnswers={gradingSubmission?.answers as Record<string, string> || {}}
+                examTitle={exam?.title || ""}
+                totalMarks={exam?.total_marks || 100}
+                onUseFeedback={(feedback) => setGradeData({ ...gradeData, feedback })}
+              />
 
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setGradingSubmission(null)}>
