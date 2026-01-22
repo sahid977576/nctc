@@ -32,7 +32,7 @@ const ForgotPassword = () => {
 
     try {
       const { data, error } = await supabase.functions.invoke("send-password-reset", {
-        body: { email },
+        body: { email, recaptchaToken },
       });
 
       if (error) throw error;

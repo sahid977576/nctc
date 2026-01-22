@@ -10,6 +10,86 @@ const corsHeaders = {
 
 interface PasswordResetRequest {
   email: string;
+  recaptchaToken?: string;
+}
+
+// Rate limiting settings
+const MAX_RESET_ATTEMPTS = 3;
+const RATE_LIMIT_WINDOW_MINUTES = 60;
+
+// Verify reCAPTCHA token
+async function verifyRecaptcha(token: string): Promise<boolean> {
+  const secretKey = Deno.env.get("RECAPTCHA_SECRET_KEY");
+  if (!secretKey) {
+    console.warn("RECAPTCHA_SECRET_KEY not configured, skipping verification");
+    return true;
+  }
+
+  try {
+    const response = await fetch("https://www.google.com/recaptcha/api/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: `secret=${secretKey}&response=${token}`,
+    });
+
+    const data = await response.json();
+    return data.success === true;
+  } catch (error) {
+    console.error("reCAPTCHA verification failed:", error);
+    return false;
+  }
+}
+
+// Check rate limit for password reset
+async function checkRateLimit(
+  supabase: any,
+  email: string
+): Promise<{ allowed: boolean; remainingMinutes?: number }> {
+  const identifier = `password_reset:${email.toLowerCase()}`;
+  const now = new Date();
+  const windowStart = new Date(now.getTime() - RATE_LIMIT_WINDOW_MINUTES * 60 * 1000);
+
+  const { data: attempt } = await supabase
+    .from("login_attempts")
+    .select("*")
+    .eq("identifier", identifier)
+    .maybeSingle();
+
+  if (attempt) {
+    const lastAttempt = new Date(attempt.last_attempt_at);
+    
+    // If last attempt was outside the window, reset count
+    if (lastAttempt < windowStart) {
+      await supabase
+        .from("login_attempts")
+        .update({ attempt_count: 1, last_attempt_at: now.toISOString(), locked_until: null })
+        .eq("identifier", identifier);
+      return { allowed: true };
+    }
+
+    // Check if within rate limit
+    if (attempt.attempt_count >= MAX_RESET_ATTEMPTS) {
+      const remainingMinutes = Math.ceil(
+        (RATE_LIMIT_WINDOW_MINUTES * 60 * 1000 - (now.getTime() - lastAttempt.getTime())) / (1000 * 60)
+      );
+      return { allowed: false, remainingMinutes };
+    }
+
+    // Increment count
+    await supabase
+      .from("login_attempts")
+      .update({ attempt_count: attempt.attempt_count + 1, last_attempt_at: now.toISOString() })
+      .eq("identifier", identifier);
+    return { allowed: true };
+  }
+
+  // Create new record
+  await supabase.from("login_attempts").insert({
+    identifier,
+    attempt_count: 1,
+    last_attempt_at: now.toISOString(),
+  });
+  return { allowed: true };
 }
 
 Deno.serve(async (req) => {
@@ -28,12 +108,34 @@ Deno.serve(async (req) => {
       },
     });
 
-    const { email }: PasswordResetRequest = await req.json();
+    const { email, recaptchaToken }: PasswordResetRequest = await req.json();
 
     if (!email) {
       return new Response(
         JSON.stringify({ error: "Email is required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Verify reCAPTCHA
+    if (recaptchaToken) {
+      const isValidCaptcha = await verifyRecaptcha(recaptchaToken);
+      if (!isValidCaptcha) {
+        return new Response(
+          JSON.stringify({ error: "reCAPTCHA verification failed. Please try again." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
+
+    // Check rate limit
+    const rateLimitResult = await checkRateLimit(supabase, email);
+    if (!rateLimitResult.allowed) {
+      return new Response(
+        JSON.stringify({ 
+          error: `Too many password reset requests. Please wait ${rateLimitResult.remainingMinutes} minute${rateLimitResult.remainingMinutes! > 1 ? 's' : ''} before trying again.` 
+        }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 

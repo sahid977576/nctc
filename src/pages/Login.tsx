@@ -92,7 +92,7 @@ const Login = () => {
           'apikey': supabaseKey,
           'Authorization': `Bearer ${supabaseKey}`,
         },
-        body: JSON.stringify({ userId, password }),
+        body: JSON.stringify({ userId, password, recaptchaToken }),
       });
 
       const data = await response.json();
