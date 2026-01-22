@@ -3,7 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { MessageSquare, Reply, Send, Trash2, Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { MessageSquare, Reply, Send, Trash2, Loader2, CheckCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -15,6 +16,8 @@ interface Comment {
   created_at: string;
   user_id: string;
   parent_id: string | null;
+  is_answered?: boolean;
+  answered_at?: string | null;
   user?: {
     full_name: string;
     avatar_url: string | null;
@@ -203,6 +206,36 @@ export function LessonComments({ lessonId }: LessonCommentsProps) {
     }
   };
 
+  const handleMarkAsAnswered = async (commentId: string) => {
+    if (!user) return;
+    
+    try {
+      const { error } = await supabase
+        .from("lesson_comments")
+        .update({
+          is_answered: true,
+          answered_at: new Date().toISOString(),
+          answered_by: profile?.id,
+        })
+        .eq("id", commentId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Marked as answered",
+        description: "The comment has been marked as answered.",
+      });
+      
+      fetchComments();
+    } catch (error: any) {
+      toast({
+        title: "Failed to mark as answered",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
   const canDelete = (comment: Comment) => {
     return comment.user_id === user?.id || role === "teacher" || role === "admin";
   };
@@ -222,19 +255,38 @@ export function LessonComments({ lessonId }: LessonCommentsProps) {
           <span className="text-xs text-muted-foreground">
             {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}
           </span>
+          {comment.is_answered && (
+            <Badge variant="outline" className="text-xs gap-1 border-primary/50 text-primary">
+              <CheckCheck className="h-3 w-3" />
+              Answered
+            </Badge>
+          )}
         </div>
         <p className="text-sm text-muted-foreground">{comment.content}</p>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {!isReply && (role === "teacher" || role === "admin") && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 text-xs gap-1"
-              onClick={() => setReplyingTo(comment.id)}
-            >
-              <Reply className="h-3 w-3" />
-              Reply
-            </Button>
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs gap-1"
+                onClick={() => setReplyingTo(comment.id)}
+              >
+                <Reply className="h-3 w-3" />
+                Reply
+              </Button>
+              {!comment.is_answered && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs gap-1 text-primary hover:text-primary"
+                  onClick={() => handleMarkAsAnswered(comment.id)}
+                >
+                  <CheckCheck className="h-3 w-3" />
+                  Mark as Answered
+                </Button>
+              )}
+            </>
           )}
           {canDelete(comment) && (
             <Button

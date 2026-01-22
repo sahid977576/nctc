@@ -698,33 +698,49 @@ export type Database = {
       }
       lesson_comments: {
         Row: {
+          answered_at: string | null
+          answered_by: string | null
           content: string
           created_at: string
           id: string
+          is_answered: boolean | null
           lesson_id: string
           parent_id: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
+          answered_at?: string | null
+          answered_by?: string | null
           content: string
           created_at?: string
           id?: string
+          is_answered?: boolean | null
           lesson_id: string
           parent_id?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
+          answered_at?: string | null
+          answered_by?: string | null
           content?: string
           created_at?: string
           id?: string
+          is_answered?: boolean | null
           lesson_id?: string
           parent_id?: string | null
           updated_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "lesson_comments_answered_by_fkey"
+            columns: ["answered_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "lesson_comments_lesson_id_fkey"
             columns: ["lesson_id"]
