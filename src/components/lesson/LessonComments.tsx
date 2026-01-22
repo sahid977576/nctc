@@ -26,6 +26,11 @@ interface LessonCommentsProps {
   lessonId: string;
 }
 
+// Moved outside to prevent re-creation on every render
+const getInitials = (name: string) => {
+  return name?.split(" ").map(n => n[0]).join("").toUpperCase() || "U";
+};
+
 export function LessonComments({ lessonId }: LessonCommentsProps) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState("");
@@ -198,16 +203,13 @@ export function LessonComments({ lessonId }: LessonCommentsProps) {
     }
   };
 
-  const getInitials = (name: string) => {
-    return name?.split(" ").map(n => n[0]).join("").toUpperCase() || "U";
-  };
-
   const canDelete = (comment: Comment) => {
     return comment.user_id === user?.id || role === "teacher" || role === "admin";
   };
 
-  const CommentItem = ({ comment, isReply = false }: { comment: Comment; isReply?: boolean }) => (
-    <div className={`flex gap-3 ${isReply ? "ml-10 mt-3" : ""}`}>
+  // Render a single comment - using inline JSX instead of a component to avoid focus issues
+  const renderComment = (comment: Comment, isReply = false) => (
+    <div key={comment.id} className={`flex gap-3 ${isReply ? "ml-10 mt-3" : ""}`}>
       <Avatar className="h-8 w-8 flex-shrink-0">
         <AvatarImage src={comment.user?.avatar_url || undefined} />
         <AvatarFallback className="text-xs">
@@ -255,6 +257,7 @@ export function LessonComments({ lessonId }: LessonCommentsProps) {
               value={replyContent}
               onChange={(e) => setReplyContent(e.target.value)}
               className="min-h-[60px] text-sm"
+              autoFocus
             />
             <div className="flex flex-col gap-1">
               <Button
@@ -279,9 +282,7 @@ export function LessonComments({ lessonId }: LessonCommentsProps) {
         )}
 
         {/* Replies */}
-        {comment.replies?.map((reply) => (
-          <CommentItem key={reply.id} comment={reply} isReply />
-        ))}
+        {comment.replies?.map((reply) => renderComment(reply, true))}
       </div>
     </div>
   );
@@ -335,9 +336,7 @@ export function LessonComments({ lessonId }: LessonCommentsProps) {
           </div>
         ) : (
           <div className="space-y-4">
-            {comments.map((comment) => (
-              <CommentItem key={comment.id} comment={comment} />
-            ))}
+            {comments.map((comment) => renderComment(comment))}
           </div>
         )}
       </CardContent>

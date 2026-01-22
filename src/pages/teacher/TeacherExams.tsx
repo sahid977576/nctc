@@ -189,7 +189,7 @@ const TeacherExams = () => {
     }
   };
 
-  const ExamForm = () => (
+  const examFormContent = (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-2">
@@ -197,14 +197,14 @@ const TeacherExams = () => {
           <Input
             id="title"
             value={formData.title}
-            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+            onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
             placeholder="Enter exam title"
             required
           />
         </div>
         <div className="space-y-2">
           <Label htmlFor="course">Course *</Label>
-          <Select value={formData.course_id} onValueChange={(v) => setFormData({ ...formData, course_id: v })}>
+          <Select value={formData.course_id} onValueChange={(v) => setFormData(prev => ({ ...prev, course_id: v }))}>
             <SelectTrigger>
               <SelectValue placeholder="Select course" />
             </SelectTrigger>
@@ -228,7 +228,7 @@ const TeacherExams = () => {
         <Textarea
           id="description"
           value={formData.description}
-          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+          onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
           placeholder="Enter exam description and instructions"
           rows={3}
         />
@@ -242,7 +242,7 @@ const TeacherExams = () => {
             type="number"
             min={1}
             value={formData.duration_minutes}
-            onChange={(e) => setFormData({ ...formData, duration_minutes: parseInt(e.target.value) })}
+            onChange={(e) => setFormData(prev => ({ ...prev, duration_minutes: parseInt(e.target.value) }))}
             required
           />
         </div>
@@ -253,7 +253,7 @@ const TeacherExams = () => {
             type="number"
             min={1}
             value={formData.total_marks}
-            onChange={(e) => setFormData({ ...formData, total_marks: parseInt(e.target.value) })}
+            onChange={(e) => setFormData(prev => ({ ...prev, total_marks: parseInt(e.target.value) }))}
             required
           />
         </div>
@@ -264,7 +264,7 @@ const TeacherExams = () => {
             type="number"
             min={1}
             value={formData.passing_marks}
-            onChange={(e) => setFormData({ ...formData, passing_marks: parseInt(e.target.value) })}
+            onChange={(e) => setFormData(prev => ({ ...prev, passing_marks: parseInt(e.target.value) }))}
             required
           />
         </div>
@@ -277,7 +277,7 @@ const TeacherExams = () => {
             id="start_date"
             type="datetime-local"
             value={formData.start_date}
-            onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
+            onChange={(e) => setFormData(prev => ({ ...prev, start_date: e.target.value }))}
           />
         </div>
         <div className="space-y-2">
@@ -286,7 +286,7 @@ const TeacherExams = () => {
             id="end_date"
             type="datetime-local"
             value={formData.end_date}
-            onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
+            onChange={(e) => setFormData(prev => ({ ...prev, end_date: e.target.value }))}
           />
         </div>
       </div>
@@ -337,7 +337,7 @@ const TeacherExams = () => {
                   {editingExam ? "Update the exam details below" : "Fill in the details to create a new exam"}
                 </DialogDescription>
               </DialogHeader>
-              <ExamForm />
+              {examFormContent}
             </DialogContent>
           </Dialog>
         </div>

@@ -176,20 +176,20 @@ const AdminCourses = () => {
               <div className="space-y-4 py-4">
                 <div className="space-y-2">
                   <Label>Title *</Label>
-                  <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g., Full Stack Development" />
+                  <Input value={form.title} onChange={(e) => setForm(prev => ({ ...prev, title: e.target.value }))} placeholder="e.g., Full Stack Development" />
                 </div>
                 <div className="space-y-2">
                   <Label>Description</Label>
-                  <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Course description..." />
+                  <Textarea value={form.description} onChange={(e) => setForm(prev => ({ ...prev, description: e.target.value }))} placeholder="Course description..." />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>Duration (months)</Label>
-                    <Input type="number" min={1} value={form.duration_months} onChange={(e) => setForm({ ...form, duration_months: parseInt(e.target.value) || 1 })} />
+                    <Input type="number" min={1} value={form.duration_months} onChange={(e) => setForm(prev => ({ ...prev, duration_months: parseInt(e.target.value) || 1 }))} />
                   </div>
                   <div className="space-y-2">
                     <Label>Price (₹)</Label>
-                    <Input type="number" min={0} value={form.price} onChange={(e) => setForm({ ...form, price: parseFloat(e.target.value) || 0 })} />
+                    <Input type="number" min={0} value={form.price} onChange={(e) => setForm(prev => ({ ...prev, price: parseFloat(e.target.value) || 0 }))} />
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -210,13 +210,13 @@ const AdminCourses = () => {
                     min={0} 
                     placeholder="Leave empty for no offer (0 = FREE)"
                     value={form.offer_price ?? ""} 
-                    onChange={(e) => setForm({ ...form, offer_price: e.target.value === "" ? null : parseFloat(e.target.value) })} 
+                    onChange={(e) => setForm(prev => ({ ...prev, offer_price: e.target.value === "" ? null : parseFloat(e.target.value) }))} 
                   />
                   <p className="text-xs text-muted-foreground">Set to 0 for a free course. Leave empty for no offer.</p>
                 </div>
                 <div className="flex items-center justify-between">
                   <Label>Active</Label>
-                  <Switch checked={form.is_active} onCheckedChange={(checked) => setForm({ ...form, is_active: checked })} />
+                  <Switch checked={form.is_active} onCheckedChange={(checked) => setForm(prev => ({ ...prev, is_active: checked }))} />
                 </div>
               </div>
               <DialogFooter>
@@ -350,20 +350,20 @@ const AdminCourses = () => {
             <div className="space-y-4 py-4">
               <div className="space-y-2">
                 <Label>Title *</Label>
-                <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+                <Input value={form.title} onChange={(e) => setForm(prev => ({ ...prev, title: e.target.value }))} />
               </div>
               <div className="space-y-2">
                 <Label>Description</Label>
-                <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+                <Textarea value={form.description} onChange={(e) => setForm(prev => ({ ...prev, description: e.target.value }))} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Duration (months)</Label>
-                  <Input type="number" min={1} value={form.duration_months} onChange={(e) => setForm({ ...form, duration_months: parseInt(e.target.value) || 1 })} />
+                  <Input type="number" min={1} value={form.duration_months} onChange={(e) => setForm(prev => ({ ...prev, duration_months: parseInt(e.target.value) || 1 }))} />
                 </div>
                 <div className="space-y-2">
                   <Label>Price (₹)</Label>
-                  <Input type="number" min={0} value={form.price} onChange={(e) => setForm({ ...form, price: parseFloat(e.target.value) || 0 })} />
+                  <Input type="number" min={0} value={form.price} onChange={(e) => setForm(prev => ({ ...prev, price: parseFloat(e.target.value) || 0 }))} />
                 </div>
               </div>
               <div className="space-y-2">
@@ -384,13 +384,13 @@ const AdminCourses = () => {
                   min={0} 
                   placeholder="Leave empty for no offer (0 = FREE)"
                   value={form.offer_price ?? ""} 
-                  onChange={(e) => setForm({ ...form, offer_price: e.target.value === "" ? null : parseFloat(e.target.value) })} 
+                  onChange={(e) => setForm(prev => ({ ...prev, offer_price: e.target.value === "" ? null : parseFloat(e.target.value) }))} 
                 />
                 <p className="text-xs text-muted-foreground">Set to 0 for a free course. Leave empty for no offer.</p>
               </div>
               <div className="flex items-center justify-between">
                 <Label>Active</Label>
-                <Switch checked={form.is_active} onCheckedChange={(checked) => setForm({ ...form, is_active: checked })} />
+                <Switch checked={form.is_active} onCheckedChange={(checked) => setForm(prev => ({ ...prev, is_active: checked }))} />
               </div>
             </div>
             <DialogFooter>
