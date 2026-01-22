@@ -1,20 +1,43 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { GraduationCap, Eye, EyeOff, ArrowRight, User, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+
+const REMEMBER_ME_KEY = "nctc_remember_user";
+const REMEMBER_EXPIRY_HOURS = 24;
 
 const Login = () => {
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
+
+  // Load remembered user on mount
+  useEffect(() => {
+    const stored = localStorage.getItem(REMEMBER_ME_KEY);
+    if (stored) {
+      try {
+        const { visitorId, expiry } = JSON.parse(stored);
+        if (expiry && Date.now() < expiry) {
+          setUserId(visitorId);
+          setRememberMe(true);
+        } else {
+          localStorage.removeItem(REMEMBER_ME_KEY);
+        }
+      } catch {
+        localStorage.removeItem(REMEMBER_ME_KEY);
+      }
+    }
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,6 +74,14 @@ const Login = () => {
           access_token: data.session.access_token,
           refresh_token: data.session.refresh_token,
         });
+      }
+
+      // Handle remember me
+      if (rememberMe) {
+        const expiry = Date.now() + REMEMBER_EXPIRY_HOURS * 60 * 60 * 1000;
+        localStorage.setItem(REMEMBER_ME_KEY, JSON.stringify({ visitorId: userId, expiry }));
+      } else {
+        localStorage.removeItem(REMEMBER_ME_KEY);
       }
 
       toast({
@@ -155,6 +186,20 @@ const Login = () => {
                     )}
                   </button>
                 </div>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="remember"
+                  checked={rememberMe}
+                  onCheckedChange={(checked) => setRememberMe(checked === true)}
+                />
+                <Label
+                  htmlFor="remember"
+                  className="text-sm font-normal text-muted-foreground cursor-pointer"
+                >
+                  Remember me for 24 hours
+                </Label>
               </div>
 
               <Button
