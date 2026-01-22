@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -12,8 +12,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Clock, FileText, Users, Edit, Trash2, Eye, ClipboardList, CheckCircle, XCircle } from "lucide-react";
+import { Plus, Clock, FileText, Users, Edit, Trash2, Eye, ClipboardList, CheckCircle, XCircle, Keyboard } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 
@@ -33,6 +34,54 @@ const TeacherExams = () => {
     start_date: "",
     end_date: "",
   });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
+  // Form validation
+  const validateForm = useCallback(() => {
+    const errors: Record<string, string> = {};
+    
+    if (!formData.title.trim()) {
+      errors.title = "Exam title is required";
+    } else if (formData.title.length > 100) {
+      errors.title = "Title must be less than 100 characters";
+    }
+    
+    if (!formData.course_id) {
+      errors.course_id = "Please select a course";
+    }
+    
+    if (formData.duration_minutes < 5) {
+      errors.duration_minutes = "Duration must be at least 5 minutes";
+    } else if (formData.duration_minutes > 480) {
+      errors.duration_minutes = "Duration cannot exceed 8 hours";
+    }
+    
+    if (formData.total_marks < 1) {
+      errors.total_marks = "Total marks must be at least 1";
+    }
+    
+    if (formData.passing_marks > formData.total_marks) {
+      errors.passing_marks = "Passing marks cannot exceed total marks";
+    }
+    
+    if (formData.start_date && formData.end_date && new Date(formData.start_date) >= new Date(formData.end_date)) {
+      errors.end_date = "End date must be after start date";
+    }
+    
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  }, [formData]);
+
+  const handleFieldChange = useCallback((field: string, value: any) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    // Clear error when field is modified
+    if (formErrors[field]) {
+      setFormErrors(prev => {
+        const { [field]: _, ...rest } = prev;
+        return rest;
+      });
+    }
+  }, [formErrors]);
 
   // Fetch teacher's courses
   const { data: courses = [] } = useQuery({
@@ -155,6 +204,7 @@ const TeacherExams = () => {
       start_date: "",
       end_date: "",
     });
+    setFormErrors({});
   };
 
   const handleEdit = (exam: any) => {
@@ -171,8 +221,12 @@ const TeacherExams = () => {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!validateForm()) {
+      toast({ title: "Please fix the form errors", variant: "destructive" });
+      return;
+    }
     if (editingExam) {
       updateExam.mutate({ ...formData, id: editingExam.id });
     } else {
@@ -193,19 +247,32 @@ const TeacherExams = () => {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="title">Exam Title *</Label>
+          <Label htmlFor="title" className="flex items-center gap-1">
+            Exam Title <span className="text-destructive">*</span>
+          </Label>
           <Input
             id="title"
             value={formData.title}
-            onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+            onChange={(e) => handleFieldChange("title", e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                e.preventDefault();
+                handleSubmit();
+              }
+            }}
             placeholder="Enter exam title"
-            required
+            className={formErrors.title ? "border-destructive" : ""}
           />
+          {formErrors.title && (
+            <p className="text-xs text-destructive animate-in fade-in">{formErrors.title}</p>
+          )}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="course">Course *</Label>
-          <Select value={formData.course_id} onValueChange={(v) => setFormData(prev => ({ ...prev, course_id: v }))}>
-            <SelectTrigger>
+          <Label htmlFor="course" className="flex items-center gap-1">
+            Course <span className="text-destructive">*</span>
+          </Label>
+          <Select value={formData.course_id} onValueChange={(v) => handleFieldChange("course_id", v)}>
+            <SelectTrigger className={formErrors.course_id ? "border-destructive" : ""}>
               <SelectValue placeholder="Select course" />
             </SelectTrigger>
             <SelectContent className="z-[300]">
@@ -220,6 +287,9 @@ const TeacherExams = () => {
               )}
             </SelectContent>
           </Select>
+          {formErrors.course_id && (
+            <p className="text-xs text-destructive animate-in fade-in">{formErrors.course_id}</p>
+          )}
         </div>
       </div>
       

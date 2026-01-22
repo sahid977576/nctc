@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { MessageSquare, Reply, Send, Trash2, Loader2, CheckCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -221,6 +222,18 @@ export function LessonComments({ lessonId }: LessonCommentsProps) {
 
       if (error) throw error;
 
+      // Send email notification to the student
+      try {
+        await supabase.functions.invoke("send-comment-answered-email", {
+          body: {
+            commentId,
+            answeredById: profile?.id,
+          },
+        });
+      } catch (emailError) {
+        console.error("Failed to send email notification:", emailError);
+      }
+
       toast({
         title: "Marked as answered",
         description: "The comment has been marked as answered.",
@@ -304,13 +317,28 @@ export function LessonComments({ lessonId }: LessonCommentsProps) {
         {/* Reply input */}
         {replyingTo === comment.id && (
           <div className="flex gap-2 mt-2">
-            <Textarea
-              placeholder="Write a reply..."
-              value={replyContent}
-              onChange={(e) => setReplyContent(e.target.value)}
-              className="min-h-[60px] text-sm"
-              autoFocus
-            />
+            <div className="flex-1 relative">
+              <Textarea
+                placeholder="Write a reply... (Ctrl+Enter to send)"
+                value={replyContent}
+                onChange={(e) => setReplyContent(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && replyContent.trim() && !isSubmitting) {
+                    e.preventDefault();
+                    handleSubmitReply(comment.id);
+                  }
+                  if (e.key === "Escape") {
+                    setReplyingTo(null);
+                    setReplyContent("");
+                  }
+                }}
+                className="min-h-[60px] text-sm"
+                autoFocus
+              />
+              <span className="absolute bottom-1 right-2 text-[10px] text-muted-foreground opacity-60">
+                Ctrl+Enter • Esc to cancel
+              </span>
+            </div>
             <div className="flex flex-col gap-1">
               <Button
                 size="sm"
@@ -358,19 +386,39 @@ export function LessonComments({ lessonId }: LessonCommentsProps) {
               </AvatarFallback>
             </Avatar>
             <div className="flex-1 flex gap-2">
-              <Textarea
-                placeholder="Add a comment or question..."
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                className="min-h-[60px]"
-              />
-              <Button
-                onClick={handleSubmitComment}
-                disabled={isSubmitting || !newComment.trim()}
-                className="self-end"
-              >
-                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              </Button>
+              <div className="flex-1 relative">
+                <Textarea
+                  placeholder="Add a comment or question... (Ctrl+Enter to send)"
+                  value={newComment}
+                  onChange={(e) => setNewComment(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && newComment.trim() && !isSubmitting) {
+                      e.preventDefault();
+                      handleSubmitComment();
+                    }
+                  }}
+                  className="min-h-[60px]"
+                />
+                <span className="absolute bottom-1 right-2 text-[10px] text-muted-foreground opacity-60">
+                  Ctrl+Enter to send
+                </span>
+              </div>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      onClick={handleSubmitComment}
+                      disabled={isSubmitting || !newComment.trim()}
+                      className="self-end"
+                    >
+                      {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>Send comment (Ctrl+Enter)</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             </div>
           </div>
         )}

@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDistanceToNow } from "date-fns";
-import { MessageSquare, ArrowRight, Reply } from "lucide-react";
+import { MessageSquare, ArrowRight, Reply, CheckCheck, Filter } from "lucide-react";
 
 interface RecentCommentsWidgetProps {
   teacherId: string;
@@ -14,9 +17,10 @@ interface RecentCommentsWidgetProps {
 
 export const RecentCommentsWidget = ({ teacherId }: RecentCommentsWidgetProps) => {
   const navigate = useNavigate();
+  const [showOnlyUnanswered, setShowOnlyUnanswered] = useState(true);
 
   const { data: comments = [], isLoading } = useQuery({
-    queryKey: ["teacher-unanswered-comments", teacherId],
+    queryKey: ["teacher-comments", teacherId, showOnlyUnanswered],
     queryFn: async () => {
       // First get the teacher's course IDs
       const { data: courses } = await supabase
@@ -50,8 +54,8 @@ export const RecentCommentsWidget = ({ teacherId }: RecentCommentsWidgetProps) =
       const lessonMap = new Map(lessons.map(l => [l.id, l]));
       const moduleMap = new Map(modules.map(m => [m.id, m]));
 
-      // Get recent comments on those lessons that are top-level (no parent)
-      const { data: commentsData } = await supabase
+      // Get comments query based on filter
+      let commentsQuery = supabase
         .from("lesson_comments")
         .select(`
           id,
@@ -59,12 +63,20 @@ export const RecentCommentsWidget = ({ teacherId }: RecentCommentsWidgetProps) =
           created_at,
           lesson_id,
           user_id,
-          parent_id
+          parent_id,
+          is_answered
         `)
         .in("lesson_id", lessonIds)
         .is("parent_id", null)
         .order("created_at", { ascending: false })
         .limit(20);
+
+      // Filter by is_answered status if needed
+      if (showOnlyUnanswered) {
+        commentsQuery = commentsQuery.or("is_answered.is.null,is_answered.eq.false");
+      }
+
+      const { data: commentsData } = await commentsQuery;
 
       if (!commentsData) return [];
 
@@ -93,35 +105,44 @@ export const RecentCommentsWidget = ({ teacherId }: RecentCommentsWidgetProps) =
 
       const teacherUserId = teacherProfile?.user_id;
 
-      // Filter to comments without teacher replies
+      // Filter to comments without teacher replies (if showing only unanswered)
       const repliesFromTeacher = new Set(
         replies?.filter(r => r.user_id === teacherUserId).map(r => r.parent_id) || []
       );
 
-      const unansweredComments = commentsData
-        .filter(c => !repliesFromTeacher.has(c.id) && c.user_id !== teacherUserId)
-        .slice(0, 5)
-        .map(c => {
-          const lesson = lessonMap.get(c.lesson_id);
-          const module = lesson ? moduleMap.get(lesson.module_id) : null;
-          const profile = profileMap.get(c.user_id);
+      let filteredComments = commentsData;
+      
+      if (showOnlyUnanswered) {
+        filteredComments = commentsData.filter(
+          c => !repliesFromTeacher.has(c.id) && c.user_id !== teacherUserId && !c.is_answered
+        );
+      } else {
+        filteredComments = commentsData.filter(c => c.user_id !== teacherUserId);
+      }
 
-          return {
-            id: c.id,
-            content: c.content,
-            createdAt: c.created_at,
-            lessonId: c.lesson_id,
-            lessonTitle: lesson?.title || "Unknown Lesson",
-            courseId: module?.course_id,
-            studentName: profile?.full_name || "Student",
-            studentAvatar: profile?.avatar_url,
-          };
-        });
+      return filteredComments.slice(0, 5).map(c => {
+        const lesson = lessonMap.get(c.lesson_id);
+        const module = lesson ? moduleMap.get(lesson.module_id) : null;
+        const profile = profileMap.get(c.user_id);
 
-      return unansweredComments;
+        return {
+          id: c.id,
+          content: c.content,
+          createdAt: c.created_at,
+          lessonId: c.lesson_id,
+          lessonTitle: lesson?.title || "Unknown Lesson",
+          courseId: module?.course_id,
+          studentName: profile?.full_name || "Student",
+          studentAvatar: profile?.avatar_url,
+          isAnswered: c.is_answered || false,
+          hasTeacherReply: repliesFromTeacher.has(c.id),
+        };
+      });
     },
     enabled: !!teacherId,
   });
+
+  const unansweredCount = comments.filter((c: any) => !c.isAnswered && !c.hasTeacherReply).length;
 
   return (
     <Card className="border-border/50">
@@ -131,13 +152,33 @@ export const RecentCommentsWidget = ({ teacherId }: RecentCommentsWidgetProps) =
             <MessageSquare className="w-4 h-4 text-primary" />
             Student Questions
           </CardTitle>
-          <CardDescription className="text-xs">Comments awaiting your reply</CardDescription>
+          <CardDescription className="text-xs">
+            {showOnlyUnanswered ? "Comments awaiting your reply" : "All recent comments"}
+          </CardDescription>
         </div>
-        <Badge variant="secondary" className="bg-orange-500/10 text-orange-600">
-          {comments.length} pending
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge variant="secondary" className="bg-orange-500/10 text-orange-600">
+            {unansweredCount} pending
+          </Badge>
+        </div>
       </CardHeader>
       <CardContent className="space-y-3">
+        {/* Filter toggle */}
+        <div className="flex items-center justify-between p-2 rounded-lg bg-muted/50">
+          <div className="flex items-center gap-2">
+            <Filter className="w-3.5 h-3.5 text-muted-foreground" />
+            <Label htmlFor="unanswered-filter" className="text-xs text-muted-foreground cursor-pointer">
+              Show only unanswered
+            </Label>
+          </div>
+          <Switch
+            id="unanswered-filter"
+            checked={showOnlyUnanswered}
+            onCheckedChange={setShowOnlyUnanswered}
+            className="scale-75"
+          />
+        </div>
+
         {isLoading ? (
           <div className="flex justify-center py-4">
             <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary" />
@@ -145,7 +186,9 @@ export const RecentCommentsWidget = ({ teacherId }: RecentCommentsWidgetProps) =
         ) : comments.length === 0 ? (
           <div className="text-center py-6 text-muted-foreground">
             <MessageSquare className="w-8 h-8 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">All caught up! No pending questions.</p>
+            <p className="text-sm">
+              {showOnlyUnanswered ? "All caught up! No pending questions." : "No comments yet."}
+            </p>
           </div>
         ) : (
           comments.map((comment: any) => (
@@ -166,11 +209,17 @@ export const RecentCommentsWidget = ({ teacherId }: RecentCommentsWidgetProps) =
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <span className="text-sm font-medium">{comment.studentName}</span>
                     <span className="text-xs text-muted-foreground">
                       {formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}
                     </span>
+                    {(comment.isAnswered || comment.hasTeacherReply) && (
+                      <Badge variant="outline" className="text-xs gap-1 border-primary/50 text-primary">
+                        <CheckCheck className="h-2.5 w-2.5" />
+                        Answered
+                      </Badge>
+                    )}
                   </div>
                   <p className="text-sm text-muted-foreground line-clamp-2">{comment.content}</p>
                   <p className="text-xs text-primary mt-1">{comment.lessonTitle}</p>
