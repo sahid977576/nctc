@@ -25,21 +25,10 @@ Deno.serve(async (req) => {
     if (action === "generate") {
       console.log("Generating assignment for student:", studentId);
       
-      // Get student's active enrollment and recent lesson
+      // Get student's active enrollment
       const { data: enrollments, error: enrollError } = await supabase
         .from("enrollments")
-        .select(`
-          course_id,
-          courses(
-            id,
-            title,
-            modules(
-              id,
-              title,
-              lessons(id, title, content)
-            )
-          )
-        `)
+        .select("id, course_id")
         .eq("student_id", studentId)
         .eq("status", "active");
 
@@ -54,6 +43,46 @@ Deno.serve(async (req) => {
 
       // Use the first active enrollment
       const enrollment = enrollments[0];
+      
+      // Fetch course with modules and lessons separately to avoid relationship ambiguity
+      const { data: course, error: courseError } = await supabase
+        .from("courses")
+        .select("id, title")
+        .eq("id", enrollment.course_id)
+        .single();
+
+      if (courseError || !course) {
+        console.log("Course fetch error:", courseError?.message);
+        return new Response(
+          JSON.stringify({ error: "Course not found." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Fetch modules for the course
+      const { data: modules, error: modulesError } = await supabase
+        .from("modules")
+        .select("id, title")
+        .eq("course_id", course.id);
+
+      if (modulesError || !modules || modules.length === 0) {
+        console.log("Modules fetch error:", modulesError?.message);
+        return new Response(
+          JSON.stringify({ error: "No modules found in this course." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Fetch lessons for all modules
+      const moduleIds = modules.map(m => m.id);
+      const { data: lessons, error: lessonsError } = await supabase
+        .from("lessons")
+        .select("id, title, content, module_id")
+        .in("module_id", moduleIds);
+
+      if (lessonsError) {
+        console.log("Lessons fetch error:", lessonsError?.message);
+      }
 
       // Check if assignment already exists for today
       const today = new Date().toISOString().split("T")[0];
@@ -71,15 +100,16 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Get random lesson content for assignment
-      const course = enrollment.courses as any;
-      console.log("Course:", course?.title, "Modules:", course?.modules?.length);
+      // Build lessons with module titles
+      console.log("Course:", course?.title, "Modules:", modules?.length);
       
       const allLessons: any[] = [];
-      course?.modules?.forEach((m: any) => {
-        m.lessons?.forEach((l: any) => {
-          if (l.content) allLessons.push({ ...l, moduleTitle: m.title });
-        });
+      const moduleMap = new Map(modules.map(m => [m.id, m.title]));
+      
+      lessons?.forEach((l: any) => {
+        if (l.content) {
+          allLessons.push({ ...l, moduleTitle: moduleMap.get(l.module_id) || "Unknown Module" });
+        }
       });
 
       console.log("Lessons with content found:", allLessons.length);
