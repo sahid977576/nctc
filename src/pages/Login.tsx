@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { GraduationCap, Eye, EyeOff, ArrowRight, User, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import ReCaptcha from "@/components/auth/ReCaptcha";
 
 const REMEMBER_ME_KEY = "nctc_remember_user";
 const REMEMBER_EXPIRY_HOURS = 24;
@@ -20,6 +21,7 @@ const Login = () => {
   const [showDemoCredentials, setShowDemoCredentials] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -66,6 +68,16 @@ const Login = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!recaptchaToken) {
+      toast({
+        title: "Verification Required",
+        description: "Please complete the reCAPTCHA verification.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsLoading(true);
 
     try {
@@ -225,6 +237,11 @@ const Login = () => {
                 >
                   Remember me for 24 hours
                 </Label>
+              </div>
+
+              {/* reCAPTCHA */}
+              <div className="flex justify-center">
+                <ReCaptcha onVerify={setRecaptchaToken} />
               </div>
 
               <Button
