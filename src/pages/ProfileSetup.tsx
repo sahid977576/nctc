@@ -1,11 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { GraduationCap, User, Phone, Calendar, Users, Loader2, BookOpen, IndianRupee, Tag } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { GraduationCap, User, Phone, Calendar, Users, Loader2, BookOpen, IndianRupee, Tag, Camera, Upload } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -23,6 +24,10 @@ const ProfileSetup = () => {
   const [user, setUser] = useState<any>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [isLoadingCourses, setIsLoadingCourses] = useState(true);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -112,6 +117,70 @@ const ProfileSetup = () => {
     return null;
   };
 
+  // Handle avatar file selection
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith("image/")) {
+      toast({
+        title: "Invalid File",
+        description: "Please select an image file.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast({
+        title: "File Too Large",
+        description: "Please select an image under 5MB.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setAvatarFile(file);
+    
+    // Create preview
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setAvatarPreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Upload avatar to storage
+  const uploadAvatar = async (userId: string): Promise<string | null> => {
+    if (!avatarFile) return null;
+
+    setIsUploadingAvatar(true);
+    try {
+      const fileExt = avatarFile.name.split(".").pop();
+      const fileName = `${userId}-${Date.now()}.${fileExt}`;
+      const filePath = `${userId}/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("avatars")
+        .upload(filePath, avatarFile, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from("avatars")
+        .getPublicUrl(filePath);
+
+      return urlData.publicUrl;
+    } catch (error) {
+      console.error("Avatar upload error:", error);
+      return null;
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -137,7 +206,8 @@ const ProfileSetup = () => {
 
       const rollNumber = rollNumberData;
 
-      // Check if profile exists (might have been created by trigger)
+      // Upload avatar if selected
+      const avatarUrl = await uploadAvatar(user.id);
       const { data: existingProfile } = await supabase
         .from("profiles")
         .select("id")
@@ -155,6 +225,7 @@ const ProfileSetup = () => {
             date_of_birth: formData.dateOfBirth,
             roll_number: rollNumber,
             email: user.email,
+            avatar_url: avatarUrl || undefined,
           })
           .eq("user_id", user.id);
 
@@ -172,6 +243,7 @@ const ProfileSetup = () => {
             date_of_birth: formData.dateOfBirth,
             roll_number: rollNumber,
             email: user.email,
+            avatar_url: avatarUrl,
           });
 
         if (insertError) throw insertError;
@@ -285,6 +357,40 @@ const ProfileSetup = () => {
           </CardHeader>
           <CardContent className="pt-6">
             <form onSubmit={handleSubmit} className="space-y-5">
+              {/* Avatar Upload */}
+              <div className="flex flex-col items-center gap-3">
+                <div className="relative group">
+                  <Avatar className="w-24 h-24 border-4 border-border">
+                    <AvatarImage src={avatarPreview || user?.user_metadata?.avatar_url} alt="Profile" />
+                    <AvatarFallback className="bg-primary/10 text-primary text-2xl">
+                      {formData.fullName ? formData.fullName.charAt(0).toUpperCase() : <User className="w-10 h-10" />}
+                    </AvatarFallback>
+                  </Avatar>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="absolute bottom-0 right-0 p-2 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 transition-colors"
+                    disabled={isUploadingAvatar}
+                  >
+                    {isUploadingAvatar ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Camera className="w-4 h-4" />
+                    )}
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleAvatarChange}
+                    className="hidden"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {avatarFile ? avatarFile.name : "Click to upload profile photo"}
+                </p>
+              </div>
+
               {/* Full Name */}
               <div className="space-y-2">
                 <Label htmlFor="fullName">Full Name *</Label>
