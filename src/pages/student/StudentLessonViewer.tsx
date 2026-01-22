@@ -7,6 +7,7 @@ import LessonVideoPlayer from "@/components/student/LessonVideoPlayer";
 import AIStudyHelper from "@/components/ai/AIStudyHelper";
 import AICourseChat from "@/components/ai/AICourseChat";
 import { AILessonSummary } from "@/components/ai/AILessonSummary";
+import { AIQuizGenerator } from "@/components/ai/AIQuizGenerator";
 import { LessonComments } from "@/components/lesson/LessonComments";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -323,6 +324,14 @@ const StudentLessonViewer = () => {
                 {/* AI Study Helper */}
                 {currentLesson.content && (
                   <AIStudyHelper
+                    lessonTitle={currentLesson.title}
+                    lessonContent={currentLesson.content}
+                  />
+                )}
+                
+                {/* AI Quiz Generator */}
+                {currentLesson.content && (
+                  <AIQuizGenerator
                     lessonTitle={currentLesson.title}
                     lessonContent={currentLesson.content}
                   />

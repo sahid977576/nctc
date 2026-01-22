@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { RecentCommentsWidget } from "@/components/teacher/RecentCommentsWidget";
 
 interface Course {
   id: string;
@@ -174,7 +175,15 @@ const TeacherDashboard = () => {
           </Card>
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-6">
+        <div className="grid lg:grid-cols-3 gap-6">
+          {/* Recent Comments Widget */}
+          {profile?.id && (
+            <div className="lg:col-span-1">
+              <RecentCommentsWidget teacherId={profile.id} />
+            </div>
+          )}
+          
+        <div className="lg:col-span-2 grid gap-6">
           {/* My Courses */}
           <Card className="border-border/50">
             <CardHeader>
@@ -246,6 +255,7 @@ const TeacherDashboard = () => {
               </div>
             </CardContent>
           </Card>
+        </div>
         </div>
       </div>
     </DashboardLayout>
