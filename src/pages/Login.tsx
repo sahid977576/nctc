@@ -21,15 +21,25 @@ const Login = () => {
     setIsLoading(true);
 
     try {
-      const response = await supabase.functions.invoke("login-user", {
-        body: { userId, password },
+      // Call the edge function directly using fetch to properly handle error responses
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      
+      const response = await fetch(`${supabaseUrl}/functions/v1/login-user`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': supabaseKey,
+          'Authorization': `Bearer ${supabaseKey}`,
+        },
+        body: JSON.stringify({ userId, password }),
       });
 
-      if (response.error) {
-        throw new Error(response.error.message);
-      }
+      const data = await response.json();
 
-      const data = response.data;
+      if (!response.ok) {
+        throw new Error(data.error || "Login failed. Please check your credentials.");
+      }
 
       if (data.error) {
         throw new Error(data.error);
