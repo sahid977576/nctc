@@ -15,6 +15,96 @@ const ADMIN_ID = "Sahid293570@";
 const ADMIN_PASSWORD = "Sahid9775@";
 const ADMIN_EMAIL = "admin@nctc.edu.in";
 
+// Lockout settings
+const MAX_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MINUTES = 15;
+
+async function checkAndUpdateLoginAttempts(
+  supabase: any,
+  identifier: string,
+  isSuccess: boolean
+): Promise<{ isLocked: boolean; remainingMinutes?: number; attemptsLeft?: number }> {
+  // Get current attempt record
+  const { data: attempt } = await supabase
+    .from("login_attempts")
+    .select("*")
+    .eq("identifier", identifier)
+    .maybeSingle();
+
+  const now = new Date();
+
+  if (attempt) {
+    // Check if currently locked
+    if (attempt.locked_until && new Date(attempt.locked_until) > now) {
+      const remainingMinutes = Math.ceil(
+        (new Date(attempt.locked_until).getTime() - now.getTime()) / (1000 * 60)
+      );
+      return { isLocked: true, remainingMinutes };
+    }
+
+    // If lockout expired, reset the count
+    if (attempt.locked_until && new Date(attempt.locked_until) <= now) {
+      if (isSuccess) {
+        // Reset on successful login
+        await supabase
+          .from("login_attempts")
+          .update({ attempt_count: 0, locked_until: null, last_attempt_at: now.toISOString() })
+          .eq("identifier", identifier);
+        return { isLocked: false };
+      } else {
+        // Start fresh count after lockout expired
+        await supabase
+          .from("login_attempts")
+          .update({ attempt_count: 1, locked_until: null, last_attempt_at: now.toISOString() })
+          .eq("identifier", identifier);
+        return { isLocked: false, attemptsLeft: MAX_ATTEMPTS - 1 };
+      }
+    }
+
+    if (isSuccess) {
+      // Reset attempts on successful login
+      await supabase
+        .from("login_attempts")
+        .update({ attempt_count: 0, locked_until: null, last_attempt_at: now.toISOString() })
+        .eq("identifier", identifier);
+      return { isLocked: false };
+    }
+
+    // Increment failed attempts
+    const newCount = attempt.attempt_count + 1;
+    const shouldLock = newCount >= MAX_ATTEMPTS;
+    const lockUntil = shouldLock
+      ? new Date(now.getTime() + LOCKOUT_DURATION_MINUTES * 60 * 1000).toISOString()
+      : null;
+
+    await supabase
+      .from("login_attempts")
+      .update({
+        attempt_count: newCount,
+        locked_until: lockUntil,
+        last_attempt_at: now.toISOString(),
+      })
+      .eq("identifier", identifier);
+
+    if (shouldLock) {
+      return { isLocked: true, remainingMinutes: LOCKOUT_DURATION_MINUTES };
+    }
+    return { isLocked: false, attemptsLeft: MAX_ATTEMPTS - newCount };
+  }
+
+  // No record exists - create one
+  if (!isSuccess) {
+    await supabase.from("login_attempts").insert({
+      identifier,
+      attempt_count: 1,
+      last_attempt_at: now.toISOString(),
+    });
+    return { isLocked: false, attemptsLeft: MAX_ATTEMPTS - 1 };
+  }
+
+  return { isLocked: false };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -41,6 +131,29 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Check if account is locked BEFORE attempting login
+    const lockCheck = await checkAndUpdateLoginAttempts(supabase, userId.toLowerCase(), true);
+    // We pass true just to check, we'll update properly after actual auth attempt
+    
+    // Re-check without modifying (get fresh state)
+    const { data: currentAttempt } = await supabase
+      .from("login_attempts")
+      .select("*")
+      .eq("identifier", userId.toLowerCase())
+      .maybeSingle();
+
+    if (currentAttempt?.locked_until && new Date(currentAttempt.locked_until) > new Date()) {
+      const remainingMinutes = Math.ceil(
+        (new Date(currentAttempt.locked_until).getTime() - new Date().getTime()) / (1000 * 60)
+      );
+      return new Response(
+        JSON.stringify({ 
+          error: `Account locked due to too many failed attempts. Try again in ${remainingMinutes} minute${remainingMinutes > 1 ? 's' : ''}.` 
+        }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     let email: string | null = null;
     let role: string = "student";
     let passwordToUse = password;
@@ -48,9 +161,15 @@ Deno.serve(async (req) => {
     // Check if this is admin login
     if (userId === ADMIN_ID) {
       if (password !== ADMIN_PASSWORD) {
+        // Track failed attempt
+        const result = await checkAndUpdateLoginAttempts(supabase, userId.toLowerCase(), false);
+        const errorMsg = result.isLocked
+          ? `Account locked due to too many failed attempts. Try again in ${result.remainingMinutes} minute${result.remainingMinutes! > 1 ? 's' : ''}.`
+          : `Invalid admin credentials. ${result.attemptsLeft} attempt${result.attemptsLeft! > 1 ? 's' : ''} remaining.`;
+        
         return new Response(
-          JSON.stringify({ error: "Invalid admin credentials" }),
-          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          JSON.stringify({ error: errorMsg }),
+          { status: result.isLocked ? 429 : 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
@@ -174,11 +293,20 @@ Deno.serve(async (req) => {
     });
 
     if (signInError) {
+      // Track failed attempt
+      const result = await checkAndUpdateLoginAttempts(supabase, userId.toLowerCase(), false);
+      const errorMsg = result.isLocked
+        ? `Account locked due to too many failed attempts. Try again in ${result.remainingMinutes} minute${result.remainingMinutes! > 1 ? 's' : ''}.`
+        : `Invalid password. ${result.attemptsLeft} attempt${result.attemptsLeft! > 1 ? 's' : ''} remaining.`;
+      
       return new Response(
-        JSON.stringify({ error: "Invalid password" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({ error: errorMsg }),
+        { status: result.isLocked ? 429 : 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+
+    // Reset attempts on successful login
+    await checkAndUpdateLoginAttempts(supabase, userId.toLowerCase(), true);
 
     return new Response(
       JSON.stringify({
