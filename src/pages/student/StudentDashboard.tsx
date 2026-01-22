@@ -20,6 +20,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { AICourseRecommendations } from "@/components/ai/AICourseRecommendations";
+import { AILearningPath } from "@/components/ai/AILearningPath";
 
 declare global {
   interface Window {
@@ -437,8 +438,13 @@ const StudentDashboard = () => {
               </CardContent>
             </Card>
 
+            {/* AI Learning Path for enrolled students */}
+            <div className="lg:col-span-2">
+              {profile?.id && <AILearningPath studentId={profile.id} />}
+            </div>
+
             {/* AI Course Recommendations for enrolled students */}
-            <div className="lg:col-span-3">
+            <div className="lg:col-span-1">
               {profile?.id && <AICourseRecommendations studentId={profile.id} />}
             </div>
           </div>
