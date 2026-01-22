@@ -1,0 +1,330 @@
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MessageSquare, Reply, Send, Trash2, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+import { formatDistanceToNow } from "date-fns";
+
+interface Comment {
+  id: string;
+  content: string;
+  created_at: string;
+  user_id: string;
+  parent_id: string | null;
+  user?: {
+    full_name: string;
+    avatar_url: string | null;
+  };
+  replies?: Comment[];
+}
+
+interface LessonCommentsProps {
+  lessonId: string;
+}
+
+export function LessonComments({ lessonId }: LessonCommentsProps) {
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [newComment, setNewComment] = useState("");
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [replyContent, setReplyContent] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { user, profile, role } = useAuth();
+  const { toast } = useToast();
+
+  useEffect(() => {
+    fetchComments();
+
+    // Subscribe to realtime updates
+    const channel = supabase
+      .channel('lesson-comments')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'lesson_comments',
+          filter: `lesson_id=eq.${lessonId}`,
+        },
+        () => {
+          fetchComments();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [lessonId]);
+
+  const fetchComments = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("lesson_comments")
+        .select("*")
+        .eq("lesson_id", lessonId)
+        .order("created_at", { ascending: true });
+
+      if (error) throw error;
+
+      // Fetch user profiles for all comments
+      const userIds = [...new Set(data?.map(c => c.user_id) || [])];
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("user_id, full_name, avatar_url")
+        .in("user_id", userIds);
+
+      const profileMap = new Map(profiles?.map(p => [p.user_id, p]) || []);
+
+      // Organize comments into threads
+      const commentsWithUsers = data?.map(c => ({
+        ...c,
+        user: profileMap.get(c.user_id),
+      })) || [];
+
+      const topLevel = commentsWithUsers.filter(c => !c.parent_id);
+      const withReplies = topLevel.map(comment => ({
+        ...comment,
+        replies: commentsWithUsers.filter(c => c.parent_id === comment.id),
+      }));
+
+      setComments(withReplies);
+    } catch (error) {
+      console.error("Error fetching comments:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSubmitComment = async () => {
+    if (!newComment.trim() || !user) return;
+
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase.from("lesson_comments").insert({
+        lesson_id: lessonId,
+        user_id: user.id,
+        content: newComment.trim(),
+      });
+
+      if (error) throw error;
+
+      setNewComment("");
+      toast({
+        title: "Comment posted",
+        description: "Your comment has been added successfully.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Failed to post comment",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSubmitReply = async (parentId: string) => {
+    if (!replyContent.trim() || !user) return;
+
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase.from("lesson_comments").insert({
+        lesson_id: lessonId,
+        user_id: user.id,
+        parent_id: parentId,
+        content: replyContent.trim(),
+      });
+
+      if (error) throw error;
+
+      setReplyContent("");
+      setReplyingTo(null);
+      toast({
+        title: "Reply posted",
+        description: "Your reply has been added successfully.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Failed to post reply",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    try {
+      const { error } = await supabase
+        .from("lesson_comments")
+        .delete()
+        .eq("id", commentId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Comment deleted",
+        description: "The comment has been removed.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Failed to delete comment",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const getInitials = (name: string) => {
+    return name?.split(" ").map(n => n[0]).join("").toUpperCase() || "U";
+  };
+
+  const canDelete = (comment: Comment) => {
+    return comment.user_id === user?.id || role === "teacher" || role === "admin";
+  };
+
+  const CommentItem = ({ comment, isReply = false }: { comment: Comment; isReply?: boolean }) => (
+    <div className={`flex gap-3 ${isReply ? "ml-10 mt-3" : ""}`}>
+      <Avatar className="h-8 w-8 flex-shrink-0">
+        <AvatarImage src={comment.user?.avatar_url || undefined} />
+        <AvatarFallback className="text-xs">
+          {getInitials(comment.user?.full_name || "User")}
+        </AvatarFallback>
+      </Avatar>
+      <div className="flex-1 space-y-1">
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-medium">{comment.user?.full_name || "Unknown User"}</span>
+          <span className="text-xs text-muted-foreground">
+            {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}
+          </span>
+        </div>
+        <p className="text-sm text-muted-foreground">{comment.content}</p>
+        <div className="flex items-center gap-2">
+          {!isReply && (role === "teacher" || role === "admin") && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs gap-1"
+              onClick={() => setReplyingTo(comment.id)}
+            >
+              <Reply className="h-3 w-3" />
+              Reply
+            </Button>
+          )}
+          {canDelete(comment) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs gap-1 text-destructive hover:text-destructive"
+              onClick={() => handleDeleteComment(comment.id)}
+            >
+              <Trash2 className="h-3 w-3" />
+              Delete
+            </Button>
+          )}
+        </div>
+
+        {/* Reply input */}
+        {replyingTo === comment.id && (
+          <div className="flex gap-2 mt-2">
+            <Textarea
+              placeholder="Write a reply..."
+              value={replyContent}
+              onChange={(e) => setReplyContent(e.target.value)}
+              className="min-h-[60px] text-sm"
+            />
+            <div className="flex flex-col gap-1">
+              <Button
+                size="sm"
+                onClick={() => handleSubmitReply(comment.id)}
+                disabled={isSubmitting || !replyContent.trim()}
+              >
+                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setReplyingTo(null);
+                  setReplyContent("");
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Replies */}
+        {comment.replies?.map((reply) => (
+          <CommentItem key={reply.id} comment={reply} isReply />
+        ))}
+      </div>
+    </div>
+  );
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg flex items-center gap-2">
+          <MessageSquare className="h-5 w-5" />
+          Comments ({comments.reduce((acc, c) => acc + 1 + (c.replies?.length || 0), 0)})
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {/* New comment input */}
+        {user && (
+          <div className="flex gap-3">
+            <Avatar className="h-8 w-8 flex-shrink-0">
+              <AvatarImage src={profile?.avatar_url || undefined} />
+              <AvatarFallback className="text-xs">
+                {getInitials(profile?.full_name || "You")}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex-1 flex gap-2">
+              <Textarea
+                placeholder="Add a comment or question..."
+                value={newComment}
+                onChange={(e) => setNewComment(e.target.value)}
+                className="min-h-[60px]"
+              />
+              <Button
+                onClick={handleSubmitComment}
+                disabled={isSubmitting || !newComment.trim()}
+                className="self-end"
+              >
+                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Comments list */}
+        {isLoading ? (
+          <div className="text-center py-4 text-muted-foreground">
+            <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
+            Loading comments...
+          </div>
+        ) : comments.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <MessageSquare className="h-10 w-10 mx-auto mb-2 opacity-50" />
+            <p>No comments yet. Be the first to comment!</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {comments.map((comment) => (
+              <CommentItem key={comment.id} comment={comment} />
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
