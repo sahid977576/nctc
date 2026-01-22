@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { GraduationCap, Eye, EyeOff, ArrowRight, User, Mail, Phone, Lock, BookOpen } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import ReCaptcha from "@/components/auth/ReCaptcha";
 
 interface Course {
   id: string;
@@ -29,6 +30,7 @@ const Register = () => {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -68,6 +70,15 @@ const Register = () => {
       toast({
         title: "Course Required",
         description: "Please select a course to enroll in.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!recaptchaToken) {
+      toast({
+        title: "Verification Required",
+        description: "Please complete the reCAPTCHA verification.",
         variant: "destructive",
       });
       return;
@@ -298,6 +309,11 @@ const Register = () => {
                     />
                   </div>
                 </div>
+              </div>
+
+              {/* reCAPTCHA */}
+              <div className="flex justify-center">
+                <ReCaptcha onVerify={setRecaptchaToken} />
               </div>
 
               <div className="pt-2">
