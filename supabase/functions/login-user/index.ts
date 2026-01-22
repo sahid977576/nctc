@@ -54,15 +54,43 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Check if admin user exists
-      const { data: existingAdmin } = await supabase
-        .from("profiles")
-        .select("user_id, email")
-        .eq("username", ADMIN_ID)
-        .maybeSingle();
+      // Check if admin user exists in auth
+      const { data: existingUsers } = await supabase.auth.admin.listUsers();
+      const existingAuthUser = existingUsers?.users?.find(u => u.email === ADMIN_EMAIL);
 
-      if (existingAdmin) {
-        email = existingAdmin.email;
+      if (existingAuthUser) {
+        // Admin exists - update password to ensure it matches hardcoded value
+        const { error: updateError } = await supabase.auth.admin.updateUserById(
+          existingAuthUser.id,
+          { password: ADMIN_PASSWORD }
+        );
+        
+        if (updateError) {
+          console.error("Failed to sync admin password:", updateError);
+        }
+        
+        // Check if profile exists, create if not
+        const { data: existingProfile } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("user_id", existingAuthUser.id)
+          .maybeSingle();
+          
+        if (!existingProfile) {
+          await supabase.from("profiles").insert({
+            user_id: existingAuthUser.id,
+            username: ADMIN_ID,
+            full_name: "Super Admin",
+            email: ADMIN_EMAIL,
+          });
+          
+          await supabase.from("user_roles").insert({
+            user_id: existingAuthUser.id,
+            role: "admin",
+          });
+        }
+        
+        email = ADMIN_EMAIL;
       } else {
         // Create admin user
         const { data: authData, error: authError } = await supabase.auth.admin.createUser({
@@ -73,35 +101,28 @@ Deno.serve(async (req) => {
         });
 
         if (authError) {
-          // If user already exists, use the existing email
-          if (authError.message.includes("already")) {
-            email = ADMIN_EMAIL;
-          } else {
-            console.error("Admin creation error:", authError);
-            return new Response(
-              JSON.stringify({ error: "Failed to setup admin account" }),
-              { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-            );
-          }
-        } else {
-          // Create admin profile
-          const { data: profileData } = await supabase.from("profiles").insert({
-            user_id: authData.user.id,
-            username: ADMIN_ID,
-            full_name: "Super Admin",
-            email: ADMIN_EMAIL,
-          }).select("id").single();
-
-          // Assign admin role
-          if (profileData) {
-            await supabase.from("user_roles").insert({
-              user_id: authData.user.id,
-              role: "admin",
-            });
-          }
-
-          email = ADMIN_EMAIL;
+          console.error("Admin creation error:", authError);
+          return new Response(
+            JSON.stringify({ error: "Failed to setup admin account" }),
+            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
         }
+        
+        // Create admin profile
+        await supabase.from("profiles").insert({
+          user_id: authData.user.id,
+          username: ADMIN_ID,
+          full_name: "Super Admin",
+          email: ADMIN_EMAIL,
+        });
+
+        // Assign admin role
+        await supabase.from("user_roles").insert({
+          user_id: authData.user.id,
+          role: "admin",
+        });
+
+        email = ADMIN_EMAIL;
       }
 
       role = "admin";
