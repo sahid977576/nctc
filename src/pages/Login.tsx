@@ -17,6 +17,7 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [showDemoCredentials, setShowDemoCredentials] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -240,19 +241,32 @@ const Login = () => {
           </CardFooter>
         </Card>
 
-        {/* Demo Credentials */}
-        <div className="mt-6 p-4 rounded-xl bg-muted/50 border border-border/50">
-          <p className="text-sm font-medium text-center mb-2">Demo Credentials</p>
-          <div className="grid grid-cols-2 gap-4 text-xs">
-            <div className="space-y-1">
-              <p className="text-muted-foreground">Admin Login:</p>
-              <p className="font-mono bg-background px-2 py-1 rounded">Sahid293570@</p>
+        {/* Demo Credentials Toggle */}
+        <div className="mt-6">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full text-muted-foreground hover:text-foreground"
+            onClick={() => setShowDemoCredentials(!showDemoCredentials)}
+          >
+            {showDemoCredentials ? "Hide" : "Show"} Demo Credentials
+            <ArrowRight className={`w-4 h-4 ml-1 transition-transform ${showDemoCredentials ? "rotate-90" : ""}`} />
+          </Button>
+          
+          {showDemoCredentials && (
+            <div className="mt-2 p-4 rounded-xl bg-muted/50 border border-border/50 animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="grid grid-cols-2 gap-4 text-xs">
+                <div className="space-y-1">
+                  <p className="text-muted-foreground">Admin Login:</p>
+                  <p className="font-mono bg-background px-2 py-1 rounded">Sahid293570@</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-muted-foreground">Student Login:</p>
+                  <p className="font-mono bg-background px-2 py-1 rounded">NCTC-2025-001</p>
+                </div>
+              </div>
             </div>
-            <div className="space-y-1">
-              <p className="text-muted-foreground">Student Login:</p>
-              <p className="font-mono bg-background px-2 py-1 rounded">NCTC-2025-001</p>
-            </div>
-          </div>
+          )}
         </div>
 
         <p className="text-center text-sm text-muted-foreground mt-6">
