@@ -32,3 +32,9 @@ verify_jwt = false
 
 [functions.send-comment-notification]
 verify_jwt = false
+
+[functions.send-weekly-performance-report]
+verify_jwt = false
+
+[functions.send-study-reminder]
+verify_jwt = false
