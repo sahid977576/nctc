@@ -10,6 +10,7 @@ import { CheckCircle, XCircle, Clock, Trophy, TrendingUp, FileText, MessageSquar
 import { format } from "date-fns";
 import { generateMarksheetPDF } from "@/lib/generateMarksheetPDF";
 import { useToast } from "@/hooks/use-toast";
+import { AIExamTutor } from "@/components/ai/AIExamTutor";
 
 const StudentResults = () => {
   const { profile } = useAuth();
@@ -257,6 +258,9 @@ const StudentResults = () => {
                             <Download className="w-4 h-4" />
                             Download Marksheet
                           </Button>
+                          <div className="mt-2">
+                            <AIExamTutor submissionId={result.id} />
+                          </div>
                         </div>
                       )}
                     </div>

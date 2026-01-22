@@ -17,3 +17,12 @@ verify_jwt = false
 
 [functions.ai-chat-assistant]
 verify_jwt = false
+
+[functions.ai-quiz-generator]
+verify_jwt = false
+
+[functions.ai-learning-path]
+verify_jwt = false
+
+[functions.ai-exam-tutor]
+verify_jwt = false
