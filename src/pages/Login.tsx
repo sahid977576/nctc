@@ -29,7 +29,7 @@ const Login = () => {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/student`,
+          redirectTo: `${window.location.origin}/profile-setup`,
         },
       });
 
