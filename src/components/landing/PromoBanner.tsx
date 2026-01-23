@@ -75,18 +75,19 @@ const PromoBanner = () => {
       onMouseLeave={() => setIsPaused(false)}
     >
       <div className="relative">
-        {/* Banner Image */}
+        {/* Banner Image - 2659x1773 aspect ratio (3:2) */}
         <div 
           className={cn(
-            "w-full h-20 sm:h-24 md:h-28 overflow-hidden",
+            "w-full overflow-hidden",
             banner?.link_url && "cursor-pointer"
           )}
+          style={{ aspectRatio: '2659 / 1773' }}
           onClick={handleBannerClick}
         >
           <img
             src={banner?.image_url || ""}
             alt="Promotional banner"
-            className="w-full h-full object-cover transition-opacity duration-300"
+            className="w-full h-full object-contain transition-opacity duration-300"
           />
         </div>
 
