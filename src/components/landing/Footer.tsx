@@ -106,20 +106,28 @@ const Footer = () => {
                 // Ensure URL has protocol
                 const formattedUrl = url && !url.startsWith('http') ? `https://${url}` : url;
                 
-                return url && url.trim() ? (
-                  <a
-                    key={i}
-                    href={formattedUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={label}
-                    className="w-10 h-10 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer"
-                  >
-                    <Icon className="w-5 h-5" />
-                  </a>
-                ) : (
+                if (url && url.trim()) {
+                  return (
+                    <a
+                      key={label}
+                      href={formattedUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Visit our ${label} page`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        window.open(formattedUrl, '_blank', 'noopener,noreferrer');
+                      }}
+                      className="w-10 h-10 rounded-lg bg-white/10 hover:bg-white/20 hover:scale-110 flex items-center justify-center transition-all duration-200 cursor-pointer z-10"
+                    >
+                      <Icon className="w-5 h-5" />
+                    </a>
+                  );
+                }
+                
+                return (
                   <span
-                    key={i}
+                    key={label}
                     className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center opacity-50 cursor-not-allowed"
                     title={`${label} not configured`}
                   >
