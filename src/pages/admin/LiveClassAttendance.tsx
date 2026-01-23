@@ -42,23 +42,37 @@ const LiveClassAttendance = () => {
     enabled: !!profile?.id,
   });
 
-  // Fetch attendance for selected class
+  // Fetch attendance for selected class - using manual join to avoid RLS issues
   const { data: attendanceData = [], isLoading: attendanceLoading } = useQuery({
     queryKey: ["class-attendance", selectedClass?.id],
     queryFn: async () => {
       if (!selectedClass?.id) return [];
       
-      const { data, error } = await supabase
+      // First fetch attendance records
+      const { data: attendees, error: attendeesError } = await supabase
         .from("live_class_attendees")
-        .select(`
-          *,
-          student:student_id(id, full_name, email, roll_number, avatar_url)
-        `)
+        .select("*")
         .eq("live_class_id", selectedClass.id)
         .order("joined_at", { ascending: true });
       
-      if (error) throw error;
-      return data || [];
+      if (attendeesError) throw attendeesError;
+      if (!attendees || attendees.length === 0) return [];
+      
+      // Then fetch student profiles separately
+      const studentIds = attendees.map(a => a.student_id);
+      const { data: profiles, error: profilesError } = await supabase
+        .from("profiles")
+        .select("id, full_name, email, roll_number, avatar_url")
+        .in("id", studentIds);
+      
+      if (profilesError) throw profilesError;
+      
+      // Merge the data
+      const profileMap = new Map((profiles || []).map(p => [p.id, p]));
+      return attendees.map(a => ({
+        ...a,
+        student: profileMap.get(a.student_id) || null
+      }));
     },
     enabled: !!selectedClass?.id,
   });

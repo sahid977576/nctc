@@ -47,6 +47,39 @@ const Courses = () => {
     fetchCourses();
   }, []);
 
+  // Generate dynamic JSON-LD for courses
+  const coursesJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    "name": "Computer Training Courses at NCTC",
+    "description": "Professional computer courses offered by National Computer Training Centre",
+    "url": "https://nctc.lovable.app/courses",
+    "numberOfItems": courses.length,
+    "itemListElement": courses.map((course, index) => ({
+      "@type": "ListItem",
+      "position": index + 1,
+      "item": {
+        "@type": "Course",
+        "@id": `https://nctc.lovable.app/courses#${course.id}`,
+        "name": course.title,
+        "description": course.description || "Professional computer training course",
+        "provider": {
+          "@type": "Organization",
+          "name": "NCTC - National Computer Training Centre",
+          "url": "https://nctc.lovable.app"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": course.offer_price ?? course.price,
+          "priceCurrency": "INR",
+          "availability": "https://schema.org/InStock"
+        },
+        "timeRequired": `P${course.duration_months}M`,
+        "educationalCredentialAwarded": "Certificate"
+      }
+    }))
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <SEOHead
@@ -54,6 +87,7 @@ const Courses = () => {
         description="Explore professional computer courses at NCTC. DCA, ADCA, Tally Prime, Web Design, Full Stack Development with certification. Affordable fees, expert trainers."
         keywords="computer courses, DCA course, ADCA course, Tally course, web design course, full stack development, computer training, IT courses near me, NCTC courses"
         canonicalPath="/courses"
+        jsonLd={coursesJsonLd}
       />
       <Navbar />
       

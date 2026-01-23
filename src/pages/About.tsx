@@ -67,6 +67,44 @@ const About = () => {
     fetchData();
   }, []);
 
+  // JSON-LD for About page
+  const aboutJsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "AboutPage",
+      "name": "About NCTC - National Computer Training Centre",
+      "description": "Learn about NCTC - National Computer Training Centre, our mission, vision, and dedicated team of educators.",
+      "url": "https://nctc.lovable.app/about",
+      "mainEntity": {
+        "@type": "EducationalOrganization",
+        "name": "NCTC - National Computer Training Centre",
+        "description": "Professional computer training institute offering DCA, ADCA, Tally, Web Design and Full Stack Development courses",
+        "url": "https://nctc.lovable.app",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": instituteAddress,
+          "addressCountry": "IN"
+        },
+        "numberOfEmployees": {
+          "@type": "QuantitativeValue",
+          "value": 10
+        }
+      }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Person",
+      "name": "Sahid Aktar",
+      "jobTitle": "Director & Administrator",
+      "worksFor": {
+        "@type": "EducationalOrganization",
+        "name": "NCTC - National Computer Training Centre"
+      },
+      "birthDate": "2007-09-25",
+      "description": "Director and Administrator of National Computer Training Centre"
+    }
+  ];
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <SEOHead
@@ -74,6 +112,7 @@ const About = () => {
         description="Learn about NCTC - National Computer Training Centre. 500+ students trained, 10+ expert teachers, and 15+ professional computer courses. Your gateway to IT success."
         keywords="about NCTC, computer training institute, IT training center, computer education, NCTC history, computer courses institute"
         canonicalPath="/about"
+        jsonLd={aboutJsonLd}
       />
       <Navbar />
       
