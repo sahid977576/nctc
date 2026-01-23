@@ -163,19 +163,20 @@ const Noticeboard = () => {
               <div className="absolute top-0 left-0 right-0 h-12 bg-gradient-to-b from-card/90 to-transparent z-10 pointer-events-none" />
               <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-card/90 to-transparent z-10 pointer-events-none" />
 
-              {/* Scrolling container - uses two identical sets for seamless loop */}
+              {/* Scrolling wrapper with fixed height content */}
               <div 
-                className="absolute inset-x-0 py-8 overflow-hidden"
+                className="scroll-container"
                 style={{
-                  animation: !isPaused ? `notice-scroll-continuous ${notices.length * scrollSpeed}s linear infinite` : 'none',
+                  animationPlayState: isPaused ? 'paused' : 'running',
+                  animationDuration: `${notices.length * scrollSpeed}s`,
                 }}
               >
-                <div className="space-y-4 px-6">
-                  {/* First set of notices */}
+                <div className="space-y-4 px-6 py-4">
                   {notices.map((notice, index) => (
                     <NoticeItem key={`first-${notice.id}-${index}`} notice={notice} />
                   ))}
-                  {/* Second set of notices for seamless loop */}
+                </div>
+                <div className="space-y-4 px-6 py-4">
                   {notices.map((notice, index) => (
                     <NoticeItem key={`second-${notice.id}-${index}`} notice={notice} />
                   ))}
@@ -193,11 +194,21 @@ const Noticeboard = () => {
         </div>
       </div>
 
-      {/* Custom animation keyframes - continuous scroll like Nokia snake */}
+      {/* CSS for Nokia snake-like continuous scroll - always moves up, reappears from bottom */}
       <style>{`
-        @keyframes notice-scroll-continuous {
+        .scroll-container {
+          display: flex;
+          flex-direction: column;
+          animation-name: scroll-up-loop;
+          animation-timing-function: linear;
+          animation-iteration-count: infinite;
+          animation-direction: normal;
+          animation-fill-mode: none;
+        }
+        
+        @keyframes scroll-up-loop {
           0% {
-            transform: translateY(0);
+            transform: translateY(0%);
           }
           100% {
             transform: translateY(-50%);
