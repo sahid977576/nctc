@@ -4,16 +4,13 @@ import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff, Settings, Clock, Zap, Upload, X, Image as ImageIcon, Sparkles, ArrowRight, Monitor, Copy, Wand2, Loader2 } from "lucide-react";
-import { Textarea } from "@/components/ui/textarea";
+import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff, Upload, X, Image as ImageIcon, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   DndContext,
@@ -36,44 +33,11 @@ import { CSS } from "@dnd-kit/utilities";
 interface Banner {
   id: string;
   title: string;
-  subtitle: string | null;
   link_url: string | null;
-  link_text: string | null;
-  bg_color: string;
-  animation_type: string;
-  animation_duration_ms: number;
-  rotation_interval_ms: number;
   is_active: boolean;
   display_order: number;
   image_url: string | null;
 }
-
-const ANIMATION_TYPES = [
-  { value: "slide", label: "Slide", description: "Smooth horizontal slide" },
-  { value: "fade", label: "Fade", description: "Fade in/out transition" },
-  { value: "zoom", label: "Zoom", description: "Zoom in effect" },
-  { value: "bounce", label: "Bounce", description: "Bouncy entrance" },
-  { value: "flip", label: "Flip", description: "3D flip animation" },
-  { value: "rotate", label: "Rotate", description: "Rotating entrance" },
-];
-
-const BG_COLORS = [
-  { value: "primary", label: "Primary Blue" },
-  { value: "accent", label: "Accent Gold" },
-  { value: "success", label: "Success Green" },
-  { value: "destructive", label: "Alert Red" },
-  { value: "gradient-hero", label: "Hero Gradient" },
-  { value: "gradient-admin", label: "Admin Gradient" },
-];
-
-const BG_CLASSES: Record<string, string> = {
-  primary: "bg-gradient-to-r from-primary via-primary/90 to-primary",
-  accent: "bg-gradient-to-r from-accent via-accent/90 to-accent",
-  success: "bg-gradient-to-r from-success via-success/90 to-success",
-  destructive: "bg-gradient-to-r from-destructive via-destructive/90 to-destructive",
-  "gradient-hero": "bg-gradient-to-r from-primary via-accent to-primary",
-  "gradient-admin": "bg-gradient-to-r from-muted via-secondary to-muted",
-};
 
 // Sortable Banner Card Component
 interface SortableBannerCardProps {
@@ -124,38 +88,25 @@ const SortableBannerCard = ({ banner, onToggleActive, onEdit, onDuplicate, onDel
           {banner.image_url ? (
             <img 
               src={banner.image_url} 
-              alt="" 
-              className="h-12 w-12 object-contain rounded border bg-muted/30 flex-shrink-0"
+              alt={banner.title} 
+              className="h-16 w-28 object-cover rounded border bg-muted/30 flex-shrink-0"
             />
           ) : (
-            <div className="h-12 w-12 rounded border bg-muted/30 flex items-center justify-center flex-shrink-0">
-              <ImageIcon className="h-5 w-5 text-muted-foreground" />
+            <div className="h-16 w-28 rounded border bg-muted/30 flex items-center justify-center flex-shrink-0">
+              <ImageIcon className="h-6 w-6 text-muted-foreground" />
             </div>
           )}
           
           <div className="flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="font-semibold">{banner.title}</h3>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground">
-                {ANIMATION_TYPES.find((a) => a.value === banner.animation_type)?.label}
-              </span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-accent text-accent-foreground">
-                {BG_COLORS.find((c) => c.value === banner.bg_color)?.label}
-              </span>
-            </div>
-            {banner.subtitle && (
-              <p className="text-sm text-muted-foreground">{banner.subtitle}</p>
+            <h3 className="font-semibold">{banner.title || "Untitled Banner"}</h3>
+            {banner.link_url && (
+              <p className="text-sm text-muted-foreground truncate max-w-xs">
+                Link: {banner.link_url}
+              </p>
             )}
-            <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1">
-                <Zap className="h-3 w-3" />
-                {banner.animation_duration_ms || 1000}ms animation
-              </span>
-              <span className="flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                {((banner.rotation_interval_ms || 4000) / 1000).toFixed(1)}s display
-              </span>
-            </div>
+            {!banner.image_url && (
+              <p className="text-sm text-destructive">No image uploaded</p>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="icon" onClick={onToggleActive}>
@@ -187,18 +138,10 @@ const AdminBanners = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [aiPrompt, setAiPrompt] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [formData, setFormData] = useState({
     title: "",
-    subtitle: "",
     link_url: "",
-    link_text: "Learn More",
-    bg_color: "primary",
-    animation_type: "slide",
-    animation_duration_ms: 1000,
-    rotation_interval_ms: 4000,
     is_active: true,
     image_url: "" as string | null,
   });
@@ -208,7 +151,7 @@ const AdminBanners = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("banners")
-        .select("*")
+        .select("id, title, link_url, is_active, display_order, image_url")
         .order("display_order", { ascending: true });
       if (error) throw error;
       return data as Banner[];
@@ -220,19 +163,18 @@ const AdminBanners = () => {
       if (editingBanner) {
         const { error } = await supabase
           .from("banners")
-          .update(banner)
+          .update({
+            title: banner.title,
+            link_url: banner.link_url || null,
+            is_active: banner.is_active,
+            image_url: banner.image_url,
+          })
           .eq("id", editingBanner.id);
         if (error) throw error;
       } else {
         const { error } = await supabase.from("banners").insert([{
-          title: banner.title!,
-          subtitle: banner.subtitle,
-          link_url: banner.link_url,
-          link_text: banner.link_text,
-          bg_color: banner.bg_color,
-          animation_type: banner.animation_type,
-          animation_duration_ms: banner.animation_duration_ms,
-          rotation_interval_ms: banner.rotation_interval_ms,
+          title: banner.title || "Banner",
+          link_url: banner.link_url || null,
           is_active: banner.is_active,
           display_order: banners.length,
           image_url: banner.image_url,
@@ -281,14 +223,8 @@ const AdminBanners = () => {
     mutationFn: async (banner: Banner) => {
       const { error } = await supabase.from("banners").insert([{
         title: `${banner.title} (Copy)`,
-        subtitle: banner.subtitle,
         link_url: banner.link_url,
-        link_text: banner.link_text,
-        bg_color: banner.bg_color,
-        animation_type: banner.animation_type,
-        animation_duration_ms: banner.animation_duration_ms,
-        rotation_interval_ms: banner.rotation_interval_ms,
-        is_active: false, // Start as inactive so admin can review
+        is_active: false,
         display_order: banners.length,
         image_url: banner.image_url,
       }]);
@@ -296,7 +232,7 @@ const AdminBanners = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-banners"] });
-      toast.success("Banner duplicated! The copy is set to inactive.");
+      toast.success("Banner duplicated!");
     },
     onError: (error) => {
       toast.error("Failed to duplicate banner: " + error.message);
@@ -349,79 +285,25 @@ const AdminBanners = () => {
   const resetForm = () => {
     setFormData({
       title: "",
-      subtitle: "",
       link_url: "",
-      link_text: "Learn More",
-      bg_color: "primary",
-      animation_type: "slide",
-      animation_duration_ms: 1000,
-      rotation_interval_ms: 4000,
       is_active: true,
       image_url: null,
     });
     setEditingBanner(null);
     setIsDialogOpen(false);
-    setAiPrompt("");
-  };
-
-  const handleAIGenerate = async () => {
-    if (!aiPrompt.trim()) {
-      toast.error("Please enter a prompt describing your banner");
-      return;
-    }
-
-    setIsGenerating(true);
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-banner-generator`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-          },
-          body: JSON.stringify({ prompt: aiPrompt }),
-        }
-      );
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to generate banner");
-      }
-
-      const generated = await response.json();
-      
-      setFormData(prev => ({
-        ...prev,
-        title: generated.title || prev.title,
-        subtitle: generated.subtitle || prev.subtitle,
-        link_text: generated.link_text || prev.link_text,
-        bg_color: generated.suggested_bg_color || prev.bg_color,
-        animation_type: generated.suggested_animation || prev.animation_type,
-      }));
-
-      toast.success("Banner content generated! Review and adjust as needed.");
-    } catch (error: any) {
-      console.error("AI generation error:", error);
-      toast.error(error.message || "Failed to generate banner content");
-    } finally {
-      setIsGenerating(false);
-    }
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
     if (!file.type.startsWith('image/')) {
       toast.error("Please select an image file");
       return;
     }
 
-    // Validate file size (max 2MB)
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("Image must be less than 2MB");
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image must be less than 5MB");
       return;
     }
 
@@ -442,7 +324,7 @@ const AdminBanners = () => {
         .getPublicUrl(filePath);
 
       setFormData({ ...formData, image_url: urlData.publicUrl });
-      toast.success("Image uploaded successfully!");
+      toast.success("Image uploaded!");
     } catch (error: any) {
       toast.error("Failed to upload image: " + error.message);
     } finally {
@@ -460,14 +342,8 @@ const AdminBanners = () => {
   const handleEdit = (banner: Banner) => {
     setEditingBanner(banner);
     setFormData({
-      title: banner.title,
-      subtitle: banner.subtitle || "",
+      title: banner.title || "",
       link_url: banner.link_url || "",
-      link_text: banner.link_text || "Learn More",
-      bg_color: banner.bg_color,
-      animation_type: banner.animation_type,
-      animation_duration_ms: banner.animation_duration_ms || 1000,
-      rotation_interval_ms: banner.rotation_interval_ms || 4000,
       is_active: banner.is_active,
       image_url: banner.image_url || null,
     });
@@ -476,8 +352,8 @@ const AdminBanners = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.title.trim()) {
-      toast.error("Title is required");
+    if (!formData.image_url) {
+      toast.error("Please upload a banner image");
       return;
     }
     saveBanner.mutate(formData);
@@ -489,7 +365,7 @@ const AdminBanners = () => {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold">Promotional Banners</h1>
-            <p className="text-muted-foreground">Manage homepage banners with custom animations and timing</p>
+            <p className="text-muted-foreground">Upload banner images for homepage carousel</p>
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -498,163 +374,15 @@ const AdminBanners = () => {
                 Add Banner
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-w-lg">
               <DialogHeader>
-                <DialogTitle>{editingBanner ? "Edit Banner" : "Create New Banner"}</DialogTitle>
+                <DialogTitle>{editingBanner ? "Edit Banner" : "Upload New Banner"}</DialogTitle>
               </DialogHeader>
               
-              {/* Live Preview */}
-              <div className="space-y-3">
-                <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                  <Monitor className="h-4 w-4" />
-                  Live Preview
-                </h3>
-                <div 
-                  className={cn(
-                    "relative text-primary-foreground py-3 px-4 rounded-lg overflow-hidden shadow-lg",
-                    BG_CLASSES[formData.bg_color] || BG_CLASSES.primary
-                  )}
-                >
-                  {/* Animated background particles */}
-                  <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                    {[...Array(6)].map((_, i) => (
-                      <div
-                        key={i}
-                        className="absolute w-2 h-2 bg-white/20 rounded-full animate-float"
-                        style={{
-                          left: `${10 + i * 15}%`,
-                          top: `${20 + (i % 3) * 30}%`,
-                          animationDelay: `${i * 0.3}s`,
-                          animationDuration: `${3 + (i % 2)}s`,
-                        }}
-                      />
-                    ))}
-                  </div>
-                  
-                  <div className="relative flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-6 text-center sm:text-left">
-                    {/* Banner Image/Logo */}
-                    {formData.image_url && (
-                      <img 
-                        src={formData.image_url} 
-                        alt="" 
-                        className="h-8 w-auto object-contain flex-shrink-0"
-                      />
-                    )}
-                    <div className="flex items-center gap-2">
-                      <Sparkles className="h-5 w-5 animate-pulse" />
-                      <span className="font-bold text-lg">
-                        {formData.title || "Banner Title"}
-                      </span>
-                    </div>
-                    {formData.subtitle && (
-                      <span className="text-sm opacity-90">{formData.subtitle}</span>
-                    )}
-                    {formData.link_url && formData.link_text && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        className="group pointer-events-none"
-                      >
-                        {formData.link_text}
-                        <ArrowRight className="ml-2 h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground text-center">
-                  This is how your banner will appear on the homepage
-                </p>
-              </div>
-
-              {/* AI Generation Section */}
-              <div className="space-y-3 p-4 border rounded-lg bg-gradient-to-r from-primary/5 to-accent/5">
-                <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                  <Wand2 className="h-4 w-4 text-primary" />
-                  AI Banner Generator
-                </h3>
-                <div className="space-y-2">
-                  <Textarea
-                    value={aiPrompt}
-                    onChange={(e) => setAiPrompt(e.target.value)}
-                    placeholder="Describe the banner you want... e.g., 'Promote our new web development course with summer discount' or 'Announce free trial for first-time students'"
-                    className="min-h-[80px] resize-none"
-                    disabled={isGenerating}
-                  />
-                  <Button
-                    type="button"
-                    onClick={handleAIGenerate}
-                    disabled={isGenerating || !aiPrompt.trim()}
-                    className="w-full"
-                    variant="outline"
-                  >
-                    {isGenerating ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        Generating...
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="h-4 w-4 mr-2" />
-                        Generate Banner Content
-                      </>
-                    )}
-                  </Button>
-                  <p className="text-xs text-muted-foreground">
-                    AI will generate title, subtitle, and suggest styling. You can edit everything after generation.
-                  </p>
-                </div>
-              </div>
-              
               <form onSubmit={handleSubmit} className="space-y-6">
-                {/* Basic Info */}
-                <div className="space-y-4">
-                  <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Content</h3>
-                  <div className="space-y-2">
-                    <Label htmlFor="title">Title *</Label>
-                    <Input
-                      id="title"
-                      value={formData.title}
-                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                      placeholder="e.g., Special Offer - 50% Off!"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="subtitle">Subtitle</Label>
-                    <Input
-                      id="subtitle"
-                      value={formData.subtitle}
-                      onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
-                      placeholder="e.g., Limited time only"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="link_url">Link URL</Label>
-                      <Input
-                        id="link_url"
-                        value={formData.link_url}
-                        onChange={(e) => setFormData({ ...formData, link_url: e.target.value })}
-                        placeholder="/courses"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="link_text">Button Text</Label>
-                      <Input
-                        id="link_text"
-                        value={formData.link_text}
-                        onChange={(e) => setFormData({ ...formData, link_text: e.target.value })}
-                        placeholder="Learn More"
-                      />
-                    </div>
-                  </div>
-                </div>
-
                 {/* Image Upload */}
-                <div className="space-y-4">
-                  <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                    <ImageIcon className="h-4 w-4" />
-                    Banner Image/Logo (Optional)
-                  </h3>
+                <div className="space-y-3">
+                  <Label>Banner Image *</Label>
                   
                   <input
                     type="file"
@@ -669,7 +397,7 @@ const AdminBanners = () => {
                       <img 
                         src={formData.image_url} 
                         alt="Banner preview" 
-                        className="w-full h-32 object-contain rounded-lg border bg-muted/30"
+                        className="w-full h-40 object-cover rounded-lg border"
                       />
                       <Button
                         type="button"
@@ -685,128 +413,49 @@ const AdminBanners = () => {
                     <Button
                       type="button"
                       variant="outline"
-                      className="w-full h-24 border-dashed flex flex-col gap-2"
+                      className="w-full h-40 border-dashed flex flex-col gap-2"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={isUploading}
                     >
                       {isUploading ? (
                         <>
-                          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
+                          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
                           <span className="text-sm">Uploading...</span>
                         </>
                       ) : (
                         <>
-                          <Upload className="h-6 w-6 text-muted-foreground" />
-                          <span className="text-sm text-muted-foreground">Click to upload image or logo</span>
-                          <span className="text-xs text-muted-foreground">Max 2MB • PNG, JPG, WebP</span>
+                          <Upload className="h-8 w-8 text-muted-foreground" />
+                          <span className="text-sm text-muted-foreground">Click to upload banner image</span>
+                          <span className="text-xs text-muted-foreground">Recommended: 1200×300px • Max 5MB</span>
                         </>
                       )}
                     </Button>
                   )}
                 </div>
 
-                {/* Appearance */}
-                <div className="space-y-4">
-                  <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Appearance</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Background Style</Label>
-                      <Select
-                        value={formData.bg_color}
-                        onValueChange={(value) => setFormData({ ...formData, bg_color: value })}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {BG_COLORS.map((color) => (
-                            <SelectItem key={color.value} value={color.value}>
-                              {color.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Animation Type</Label>
-                      <Select
-                        value={formData.animation_type}
-                        onValueChange={(value) => setFormData({ ...formData, animation_type: value })}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {ANIMATION_TYPES.map((anim) => (
-                            <SelectItem key={anim.value} value={anim.value}>
-                              <div>
-                                <span>{anim.label}</span>
-                                <span className="text-xs text-muted-foreground ml-2">- {anim.description}</span>
-                              </div>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
+                {/* Title (optional, for admin reference) */}
+                <div className="space-y-2">
+                  <Label htmlFor="title">Title (for reference)</Label>
+                  <Input
+                    id="title"
+                    value={formData.title}
+                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    placeholder="e.g., Summer Sale Banner"
+                  />
                 </div>
 
-                {/* Timing Controls */}
-                <div className="space-y-4">
-                  <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                    <Settings className="h-4 w-4" />
-                    Animation & Timing
-                  </h3>
-                  
-                  <div className="space-y-4 p-4 bg-muted/30 rounded-lg">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <Label className="flex items-center gap-2">
-                          <Zap className="h-4 w-4 text-accent" />
-                          Animation Speed
-                        </Label>
-                        <span className="text-sm font-mono bg-background px-2 py-1 rounded">
-                          {formData.animation_duration_ms}ms
-                        </span>
-                      </div>
-                      <Slider
-                        value={[formData.animation_duration_ms]}
-                        onValueChange={([value]) => setFormData({ ...formData, animation_duration_ms: value })}
-                        min={200}
-                        max={3000}
-                        step={100}
-                        className="w-full"
-                      />
-                      <div className="flex justify-between text-xs text-muted-foreground">
-                        <span>Fast (200ms)</span>
-                        <span>Slow (3000ms)</span>
-                      </div>
-                    </div>
-
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <Label className="flex items-center gap-2">
-                          <Clock className="h-4 w-4 text-accent" />
-                          Display Duration (before next banner)
-                        </Label>
-                        <span className="text-sm font-mono bg-background px-2 py-1 rounded">
-                          {(formData.rotation_interval_ms / 1000).toFixed(1)}s
-                        </span>
-                      </div>
-                      <Slider
-                        value={[formData.rotation_interval_ms]}
-                        onValueChange={([value]) => setFormData({ ...formData, rotation_interval_ms: value })}
-                        min={2000}
-                        max={30000}
-                        step={500}
-                        className="w-full"
-                      />
-                      <div className="flex justify-between text-xs text-muted-foreground">
-                        <span>Quick (2s)</span>
-                        <span>Long (30s)</span>
-                      </div>
-                    </div>
-                  </div>
+                {/* Link URL */}
+                <div className="space-y-2">
+                  <Label htmlFor="link_url">Link URL (optional)</Label>
+                  <Input
+                    id="link_url"
+                    value={formData.link_url}
+                    onChange={(e) => setFormData({ ...formData, link_url: e.target.value })}
+                    placeholder="/courses or https://example.com"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Where users go when they click the banner
+                  </p>
                 </div>
 
                 <div className="flex items-center space-x-2">
@@ -822,7 +471,7 @@ const AdminBanners = () => {
                   <Button type="button" variant="outline" onClick={resetForm}>
                     Cancel
                   </Button>
-                  <Button type="submit" disabled={saveBanner.isPending}>
+                  <Button type="submit" disabled={saveBanner.isPending || !formData.image_url}>
                     {saveBanner.isPending ? "Saving..." : editingBanner ? "Update" : "Create"}
                   </Button>
                 </div>
@@ -838,10 +487,11 @@ const AdminBanners = () => {
         ) : banners.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12">
+              <ImageIcon className="h-12 w-12 text-muted-foreground mb-4" />
               <p className="text-muted-foreground mb-4">No banners yet</p>
               <Button onClick={() => setIsDialogOpen(true)}>
                 <Plus className="h-4 w-4 mr-2" />
-                Create your first banner
+                Upload your first banner
               </Button>
             </CardContent>
           </Card>
