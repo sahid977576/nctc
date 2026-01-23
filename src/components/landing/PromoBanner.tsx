@@ -33,7 +33,7 @@ const PromoBanner = () => {
     },
   });
 
-  // Auto-rotate banners every 5 seconds with slide animation
+  // Auto-rotate banners every 4 seconds with slide animation
   useEffect(() => {
     if (banners.length <= 1 || isPaused) return;
 
@@ -44,7 +44,7 @@ const PromoBanner = () => {
         setCurrentIndex((prev) => (prev + 1) % banners.length);
         setIsSliding(false);
       }, 800);
-    }, 5000);
+    }, 4000);
 
     return () => clearInterval(interval);
   }, [banners.length, isPaused]);
