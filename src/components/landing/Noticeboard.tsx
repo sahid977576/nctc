@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Bell, Calendar, Video, AlertTriangle, Info, Megaphone, Sparkles, Clock, GraduationCap, Trophy, BookOpen } from "lucide-react";
@@ -53,8 +53,39 @@ const NOTICE_LABELS: Record<string, string> = {
   content_update: "Update",
 };
 
+// Animation variants for different notice types
+const getAnimationStyle = (index: number, noticeType: string): React.CSSProperties => {
+  const baseDelay = index * 0.1;
+  
+  // Different animation origins based on notice type
+  const animations: Record<string, React.CSSProperties> = {
+    live_class_live: {
+      animation: `noticeSlideInLeft 0.6s ease-out ${baseDelay}s both, noticePulse 2s ease-in-out infinite`,
+    },
+    important: {
+      animation: `noticeSlideInRight 0.6s ease-out ${baseDelay}s both, noticeShake 0.5s ease-in-out ${baseDelay + 0.6}s`,
+    },
+    announcement: {
+      animation: `noticeFadeInUp 0.7s ease-out ${baseDelay}s both`,
+    },
+    exam_reminder: {
+      animation: `noticeSlideInLeft 0.5s ease-out ${baseDelay}s both, noticeBounce 0.6s ease-out ${baseDelay + 0.5}s`,
+    },
+    result: {
+      animation: `noticeScaleIn 0.6s ease-out ${baseDelay}s both`,
+    },
+    course: {
+      animation: `noticeSlideInRight 0.6s ease-out ${baseDelay}s both`,
+    },
+  };
+
+  return animations[noticeType] || {
+    animation: `noticeFadeInUp 0.5s ease-out ${baseDelay}s both`,
+  };
+};
+
 // NoticeItem component for rendering individual notices
-const NoticeItem = ({ notice }: { notice: Notice }) => {
+const NoticeItem = ({ notice, index, isNew }: { notice: Notice; index: number; isNew?: boolean }) => {
   const Icon = NOTICE_ICONS[notice.notice_type] || Info;
   const colors = NOTICE_COLORS[notice.notice_type] || NOTICE_COLORS.general;
   const label = NOTICE_LABELS[notice.notice_type] || "Notice";
@@ -70,9 +101,20 @@ const NoticeItem = ({ notice }: { notice: Notice }) => {
         "shadow-lg hover:shadow-xl",
         colors.glow,
         "transform hover:scale-[1.01]",
-        isLive && "animate-pulse ring-2 ring-destructive/50"
+        isLive && "ring-2 ring-destructive/50",
+        isNew && "ring-2 ring-primary/50"
       )}
+      style={getAnimationStyle(index, notice.notice_type)}
     >
+      {/* New badge for fresh notices */}
+      {isNew && (
+        <div className="absolute -top-2 -right-2 z-10">
+          <span className="inline-flex items-center px-2 py-0.5 bg-primary text-primary-foreground text-[10px] font-bold uppercase rounded-full shadow-lg animate-bounce">
+            New!
+          </span>
+        </div>
+      )}
+
       {/* Header with icon and label */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
@@ -126,6 +168,8 @@ const Noticeboard = () => {
   const [isPaused, setIsPaused] = useState(false);
   const scrollPositionRef = useRef(0);
   const animationRef = useRef<number | null>(null);
+  const [previousNoticeIds, setPreviousNoticeIds] = useState<Set<string>>(new Set());
+  const [newNoticeIds, setNewNoticeIds] = useState<Set<string>>(new Set());
 
   // Fetch scroll speed from settings
   const { data: scrollSpeed = 4 } = useQuery({
@@ -156,6 +200,29 @@ const Noticeboard = () => {
     },
     refetchInterval: 30000,
   });
+
+  // Track new notices for animation
+  useEffect(() => {
+    if (notices.length > 0) {
+      const currentIds = new Set(notices.map(n => n.id));
+      
+      // Find new notices (in current but not in previous)
+      const newIds = new Set<string>();
+      currentIds.forEach(id => {
+        if (!previousNoticeIds.has(id) && previousNoticeIds.size > 0) {
+          newIds.add(id);
+        }
+      });
+
+      if (newIds.size > 0) {
+        setNewNoticeIds(newIds);
+        // Clear "new" status after 5 seconds
+        setTimeout(() => setNewNoticeIds(new Set()), 5000);
+      }
+
+      setPreviousNoticeIds(currentIds);
+    }
+  }, [notices]);
 
   // Subscribe to realtime changes
   useEffect(() => {
@@ -287,13 +354,22 @@ const Noticeboard = () => {
                 {/* First set of notices */}
                 <div className="space-y-4 px-4 md:px-6 py-6">
                   {notices.map((notice, index) => (
-                    <NoticeItem key={`first-${notice.id}-${index}`} notice={notice} />
+                    <NoticeItem 
+                      key={`first-${notice.id}-${index}`} 
+                      notice={notice} 
+                      index={index}
+                      isNew={newNoticeIds.has(notice.id)}
+                    />
                   ))}
                 </div>
                 {/* Second set of notices for seamless loop */}
                 <div className="space-y-4 px-4 md:px-6 py-6">
                   {notices.map((notice, index) => (
-                    <NoticeItem key={`second-${notice.id}-${index}`} notice={notice} />
+                    <NoticeItem 
+                      key={`second-${notice.id}-${index}`} 
+                      notice={notice} 
+                      index={index}
+                    />
                   ))}
                 </div>
               </div>
