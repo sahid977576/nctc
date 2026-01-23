@@ -41,9 +41,11 @@ const HeroSection = () => {
                   <ArrowRight className="w-5 h-5" />
                 </Link>
               </Button>
-              <Button variant="heroOutline" size="xl">
-                <Play className="w-5 h-5" />
-                Watch Demo
+              <Button variant="heroOutline" size="xl" asChild>
+                <Link to="/contact">
+                  <Play className="w-5 h-5" />
+                  Book Free Demo
+                </Link>
               </Button>
             </div>
 

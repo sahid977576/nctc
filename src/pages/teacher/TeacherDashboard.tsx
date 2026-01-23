@@ -15,6 +15,7 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { RecentCommentsWidget } from "@/components/teacher/RecentCommentsWidget";
+import NoticeboardWidget from "@/components/dashboard/NoticeboardWidget";
 
 interface Course {
   id: string;
@@ -176,14 +177,17 @@ const TeacherDashboard = () => {
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">
-          {/* Recent Comments Widget */}
-          {profile?.id && (
-            <div className="lg:col-span-1">
-              <RecentCommentsWidget teacherId={profile.id} />
-            </div>
-          )}
+          {/* Left Column - Comments and Notices */}
+          <div className="lg:col-span-1 space-y-6">
+            {/* Recent Comments Widget */}
+            {profile?.id && <RecentCommentsWidget teacherId={profile.id} />}
+
+            {/* Noticeboard Widget */}
+            <NoticeboardWidget variant="teacher" maxItems={5} />
+          </div>
           
-        <div className="lg:col-span-2 grid gap-6">
+          {/* Right Column - Courses and Students */}
+          <div className="lg:col-span-2 grid gap-6">
           {/* My Courses */}
           <Card className="border-border/50">
             <CardHeader>
