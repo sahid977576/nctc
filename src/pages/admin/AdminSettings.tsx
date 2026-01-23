@@ -9,13 +9,16 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, Bell, Shield, Building, Loader2, Key } from "lucide-react";
+import { Settings, Bell, Shield, Building, Loader2, Key, Phone, Clock } from "lucide-react";
 
 interface InstituteSettings {
   name: string;
   email: string;
-  phone: string;
+  phone1: string;
+  phone2: string;
   address: string;
+  workingDays: string;
+  workingHours: string;
 }
 
 interface NotificationSettings {
@@ -37,8 +40,11 @@ const AdminSettings = () => {
   const [instituteSettings, setInstituteSettings] = useState<InstituteSettings>({
     name: "National Computer Training Centre",
     email: "nctcon6@gmail.com",
-    phone: "+91 9876543210",
-    address: "123 Education Street",
+    phone1: "+91 7488315530",
+    phone2: "+91 3512224464",
+    address: "Main Road, City Center, Your City, State - 000000",
+    workingDays: "Monday - Saturday",
+    workingHours: "9:00 AM - 6:00 PM",
   });
 
   const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>({
@@ -63,15 +69,21 @@ const AdminSettings = () => {
       const { data: instituteData } = await supabase
         .from("payment_settings")
         .select("setting_key, setting_value")
-        .in("setting_key", ["institute_name", "institute_email", "institute_phone", "institute_address"]);
+        .in("setting_key", [
+          "institute_name", "institute_email", "institute_phone1", "institute_phone2",
+          "institute_address", "institute_working_days", "institute_working_hours"
+        ]);
 
       if (instituteData) {
         const settings = { ...instituteSettings };
         instituteData.forEach((item) => {
           if (item.setting_key === "institute_name") settings.name = item.setting_value;
           if (item.setting_key === "institute_email") settings.email = item.setting_value;
-          if (item.setting_key === "institute_phone") settings.phone = item.setting_value;
+          if (item.setting_key === "institute_phone1") settings.phone1 = item.setting_value;
+          if (item.setting_key === "institute_phone2") settings.phone2 = item.setting_value;
           if (item.setting_key === "institute_address") settings.address = item.setting_value;
+          if (item.setting_key === "institute_working_days") settings.workingDays = item.setting_value;
+          if (item.setting_key === "institute_working_hours") settings.workingHours = item.setting_value;
         });
         setInstituteSettings(settings);
       }
@@ -134,8 +146,11 @@ const AdminSettings = () => {
       await Promise.all([
         saveSetting("institute_name", instituteSettings.name),
         saveSetting("institute_email", instituteSettings.email),
-        saveSetting("institute_phone", instituteSettings.phone),
+        saveSetting("institute_phone1", instituteSettings.phone1),
+        saveSetting("institute_phone2", instituteSettings.phone2),
         saveSetting("institute_address", instituteSettings.address),
+        saveSetting("institute_working_days", instituteSettings.workingDays),
+        saveSetting("institute_working_hours", instituteSettings.workingHours),
       ]);
 
       toast({
@@ -245,7 +260,7 @@ const AdminSettings = () => {
                 <Building className="w-5 h-5" />
                 Institute Settings
               </CardTitle>
-              <CardDescription>Configure your institute details</CardDescription>
+              <CardDescription>Configure your institute details displayed on the website</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid md:grid-cols-2 gap-4">
@@ -263,21 +278,66 @@ const AdminSettings = () => {
                     onChange={(e) => setInstituteSettings({ ...instituteSettings, email: e.target.value })}
                   />
                 </div>
+              </div>
+              
+              <div className="grid md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Contact Phone</Label>
+                  <Label className="flex items-center gap-2">
+                    <Phone className="w-4 h-4" />
+                    Phone Number 1
+                  </Label>
                   <Input
-                    value={instituteSettings.phone}
-                    onChange={(e) => setInstituteSettings({ ...instituteSettings, phone: e.target.value })}
+                    value={instituteSettings.phone1}
+                    onChange={(e) => setInstituteSettings({ ...instituteSettings, phone1: e.target.value })}
+                    placeholder="+91 7488315530"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Address</Label>
+                  <Label className="flex items-center gap-2">
+                    <Phone className="w-4 h-4" />
+                    Phone Number 2
+                  </Label>
                   <Input
-                    value={instituteSettings.address}
-                    onChange={(e) => setInstituteSettings({ ...instituteSettings, address: e.target.value })}
+                    value={instituteSettings.phone2}
+                    onChange={(e) => setInstituteSettings({ ...instituteSettings, phone2: e.target.value })}
+                    placeholder="+91 3512224464"
                   />
                 </div>
               </div>
+
+              <div className="space-y-2">
+                <Label>Address</Label>
+                <Input
+                  value={instituteSettings.address}
+                  onChange={(e) => setInstituteSettings({ ...instituteSettings, address: e.target.value })}
+                />
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Clock className="w-4 h-4" />
+                    Working Days
+                  </Label>
+                  <Input
+                    value={instituteSettings.workingDays}
+                    onChange={(e) => setInstituteSettings({ ...instituteSettings, workingDays: e.target.value })}
+                    placeholder="Monday - Saturday"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Clock className="w-4 h-4" />
+                    Working Hours
+                  </Label>
+                  <Input
+                    value={instituteSettings.workingHours}
+                    onChange={(e) => setInstituteSettings({ ...instituteSettings, workingHours: e.target.value })}
+                    placeholder="9:00 AM - 6:00 PM"
+                  />
+                </div>
+              </div>
+
               <Button onClick={handleSaveInstitute} disabled={isSaving}>
                 {isSaving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                 Save Changes

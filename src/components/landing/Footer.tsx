@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { GraduationCap, Facebook, Twitter, Instagram, Linkedin, Mail, Phone, MapPin } from "lucide-react";
+import { GraduationCap, Facebook, Twitter, Instagram, Linkedin, Mail, Phone, MapPin, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 interface InstituteInfo {
@@ -9,6 +9,8 @@ interface InstituteInfo {
   phone1: string;
   phone2: string;
   address: string;
+  workingDays: string;
+  workingHours: string;
 }
 
 const Footer = () => {
@@ -18,6 +20,8 @@ const Footer = () => {
     phone1: "+91 7488315530",
     phone2: "+91 3512224464",
     address: "Main Road, City Center, Your City, State - 000000",
+    workingDays: "Monday - Saturday",
+    workingHours: "9:00 AM - 6:00 PM",
   });
 
   useEffect(() => {
@@ -26,15 +30,21 @@ const Footer = () => {
         const { data } = await supabase
           .from("payment_settings")
           .select("setting_key, setting_value")
-          .in("setting_key", ["institute_name", "institute_email", "institute_phone", "institute_address"]);
+          .in("setting_key", [
+            "institute_name", "institute_email", "institute_phone1", "institute_phone2",
+            "institute_address", "institute_working_days", "institute_working_hours"
+          ]);
 
         if (data && data.length > 0) {
           const newInfo = { ...instituteInfo };
           data.forEach((item) => {
             if (item.setting_key === "institute_name" && item.setting_value) newInfo.name = item.setting_value;
             if (item.setting_key === "institute_email" && item.setting_value) newInfo.email = item.setting_value;
+            if (item.setting_key === "institute_phone1" && item.setting_value) newInfo.phone1 = item.setting_value;
+            if (item.setting_key === "institute_phone2" && item.setting_value) newInfo.phone2 = item.setting_value;
             if (item.setting_key === "institute_address" && item.setting_value) newInfo.address = item.setting_value;
-            // Phone numbers are hardcoded as per requirement
+            if (item.setting_key === "institute_working_days" && item.setting_value) newInfo.workingDays = item.setting_value;
+            if (item.setting_key === "institute_working_hours" && item.setting_value) newInfo.workingHours = item.setting_value;
           });
           setInstituteInfo(newInfo);
         }
@@ -147,6 +157,13 @@ const Footer = () => {
                 <a href={`mailto:${instituteInfo.email}`} className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
                   {instituteInfo.email}
                 </a>
+              </li>
+              <li className="flex items-start gap-3">
+                <Clock className="w-5 h-5 text-primary mt-0.5 shrink-0" />
+                <span className="text-primary-foreground/70">
+                  {instituteInfo.workingDays}<br />
+                  {instituteInfo.workingHours}
+                </span>
               </li>
             </ul>
           </div>
