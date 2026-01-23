@@ -52,6 +52,8 @@ const navigationItems = {
     { icon: CreditCard, label: "ID Card Templates", href: "/admin/id-cards/templates" },
     { icon: CreditCard, label: "Payments", href: "/admin/payments" },
     { icon: Video, label: "Live Classes", href: "/admin/live-classes" },
+    { icon: ImageIcon, label: "Banners", href: "/admin/banners" },
+    { icon: Bell, label: "Noticeboard", href: "/admin/noticeboard" },
     { icon: Mail, label: "Contact Messages", href: "/admin/contact-submissions" },
     { icon: ImageIcon, label: "Avatars", href: "/admin/avatars" },
     { icon: Settings, label: "Settings", href: "/admin/settings" },

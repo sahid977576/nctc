@@ -1,9 +1,20 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Badge } from "@/components/ui/badge";
+import { Sparkles, ArrowRight, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sparkles, ArrowRight, Clock, Percent } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useNavigate } from "react-router-dom";
+
+interface Banner {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  link_url: string | null;
+  link_text: string | null;
+  bg_color: string;
+  animation_type: string;
+}
 
 interface DiscountedCourse {
   id: string;
@@ -14,137 +25,293 @@ interface DiscountedCourse {
   discount: number;
 }
 
-const PromoBanner = () => {
-  const [courses, setCourses] = useState<DiscountedCourse[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
+const BG_CLASSES: Record<string, string> = {
+  primary: "bg-gradient-to-r from-primary via-primary/90 to-primary",
+  accent: "bg-gradient-to-r from-accent via-accent/90 to-accent",
+  success: "bg-gradient-to-r from-success via-success/90 to-success",
+  destructive: "bg-gradient-to-r from-destructive via-destructive/90 to-destructive",
+  "gradient-hero": "bg-gradient-to-r from-primary via-accent to-primary",
+  "gradient-admin": "bg-gradient-to-r from-muted via-secondary to-muted",
+};
 
-  useEffect(() => {
-    const fetchDiscountedCourses = async () => {
-      const { data } = await supabase
+const PromoBanner = () => {
+  const navigate = useNavigate();
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isAnimating, setIsAnimating] = useState(false);
+  const [isDismissed, setIsDismissed] = useState(false);
+  const [animationKey, setAnimationKey] = useState(0);
+
+  // Fetch custom banners
+  const { data: customBanners = [] } = useQuery({
+    queryKey: ["public-banners"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("banners")
+        .select("*")
+        .eq("is_active", true)
+        .order("display_order", { ascending: true });
+      if (error) throw error;
+      return data as Banner[];
+    },
+  });
+
+  // Fetch discounted courses
+  const { data: discountedCourses = [] } = useQuery({
+    queryKey: ["discounted-courses-banner"],
+    queryFn: async () => {
+      const { data, error } = await supabase
         .from("courses")
         .select("id, title, price, offer_price, duration_months")
         .eq("is_active", true)
         .not("offer_price", "is", null)
         .order("created_at", { ascending: false });
 
-      if (data && data.length > 0) {
-        const discounted = data
-          .filter((c) => c.offer_price !== null && Number(c.offer_price) < Number(c.price))
-          .map((c) => ({
-            id: c.id,
-            title: c.title,
-            price: Number(c.price),
-            offer_price: Number(c.offer_price),
-            duration_months: c.duration_months,
-            discount: Math.round(((Number(c.price) - Number(c.offer_price)) / Number(c.price)) * 100),
-          }));
-        setCourses(discounted);
-      }
-    };
+      if (error) throw error;
 
-    fetchDiscountedCourses();
-  }, []);
+      return (data || [])
+        .filter((c) => c.offer_price !== null && Number(c.offer_price) < Number(c.price))
+        .map((c) => ({
+          id: c.id,
+          title: c.title,
+          price: Number(c.price),
+          offer_price: Number(c.offer_price),
+          duration_months: c.duration_months,
+          discount: Math.round(((Number(c.price) - Number(c.offer_price)) / Number(c.price)) * 100),
+        })) as DiscountedCourse[];
+    },
+  });
 
+  // Combine all banners
+  const allBanners = [
+    ...customBanners.map((b) => ({ type: "custom" as const, data: b })),
+    ...discountedCourses.map((c) => ({ type: "course" as const, data: c })),
+  ];
+
+  // Auto-rotate banners
   useEffect(() => {
-    if (courses.length > 1) {
-      const interval = setInterval(() => {
-        setCurrentIndex((prev) => (prev + 1) % courses.length);
-      }, 5000);
-      return () => clearInterval(interval);
+    if (allBanners.length <= 1) return;
+
+    const interval = setInterval(() => {
+      handleNext();
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [allBanners.length, currentIndex]);
+
+  const handleNext = () => {
+    if (isAnimating || allBanners.length === 0) return;
+    setIsAnimating(true);
+    setAnimationKey((k) => k + 1);
+    setCurrentIndex((prev) => (prev + 1) % allBanners.length);
+    setTimeout(() => setIsAnimating(false), 600);
+  };
+
+  const handlePrev = () => {
+    if (isAnimating || allBanners.length === 0) return;
+    setIsAnimating(true);
+    setAnimationKey((k) => k + 1);
+    setCurrentIndex((prev) => (prev - 1 + allBanners.length) % allBanners.length);
+    setTimeout(() => setIsAnimating(false), 600);
+  };
+
+  if (allBanners.length === 0 || isDismissed) return null;
+
+  const currentBanner = allBanners[currentIndex];
+  const isCustomBanner = currentBanner.type === "custom";
+  const banner = currentBanner.data as Banner;
+  const course = currentBanner.data as DiscountedCourse;
+
+  const bgClass = isCustomBanner ? BG_CLASSES[banner.bg_color] || BG_CLASSES.primary : BG_CLASSES.accent;
+
+  const getAnimationClass = (type: string) => {
+    switch (type) {
+      case "slide": return "animate-banner-slide";
+      case "fade": return "animate-banner-fade";
+      case "zoom": return "animate-banner-zoom";
+      case "bounce": return "animate-banner-bounce";
+      case "flip": return "animate-banner-flip";
+      case "rotate": return "animate-banner-rotate";
+      default: return "animate-banner-slide";
     }
-  }, [courses.length]);
+  };
 
-  if (courses.length === 0) {
-    return null;
-  }
-
-  const currentCourse = courses[currentIndex];
-  const isFree = currentCourse.offer_price === 0;
+  const animClass = isCustomBanner ? getAnimationClass(banner.animation_type) : "animate-banner-slide";
 
   return (
-    <div className="sticky top-16 z-40 bg-gradient-to-r from-accent via-primary to-accent bg-[length:200%_100%] animate-[shimmer_3s_ease-in-out_infinite] text-primary-foreground py-3 overflow-hidden shadow-lg">
-      <div className="container mx-auto px-4">
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-6 text-center sm:text-left">
-          {/* Promo Icon */}
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 animate-pulse" />
-            <span className="font-semibold text-sm uppercase tracking-wide">
-              Limited Offer
-            </span>
-          </div>
+    <div className={cn(
+      "sticky top-16 z-40 text-primary-foreground py-3 overflow-hidden shadow-lg transition-all duration-300",
+      bgClass,
+      "bg-[length:200%_100%] animate-[shimmer_3s_ease-in-out_infinite]"
+    )}>
+      {/* Animated background particles */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        {[...Array(8)].map((_, i) => (
+          <div
+            key={i}
+            className="absolute w-2 h-2 bg-white/20 rounded-full animate-float"
+            style={{
+              left: `${10 + i * 12}%`,
+              top: `${20 + (i % 3) * 30}%`,
+              animationDelay: `${i * 0.3}s`,
+              animationDuration: `${3 + (i % 2)}s`,
+            }}
+          />
+        ))}
+      </div>
 
-          {/* Course Info */}
-          <div className="flex items-center gap-3 flex-wrap justify-center">
-            <span className="font-bold text-lg">{currentCourse.title}</span>
-            
-            <div className="flex items-center gap-2">
-              {isFree ? (
-                <>
-                  <Badge variant="secondary" className="bg-white/20 text-primary-foreground border-0">
-                    <span className="line-through opacity-70">₹{currentCourse.price}</span>
-                  </Badge>
-                  <Badge className="bg-success text-success-foreground font-bold animate-pulse">
-                    FREE!
-                  </Badge>
-                </>
-              ) : (
-                <>
-                  <Badge variant="secondary" className="bg-white/20 text-primary-foreground border-0">
-                    <span className="line-through opacity-70">₹{currentCourse.price}</span>
-                  </Badge>
-                  <Badge className="bg-success text-success-foreground font-bold">
-                    ₹{currentCourse.offer_price}
-                  </Badge>
-                  <Badge variant="outline" className="border-white/50 text-primary-foreground flex items-center gap-1">
-                    <Percent className="h-3 w-3" />
-                    {currentCourse.discount}% OFF
-                  </Badge>
-                </>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1 text-sm opacity-90">
-              <Clock className="h-4 w-4" />
-              <span>{currentCourse.duration_months} months</span>
-            </div>
-          </div>
-
-          {/* CTA */}
-          <Link to="/register">
-            <Button 
-              size="sm" 
-              variant="secondary"
-              className="bg-white text-primary hover:bg-white/90 font-semibold gap-1"
+      <div className="container mx-auto px-4 relative">
+        <div className="flex items-center justify-between gap-4">
+          {/* Navigation Left */}
+          {allBanners.length > 1 && (
+            <button
+              onClick={handlePrev}
+              className="flex-shrink-0 p-1.5 rounded-full bg-white/20 hover:bg-white/30 transition-colors"
+              disabled={isAnimating}
             >
-              Enroll Now
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </Link>
-
-          {/* Course dots indicator */}
-          {courses.length > 1 && (
-            <div className="flex gap-1.5 sm:absolute sm:right-4">
-              {courses.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => setCurrentIndex(i)}
-                  className={`w-2 h-2 rounded-full transition-all ${
-                    i === currentIndex ? "bg-white w-4" : "bg-white/40"
-                  }`}
-                  aria-label={`View course ${i + 1}`}
-                />
-              ))}
-            </div>
+              <ChevronLeft className="h-4 w-4" />
+            </button>
           )}
+
+          {/* Banner Content */}
+          <div
+            key={animationKey}
+            className={cn(
+              "flex-1 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-6 text-center sm:text-left",
+              animClass
+            )}
+          >
+            {isCustomBanner ? (
+              <>
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 animate-pulse" />
+                  <span className="font-bold text-lg">{banner.title}</span>
+                </div>
+                {banner.subtitle && (
+                  <span className="text-sm opacity-90">{banner.subtitle}</span>
+                )}
+                {banner.link_url && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => navigate(banner.link_url!)}
+                    className="group"
+                  >
+                    {banner.link_text || "Learn More"}
+                    <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-2">
+                  <span className="bg-white text-accent font-bold text-sm px-2 py-0.5 rounded animate-pulse">
+                    {course.offer_price === 0 ? "FREE" : `${course.discount}% OFF`}
+                  </span>
+                  <span className="font-bold">{course.title}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-sm opacity-90">
+                    {course.duration_months} Months
+                  </span>
+                  {course.offer_price === 0 ? (
+                    <span className="font-bold">FREE</span>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <span className="line-through text-sm opacity-70">₹{course.price}</span>
+                      <span className="font-bold text-lg">₹{course.offer_price}</span>
+                    </div>
+                  )}
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => navigate("/courses")}
+                  className="group"
+                >
+                  Enroll Now
+                  <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                </Button>
+              </>
+            )}
+          </div>
+
+          {/* Navigation Right + Close */}
+          <div className="flex items-center gap-2">
+            {allBanners.length > 1 && (
+              <>
+                <button
+                  onClick={handleNext}
+                  className="p-1.5 rounded-full bg-white/20 hover:bg-white/30 transition-colors"
+                  disabled={isAnimating}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+                {/* Dots indicator */}
+                <div className="hidden sm:flex items-center gap-1.5 ml-2">
+                  {allBanners.map((_, i) => (
+                    <button
+                      key={i}
+                      onClick={() => {
+                        if (!isAnimating) {
+                          setIsAnimating(true);
+                          setAnimationKey((k) => k + 1);
+                          setCurrentIndex(i);
+                          setTimeout(() => setIsAnimating(false), 600);
+                        }
+                      }}
+                      className={cn(
+                        "w-2 h-2 rounded-full transition-all",
+                        i === currentIndex ? "bg-white scale-125" : "bg-white/40 hover:bg-white/60"
+                      )}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+            <button
+              onClick={() => setIsDismissed(true)}
+              className="ml-2 p-1.5 rounded-full bg-white/20 hover:bg-white/30 transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Shimmer animation */}
+      {/* Animation styles */}
       <style>{`
-        @keyframes shimmer {
-          0%, 100% { background-position: 0% 50%; }
-          50% { background-position: 100% 50%; }
+        @keyframes banner-slide {
+          from { opacity: 0; transform: translateX(50px); }
+          to { opacity: 1; transform: translateX(0); }
         }
+        @keyframes banner-fade {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @keyframes banner-zoom {
+          from { opacity: 0; transform: scale(0.8); }
+          to { opacity: 1; transform: scale(1); }
+        }
+        @keyframes banner-bounce {
+          0% { opacity: 0; transform: scale(0.3); }
+          50% { transform: scale(1.05); }
+          70% { transform: scale(0.9); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+        @keyframes banner-flip {
+          from { opacity: 0; transform: perspective(400px) rotateY(90deg); }
+          to { opacity: 1; transform: perspective(400px) rotateY(0); }
+        }
+        @keyframes banner-rotate {
+          from { opacity: 0; transform: rotate(-10deg) scale(0.9); }
+          to { opacity: 1; transform: rotate(0) scale(1); }
+        }
+        .animate-banner-slide { animation: banner-slide 0.5s ease-out; }
+        .animate-banner-fade { animation: banner-fade 0.5s ease-out; }
+        .animate-banner-zoom { animation: banner-zoom 0.5s ease-out; }
+        .animate-banner-bounce { animation: banner-bounce 0.6s ease-out; }
+        .animate-banner-flip { animation: banner-flip 0.6s ease-out; }
+        .animate-banner-rotate { animation: banner-rotate 0.5s ease-out; }
       `}</style>
     </div>
   );
