@@ -17,6 +17,8 @@ interface ContactInfo {
   phone1: string;
   phone2: string;
   address: string;
+  workingDays: string;
+  workingHours: string;
 }
 
 const Contact = () => {
@@ -34,6 +36,8 @@ const Contact = () => {
     phone1: "+91 7488315530",
     phone2: "+91 3512224464",
     address: "Main Road, City Center, Your City, State - 000000",
+    workingDays: "Monday - Saturday",
+    workingHours: "9:00 AM - 6:00 PM",
   });
 
   useEffect(() => {
@@ -42,14 +46,21 @@ const Contact = () => {
         const { data } = await supabase
           .from("payment_settings")
           .select("setting_key, setting_value")
-          .in("setting_key", ["institute_name", "institute_email", "institute_phone", "institute_address"]);
+          .in("setting_key", [
+            "institute_name", "institute_email", "institute_phone1", "institute_phone2",
+            "institute_address", "institute_working_days", "institute_working_hours"
+          ]);
 
         if (data && data.length > 0) {
           const newInfo = { ...contactInfo };
           data.forEach((item) => {
             if (item.setting_key === "institute_name" && item.setting_value) newInfo.name = item.setting_value;
             if (item.setting_key === "institute_email" && item.setting_value) newInfo.email = item.setting_value;
+            if (item.setting_key === "institute_phone1" && item.setting_value) newInfo.phone1 = item.setting_value;
+            if (item.setting_key === "institute_phone2" && item.setting_value) newInfo.phone2 = item.setting_value;
             if (item.setting_key === "institute_address" && item.setting_value) newInfo.address = item.setting_value;
+            if (item.setting_key === "institute_working_days" && item.setting_value) newInfo.workingDays = item.setting_value;
+            if (item.setting_key === "institute_working_hours" && item.setting_value) newInfo.workingHours = item.setting_value;
           });
           setContactInfo(newInfo);
         }
@@ -66,6 +77,7 @@ const Contact = () => {
     setIsSubmitting(true);
     
     try {
+      // Save to database
       const { error } = await supabase.from("contact_submissions").insert({
         name: formData.name,
         email: formData.email,
@@ -75,6 +87,22 @@ const Contact = () => {
       });
 
       if (error) throw error;
+
+      // Send email notification to admin
+      try {
+        await supabase.functions.invoke("send-contact-notification", {
+          body: {
+            name: formData.name,
+            email: formData.email,
+            phone: formData.phone,
+            subject: formData.subject,
+            message: formData.message,
+          },
+        });
+      } catch (emailError) {
+        console.error("Email notification failed:", emailError);
+        // Don't fail the submission if email fails
+      }
 
       toast.success("Message sent successfully! We'll get back to you soon.");
       setFormData({ name: "", email: "", phone: "", subject: "", message: "" });
@@ -171,8 +199,8 @@ const Contact = () => {
                     <div>
                       <h3 className="font-semibold mb-1">Working Hours</h3>
                       <p className="text-muted-foreground text-sm">
-                        Monday - Saturday<br />
-                        9:00 AM - 6:00 PM
+                        {contactInfo.workingDays}<br />
+                        {contactInfo.workingHours}
                       </p>
                     </div>
                   </CardContent>
