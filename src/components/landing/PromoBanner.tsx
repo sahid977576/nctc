@@ -86,7 +86,7 @@ const PromoBanner = () => {
 
   return (
     <div 
-      className="w-full bg-background mt-10 overflow-hidden"
+      className="w-full bg-background mt-10 overflow-hidden px-4 md:px-8"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -122,7 +122,7 @@ const PromoBanner = () => {
           }
         `}
       </style>
-      <div className="relative">
+      <div className="relative rounded-2xl overflow-hidden">
         {/* Banner Image - 2659x1773 aspect ratio (3:2) */}
         <div 
           className={cn(
