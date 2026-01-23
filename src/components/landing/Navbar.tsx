@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Menu, X, Shield } from "lucide-react";
+import { Menu, X, Shield, MessageCircle } from "lucide-react";
 import nctcLogo from "@/assets/nctc-logo.png";
 
-const Navbar = () => {
+interface NavbarProps {
+  onOpenChat?: () => void;
+}
+
+const Navbar = ({ onOpenChat }: NavbarProps) => {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -46,8 +50,20 @@ const Navbar = () => {
             </Link>
           </div>
 
-          {/* Auth Buttons */}
+          {/* Auth Buttons + AI Chat */}
           <div className="hidden md:flex items-center gap-3">
+            {onOpenChat && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onOpenChat}
+                className="relative"
+                title="Ask AI Assistant"
+              >
+                <MessageCircle className="w-5 h-5 text-primary" />
+                <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-success animate-pulse" />
+              </Button>
+            )}
             <Button variant="ghost" asChild>
               <Link to="/login">Login</Link>
             </Button>
@@ -57,12 +73,25 @@ const Navbar = () => {
           </div>
 
           {/* Mobile Menu Button */}
-          <button
-            className="md:hidden p-2 rounded-lg hover:bg-accent transition-colors"
-            onClick={() => setIsOpen(!isOpen)}
-          >
-            {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
+          <div className="md:hidden flex items-center gap-2">
+            {onOpenChat && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onOpenChat}
+                className="relative"
+              >
+                <MessageCircle className="w-5 h-5 text-primary" />
+                <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-success animate-pulse" />
+              </Button>
+            )}
+            <button
+              className="p-2 rounded-lg hover:bg-accent transition-colors"
+              onClick={() => setIsOpen(!isOpen)}
+            >
+              {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Navigation */}

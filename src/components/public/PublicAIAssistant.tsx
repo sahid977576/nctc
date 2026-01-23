@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useImperativeHandle, forwardRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,10 @@ interface Message {
   content: string;
 }
 
+export interface PublicAIAssistantRef {
+  openChat: () => void;
+}
+
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-public-inquiry`;
 
 const suggestedQuestions = [
@@ -29,13 +33,17 @@ const suggestedQuestions = [
   "Do you provide certificates?",
 ];
 
-export function PublicAIAssistant() {
+export const PublicAIAssistant = forwardRef<PublicAIAssistantRef>((_, ref) => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    openChat: () => setIsOpen(true),
+  }));
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -294,4 +302,6 @@ export function PublicAIAssistant() {
       )}
     </>
   );
-}
+});
+
+PublicAIAssistant.displayName = "PublicAIAssistant";

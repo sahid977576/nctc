@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/landing/Navbar";
@@ -8,7 +8,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BookOpen, Clock, IndianRupee } from "lucide-react";
-import { PublicAIAssistant } from "@/components/public/PublicAIAssistant";
+import { PublicAIAssistant, PublicAIAssistantRef } from "@/components/public/PublicAIAssistant";
 
 interface Course {
   id: string;
@@ -81,6 +81,12 @@ const Courses = () => {
     }))
   };
 
+  const aiAssistantRef = useRef<PublicAIAssistantRef>(null);
+
+  const handleOpenChat = () => {
+    aiAssistantRef.current?.openChat();
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <SEOHead
@@ -90,7 +96,7 @@ const Courses = () => {
         canonicalPath="/courses"
         jsonLd={coursesJsonLd}
       />
-      <Navbar />
+      <Navbar onOpenChat={handleOpenChat} />
       
       <main className="flex-1 container mx-auto px-4 py-12">
         <div className="text-center mb-12">
@@ -176,7 +182,7 @@ const Courses = () => {
       </main>
 
       <Footer />
-      <PublicAIAssistant />
+      <PublicAIAssistant ref={aiAssistantRef} />
     </div>
   );
 };

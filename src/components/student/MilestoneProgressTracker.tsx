@@ -12,10 +12,12 @@ import {
   Circle, 
   Clock,
   RefreshCw,
-  ArrowRight
+  ArrowRight,
+  PartyPopper
 } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
+import confetti from "canvas-confetti";
 
 interface MilestoneProgressTrackerProps {
   studentId: string;
@@ -30,6 +32,42 @@ interface Milestone {
   completed_at: string | null;
   course_id: string | null;
 }
+
+const triggerConfetti = () => {
+  // Fire confetti from both sides
+  const end = Date.now() + 1000;
+
+  const colors = ["#22c55e", "#3b82f6", "#f59e0b", "#ef4444", "#8b5cf6"];
+
+  (function frame() {
+    confetti({
+      particleCount: 3,
+      angle: 60,
+      spread: 55,
+      origin: { x: 0 },
+      colors: colors,
+    });
+    confetti({
+      particleCount: 3,
+      angle: 120,
+      spread: 55,
+      origin: { x: 1 },
+      colors: colors,
+    });
+
+    if (Date.now() < end) {
+      requestAnimationFrame(frame);
+    }
+  })();
+
+  // Center burst
+  confetti({
+    particleCount: 100,
+    spread: 70,
+    origin: { y: 0.6 },
+    colors: colors,
+  });
+};
 
 export function MilestoneProgressTracker({ studentId }: MilestoneProgressTrackerProps) {
   const navigate = useNavigate();
@@ -63,10 +101,19 @@ export function MilestoneProgressTracker({ studentId }: MilestoneProgressTracker
         .eq("id", id);
 
       if (error) throw error;
+      return status;
     },
-    onSuccess: () => {
+    onSuccess: (status) => {
       queryClient.invalidateQueries({ queryKey: ["student-milestones", studentId] });
-      toast.success("Milestone updated!");
+      if (status === "completed") {
+        triggerConfetti();
+        toast.success("🎉 Milestone completed! Great job!", {
+          icon: <PartyPopper className="w-5 h-5 text-success" />,
+          duration: 4000,
+        });
+      } else {
+        toast.success("Milestone updated!");
+      }
     },
     onError: (error) => {
       toast.error("Failed to update milestone");
