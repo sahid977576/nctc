@@ -17,6 +17,11 @@ const PromoBanner = () => {
   const [isPaused, setIsPaused] = useState(false);
   const [isSliding, setIsSliding] = useState(false);
   const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('left');
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const [touchEnd, setTouchEnd] = useState<number | null>(null);
+
+  // Minimum swipe distance to trigger navigation (in pixels)
+  const minSwipeDistance = 50;
 
   // Fetch active banners with images
   const { data: banners = [] } = useQuery({
@@ -80,6 +85,35 @@ const PromoBanner = () => {
     }
   };
 
+  // Touch handlers for swipe gestures
+  const onTouchStart = (e: React.TouchEvent) => {
+    setTouchEnd(null);
+    setTouchStart(e.targetTouches[0].clientX);
+    setIsPaused(true);
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    setTouchEnd(e.targetTouches[0].clientX);
+  };
+
+  const onTouchEnd = () => {
+    setIsPaused(false);
+    
+    if (!touchStart || !touchEnd) return;
+    
+    const distance = touchStart - touchEnd;
+    const isLeftSwipe = distance > minSwipeDistance;
+    const isRightSwipe = distance < -minSwipeDistance;
+    
+    if (isLeftSwipe && !isSliding) {
+      // Swiped left - go to next
+      handleNext();
+    } else if (isRightSwipe && !isSliding) {
+      // Swiped right - go to previous
+      handlePrev();
+    }
+  };
+
   if (banners.length === 0) return null;
 
   const banner = banners[currentIndex];
@@ -89,8 +123,9 @@ const PromoBanner = () => {
       className="w-full bg-background mt-20 overflow-hidden px-4 md:px-8"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      onTouchStart={() => setIsPaused(true)}
-      onTouchEnd={() => setIsPaused(false)}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
     >
       <style>
         {`
