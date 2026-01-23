@@ -89,6 +89,8 @@ const PromoBanner = () => {
       className="w-full bg-background mt-20 overflow-hidden px-4 md:px-8"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
+      onTouchStart={() => setIsPaused(true)}
+      onTouchEnd={() => setIsPaused(false)}
     >
       <style>
         {`
