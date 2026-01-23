@@ -9,6 +9,7 @@ import { GraduationCap, Eye, EyeOff, ArrowRight, User, Mail, Phone, Lock, BookOp
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import ReCaptcha from "@/components/auth/ReCaptcha";
+import SEOHead from "@/components/SEOHead";
 
 interface Course {
   id: string;
@@ -131,10 +132,17 @@ const Register = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-student-bg via-background to-student-primary/5 p-4 py-12">
-      {/* Background Elements */}
-      <div className="absolute top-1/4 -right-1/4 w-[500px] h-[500px] rounded-full bg-gradient-to-br from-student-primary/10 to-student-accent/10 blur-3xl" />
-      <div className="absolute bottom-1/4 -left-1/4 w-[400px] h-[400px] rounded-full bg-gradient-to-br from-primary/10 to-student-primary/5 blur-3xl" />
+    <>
+      <SEOHead
+        title="Register - NCTC | Student Enrollment"
+        description="Register for computer courses at NCTC. Enroll in DCA, ADCA, Tally, Web Design, and more. Start your IT career with affordable professional training."
+        keywords="NCTC registration, student enrollment, computer course registration, DCA admission, ADCA enrollment"
+        canonicalPath="/register"
+      />
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-student-bg via-background to-student-primary/5 p-4 py-12">
+        {/* Background Elements */}
+        <div className="absolute top-1/4 -right-1/4 w-[500px] h-[500px] rounded-full bg-gradient-to-br from-student-primary/10 to-student-accent/10 blur-3xl" />
+        <div className="absolute bottom-1/4 -left-1/4 w-[400px] h-[400px] rounded-full bg-gradient-to-br from-primary/10 to-student-primary/5 blur-3xl" />
 
       <div className="w-full max-w-lg relative z-10">
         {/* Logo */}
@@ -378,6 +386,7 @@ const Register = () => {
         </p>
       </div>
     </div>
+    </>
   );
 };
 

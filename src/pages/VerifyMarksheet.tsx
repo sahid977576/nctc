@@ -8,6 +8,7 @@ import { Link } from "react-router-dom";
 import { Search, CheckCircle, XCircle, Calendar, BookOpen, User, GraduationCap, ArrowLeft, Shield, FileText, Award } from "lucide-react";
 import { format } from "date-fns";
 import QRScanner from "@/components/verification/QRScanner";
+import SEOHead from "@/components/SEOHead";
 
 interface MarksheetResult {
   id: string;
@@ -138,9 +139,16 @@ const VerifyMarksheet = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50">
-      <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+    <>
+      <SEOHead
+        title="Verify Marksheet - NCTC | Marksheet Authentication"
+        description="Verify the authenticity of NCTC exam marksheets. Enter the marksheet number or scan QR code to confirm genuine results issued by National Computer Training Centre."
+        keywords="verify marksheet, NCTC marksheet verification, exam result verification, marksheet authentication"
+        canonicalPath="/verify/marksheet"
+      />
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50">
+        <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
+          <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
               <GraduationCap className="w-6 h-6 text-white" />
@@ -339,6 +347,7 @@ const VerifyMarksheet = () => {
         </div>
       </main>
     </div>
+    </>
   );
 };
 

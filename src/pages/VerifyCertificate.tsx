@@ -8,6 +8,7 @@ import { Link } from "react-router-dom";
 import { Award, Search, CheckCircle, XCircle, Calendar, BookOpen, User, GraduationCap, ArrowLeft, Shield } from "lucide-react";
 import { format } from "date-fns";
 import QRScanner from "@/components/verification/QRScanner";
+import SEOHead from "@/components/SEOHead";
 
 interface CertificateResult {
   id: string;
@@ -114,10 +115,17 @@ const VerifyCertificate = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-orange-50">
-      {/* Header */}
-      <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+    <>
+      <SEOHead
+        title="Verify Certificate - NCTC | Certificate Authentication"
+        description="Verify the authenticity of NCTC certificates. Enter the certificate number or scan QR code to confirm genuine certificates issued by National Computer Training Centre."
+        keywords="verify certificate, NCTC certificate verification, certificate authentication, genuine certificate check"
+        canonicalPath="/verify/certificate"
+      />
+      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-orange-50">
+        {/* Header */}
+        <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
+          <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center">
               <GraduationCap className="w-6 h-6 text-white" />
@@ -342,6 +350,7 @@ const VerifyCertificate = () => {
         </div>
       </main>
     </div>
+    </>
   );
 };
 
