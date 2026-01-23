@@ -6,6 +6,7 @@ import HeroSection from "@/components/landing/HeroSection";
 import CoursesSection from "@/components/landing/CoursesSection";
 import FeaturesSection from "@/components/landing/FeaturesSection";
 import CTASection from "@/components/landing/CTASection";
+import Noticeboard from "@/components/landing/Noticeboard";
 import Footer from "@/components/landing/Footer";
 import { PublicAIAssistant, PublicAIAssistantRef } from "@/components/public/PublicAIAssistant";
 
@@ -182,6 +183,7 @@ const Index = () => {
       <PromoBanner />
       <main>
         <HeroSection />
+        <Noticeboard />
         <CoursesSection />
         <FeaturesSection />
         <CTASection />
