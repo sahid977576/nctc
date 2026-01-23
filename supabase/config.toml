@@ -38,3 +38,6 @@ verify_jwt = false
 
 [functions.send-study-reminder]
 verify_jwt = false
+
+[functions.ai-personalized-study-plan]
+verify_jwt = false
