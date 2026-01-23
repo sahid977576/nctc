@@ -98,18 +98,22 @@ const Footer = () => {
             </p>
             <div className="flex gap-4">
               {[
-                { Icon: Facebook, url: socialLinks.facebook },
-                { Icon: Twitter, url: socialLinks.twitter },
-                { Icon: Instagram, url: socialLinks.instagram },
-                { Icon: Linkedin, url: socialLinks.linkedin },
-              ].map(({ Icon, url }, i) => (
-                url ? (
+                { Icon: Facebook, url: socialLinks.facebook, label: "Facebook" },
+                { Icon: Twitter, url: socialLinks.twitter, label: "Twitter" },
+                { Icon: Instagram, url: socialLinks.instagram, label: "Instagram" },
+                { Icon: Linkedin, url: socialLinks.linkedin, label: "LinkedIn" },
+              ].map(({ Icon, url, label }, i) => {
+                // Ensure URL has protocol
+                const formattedUrl = url && !url.startsWith('http') ? `https://${url}` : url;
+                
+                return url && url.trim() ? (
                   <a
                     key={i}
-                    href={url}
+                    href={formattedUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-10 h-10 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
+                    aria-label={label}
+                    className="w-10 h-10 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer"
                   >
                     <Icon className="w-5 h-5" />
                   </a>
@@ -117,11 +121,12 @@ const Footer = () => {
                   <span
                     key={i}
                     className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center opacity-50 cursor-not-allowed"
+                    title={`${label} not configured`}
                   >
                     <Icon className="w-5 h-5" />
                   </span>
-                )
-              ))}
+                );
+              })}
             </div>
           </div>
 

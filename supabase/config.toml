@@ -41,3 +41,9 @@ verify_jwt = false
 
 [functions.ai-personalized-study-plan]
 verify_jwt = false
+
+[functions.send-weekly-study-plan-summary]
+verify_jwt = false
+
+[functions.ai-public-inquiry]
+verify_jwt = false

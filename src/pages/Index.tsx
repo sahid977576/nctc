@@ -6,6 +6,7 @@ import CoursesSection from "@/components/landing/CoursesSection";
 import FeaturesSection from "@/components/landing/FeaturesSection";
 import CTASection from "@/components/landing/CTASection";
 import Footer from "@/components/landing/Footer";
+import { PublicAIAssistant } from "@/components/public/PublicAIAssistant";
 
 interface StructuredDataSettings {
   name: string;
@@ -178,6 +179,7 @@ const Index = () => {
         <CTASection />
       </main>
       <Footer />
+      <PublicAIAssistant />
     </div>
   );
 };
