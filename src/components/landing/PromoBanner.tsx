@@ -87,13 +87,13 @@ const PromoBanner = () => {
     ...discountedCourses.map((c) => ({ type: "course" as const, data: c })),
   ];
 
-  // Auto-rotate banners
+  // Auto-rotate banners every 8 seconds
   useEffect(() => {
     if (allBanners.length <= 1) return;
 
     const interval = setInterval(() => {
       handleNext();
-    }, 5000);
+    }, 8000);
 
     return () => clearInterval(interval);
   }, [allBanners.length, currentIndex]);
