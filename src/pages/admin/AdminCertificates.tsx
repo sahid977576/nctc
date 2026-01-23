@@ -284,23 +284,47 @@ const AdminCertificates = () => {
     },
   });
 
+  // Send revocation email
+  const sendRevocationEmail = async (cert: any, reason: string) => {
+    try {
+      await supabase.functions.invoke("send-certificate-revoked-email", {
+        body: {
+          studentEmail: cert.profiles?.email,
+          studentName: cert.profiles?.full_name || "Student",
+          courseName: cert.courses?.title || "Course",
+          certificateNumber: cert.certificate_number,
+          revokedReason: reason,
+          revokedAt: new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      console.error("Failed to send revocation email:", error);
+    }
+  };
+
   // Revoke certificate mutation
   const revokeCertificate = useMutation({
-    mutationFn: async ({ certId, reason }: { certId: string; reason: string }) => {
+    mutationFn: async ({ certId, reason, cert }: { certId: string; reason: string; cert: any }) => {
+      const revokedAt = new Date().toISOString();
       const { error } = await supabase
         .from("certificates")
         .update({
           status: "revoked",
-          revoked_at: new Date().toISOString(),
+          revoked_at: revokedAt,
           revoked_reason: reason,
         })
         .eq("id", certId);
       if (error) throw error;
+      
+      // Send email notification if student has email
+      if (cert?.profiles?.email) {
+        await sendRevocationEmail(cert, reason);
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-certificates"] });
       setRevokeReason("");
-      toast({ title: "Certificate revoked" });
+      toast({ title: "Certificate revoked", description: "Revocation notification sent to student" });
     },
     onError: (error: any) => {
       toast({ title: "Error revoking certificate", description: error.message, variant: "destructive" });
@@ -782,7 +806,7 @@ const AdminCertificates = () => {
                                     <AlertDialogFooter>
                                       <AlertDialogCancel onClick={() => setRevokeReason("")}>Cancel</AlertDialogCancel>
                                       <AlertDialogAction
-                                        onClick={() => revokeCertificate.mutate({ certId: cert.id, reason: revokeReason })}
+                                        onClick={() => revokeCertificate.mutate({ certId: cert.id, reason: revokeReason, cert })}
                                         className="bg-orange-500 hover:bg-orange-600"
                                       >
                                         Revoke
