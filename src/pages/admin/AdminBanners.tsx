@@ -9,8 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff, Upload, X, Image as ImageIcon, Copy } from "lucide-react";
+import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff, Upload, X, Image as ImageIcon, Copy, Sparkles, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   DndContext,
@@ -138,6 +139,9 @@ const AdminBanners = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isGeneratingAI, setIsGeneratingAI] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [showAISection, setShowAISection] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [formData, setFormData] = useState({
     title: "",
@@ -291,6 +295,8 @@ const AdminBanners = () => {
     });
     setEditingBanner(null);
     setIsDialogOpen(false);
+    setAiPrompt("");
+    setShowAISection(false);
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -336,6 +342,38 @@ const AdminBanners = () => {
     setFormData({ ...formData, image_url: null });
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
+    }
+  };
+
+  const generateAIImage = async () => {
+    if (!aiPrompt.trim()) {
+      toast.error("Please enter a description for the banner");
+      return;
+    }
+
+    setIsGeneratingAI(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('ai-banner-image', {
+        body: { prompt: aiPrompt }
+      });
+
+      if (error) throw error;
+
+      if (data.error) {
+        throw new Error(data.error);
+      }
+
+      if (data.image_url) {
+        setFormData({ ...formData, image_url: data.image_url });
+        toast.success("AI banner image generated successfully!");
+        setShowAISection(false);
+        setAiPrompt("");
+      }
+    } catch (error: any) {
+      console.error("AI generation error:", error);
+      toast.error(error.message || "Failed to generate AI banner image");
+    } finally {
+      setIsGeneratingAI(false);
     }
   };
 
@@ -410,26 +448,84 @@ const AdminBanners = () => {
                       </Button>
                     </div>
                   ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="w-full h-40 border-dashed flex flex-col gap-2"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={isUploading}
-                    >
-                      {isUploading ? (
-                        <>
-                          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-                          <span className="text-sm">Uploading...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Upload className="h-8 w-8 text-muted-foreground" />
-                          <span className="text-sm text-muted-foreground">Click to upload banner image</span>
-                          <span className="text-xs text-muted-foreground">Recommended: 1200×300px • Max 5MB</span>
-                        </>
+                    <div className="space-y-3">
+                      {/* Upload or AI Generate Options */}
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="flex-1 h-24 border-dashed flex flex-col gap-1"
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={isUploading || isGeneratingAI}
+                        >
+                          {isUploading ? (
+                            <>
+                              <Loader2 className="h-6 w-6 animate-spin" />
+                              <span className="text-xs">Uploading...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="h-6 w-6 text-muted-foreground" />
+                              <span className="text-xs text-muted-foreground">Upload Image</span>
+                            </>
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="flex-1 h-24 border-dashed flex flex-col gap-1 border-primary/50 hover:border-primary hover:bg-primary/5"
+                          onClick={() => setShowAISection(!showAISection)}
+                          disabled={isUploading || isGeneratingAI}
+                        >
+                          <Sparkles className="h-6 w-6 text-primary" />
+                          <span className="text-xs text-primary font-medium">Generate with AI</span>
+                        </Button>
+                      </div>
+                      
+                      {/* AI Generation Section */}
+                      {showAISection && (
+                        <div className="p-4 border rounded-lg bg-primary/5 border-primary/20 space-y-3">
+                          <div className="flex items-center gap-2">
+                            <Sparkles className="h-4 w-4 text-primary" />
+                            <Label className="text-sm font-medium text-primary">AI Banner Generator</Label>
+                          </div>
+                          <Textarea
+                            placeholder="Describe the banner you want, e.g., 'A modern banner for summer computer courses with vibrant blue and orange colors'"
+                            value={aiPrompt}
+                            onChange={(e) => setAiPrompt(e.target.value)}
+                            className="min-h-[80px] text-sm"
+                            disabled={isGeneratingAI}
+                          />
+                          <Button
+                            type="button"
+                            onClick={generateAIImage}
+                            disabled={isGeneratingAI || !aiPrompt.trim()}
+                            className="w-full"
+                          >
+                            {isGeneratingAI ? (
+                              <>
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                Generating... (may take 30-60s)
+                              </>
+                            ) : (
+                              <>
+                                <Sparkles className="h-4 w-4 mr-2" />
+                                Generate Banner Image
+                              </>
+                            )}
+                          </Button>
+                          <p className="text-xs text-muted-foreground text-center">
+                            Powered by Lovable AI
+                          </p>
+                        </div>
                       )}
-                    </Button>
+                      
+                      {!showAISection && (
+                        <p className="text-xs text-muted-foreground text-center">
+                          Recommended: 2659×1773px • Max 5MB
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
 
