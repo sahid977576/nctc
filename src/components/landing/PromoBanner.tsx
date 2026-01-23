@@ -306,12 +306,12 @@ const PromoBanner = () => {
           from { opacity: 0; transform: rotate(-5deg) scale(0.95); }
           to { opacity: 1; transform: rotate(0) scale(1); }
         }
-        .animate-banner-slide { animation: banner-slide 0.8s ease-out; }
-        .animate-banner-fade { animation: banner-fade 1s ease-out; }
-        .animate-banner-zoom { animation: banner-zoom 0.8s ease-out; }
-        .animate-banner-bounce { animation: banner-bounce 1s ease-out; }
-        .animate-banner-flip { animation: banner-flip 1s ease-out; }
-        .animate-banner-rotate { animation: banner-rotate 0.8s ease-out; }
+        .animate-banner-slide { animation: banner-slide 1.5s ease-out; }
+        .animate-banner-fade { animation: banner-fade 1.8s ease-out; }
+        .animate-banner-zoom { animation: banner-zoom 1.5s ease-out; }
+        .animate-banner-bounce { animation: banner-bounce 1.8s ease-out; }
+        .animate-banner-flip { animation: banner-flip 1.8s ease-out; }
+        .animate-banner-rotate { animation: banner-rotate 1.5s ease-out; }
       `}</style>
     </div>
   );
