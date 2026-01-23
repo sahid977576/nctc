@@ -6,6 +6,7 @@ interface SEOHeadProps {
   keywords?: string;
   canonicalPath?: string;
   ogImage?: string;
+  jsonLd?: object | object[];
 }
 
 const SEOHead = ({ 
@@ -13,7 +14,8 @@ const SEOHead = ({
   description, 
   keywords,
   canonicalPath,
-  ogImage = "https://storage.googleapis.com/gpt-engineer-file-uploads/FxU32Hzx53TxJjIY7HQx71hTwp93/social-images/social-1768063273257-1000121819.png"
+  ogImage = "https://storage.googleapis.com/gpt-engineer-file-uploads/FxU32Hzx53TxJjIY7HQx71hTwp93/social-images/social-1768063273257-1000121819.png",
+  jsonLd
 }: SEOHeadProps) => {
   const baseUrl = "https://nctc.lovable.app";
   const fullUrl = canonicalPath ? `${baseUrl}${canonicalPath}` : baseUrl;
@@ -64,11 +66,37 @@ const SEOHead = ({
       document.head.appendChild(canonical);
     }
 
+    // Handle JSON-LD structured data
+    if (jsonLd) {
+      const schemas = Array.isArray(jsonLd) ? jsonLd : [jsonLd];
+      schemas.forEach((schema, index) => {
+        const scriptId = `seo-jsonld-${index}`;
+        let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+        if (script) {
+          script.textContent = JSON.stringify(schema);
+        } else {
+          script = document.createElement("script");
+          script.id = scriptId;
+          script.type = "application/ld+json";
+          script.textContent = JSON.stringify(schema);
+          document.head.appendChild(script);
+        }
+      });
+    }
+
     // Cleanup on unmount - restore defaults
     return () => {
       document.title = "NCTC - National Computer Training Centre | Best Computer Courses in India";
+      // Remove JSON-LD scripts
+      if (jsonLd) {
+        const schemas = Array.isArray(jsonLd) ? jsonLd : [jsonLd];
+        schemas.forEach((_, index) => {
+          const script = document.getElementById(`seo-jsonld-${index}`);
+          if (script) script.remove();
+        });
+      }
     };
-  }, [title, description, keywords, fullUrl, ogImage]);
+  }, [title, description, keywords, fullUrl, ogImage, jsonLd]);
 
   return null;
 };
