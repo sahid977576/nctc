@@ -149,6 +149,8 @@ const Noticeboard = () => {
           style={{ height: "280px" }}
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
+          onTouchStart={() => setIsPaused(true)}
+          onTouchEnd={() => setIsPaused(false)}
         >
           {notices.length === 0 ? (
             // Empty state
@@ -163,12 +165,16 @@ const Noticeboard = () => {
               <div className="absolute top-0 left-0 right-0 h-12 bg-gradient-to-b from-card/90 to-transparent z-10 pointer-events-none" />
               <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-card/90 to-transparent z-10 pointer-events-none" />
 
-              {/* Scrolling wrapper with fixed height content */}
+              {/* Scrolling wrapper - when paused, allow manual scroll */}
               <div 
-                className="scroll-container"
+                className={cn(
+                  "scroll-container h-full",
+                  isPaused && "overflow-y-auto"
+                )}
                 style={{
                   animationPlayState: isPaused ? 'paused' : 'running',
                   animationDuration: `${notices.length * scrollSpeed}s`,
+                  overflowY: isPaused ? 'auto' : 'hidden',
                 }}
               >
                 <div className="space-y-4 px-6 py-4">
