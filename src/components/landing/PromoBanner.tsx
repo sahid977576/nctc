@@ -15,6 +15,8 @@ const PromoBanner = () => {
   const navigate = useNavigate();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [isSliding, setIsSliding] = useState(false);
+  const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('left');
 
   // Fetch active banners with images
   const { data: banners = [] } = useQuery({
@@ -31,25 +33,40 @@ const PromoBanner = () => {
     },
   });
 
-  // Auto-rotate banners every 5 seconds
+  // Auto-rotate banners every 5 seconds with slide animation
   useEffect(() => {
     if (banners.length <= 1 || isPaused) return;
 
     const interval = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % banners.length);
+      setSlideDirection('left');
+      setIsSliding(true);
+      setTimeout(() => {
+        setCurrentIndex((prev) => (prev + 1) % banners.length);
+        setIsSliding(false);
+      }, 800);
     }, 5000);
 
     return () => clearInterval(interval);
   }, [banners.length, isPaused]);
 
   const handlePrev = () => {
-    if (banners.length === 0) return;
-    setCurrentIndex((prev) => (prev - 1 + banners.length) % banners.length);
+    if (banners.length === 0 || isSliding) return;
+    setSlideDirection('right');
+    setIsSliding(true);
+    setTimeout(() => {
+      setCurrentIndex((prev) => (prev - 1 + banners.length) % banners.length);
+      setIsSliding(false);
+    }, 800);
   };
 
   const handleNext = () => {
-    if (banners.length === 0) return;
-    setCurrentIndex((prev) => (prev + 1) % banners.length);
+    if (banners.length === 0 || isSliding) return;
+    setSlideDirection('left');
+    setIsSliding(true);
+    setTimeout(() => {
+      setCurrentIndex((prev) => (prev + 1) % banners.length);
+      setIsSliding(false);
+    }, 800);
   };
 
   const handleBannerClick = () => {
@@ -69,10 +86,42 @@ const PromoBanner = () => {
 
   return (
     <div 
-      className="w-full bg-background mt-10"
+      className="w-full bg-background mt-10 overflow-hidden"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
+      <style>
+        {`
+          @keyframes slide-out-left {
+            0% { transform: translateX(0); opacity: 1; }
+            100% { transform: translateX(-100%); opacity: 0; }
+          }
+          @keyframes slide-in-left {
+            0% { transform: translateX(100%); opacity: 0; }
+            100% { transform: translateX(0); opacity: 1; }
+          }
+          @keyframes slide-out-right {
+            0% { transform: translateX(0); opacity: 1; }
+            100% { transform: translateX(100%); opacity: 0; }
+          }
+          @keyframes slide-in-right {
+            0% { transform: translateX(-100%); opacity: 0; }
+            100% { transform: translateX(0); opacity: 1; }
+          }
+          .banner-slide-left {
+            animation: slide-out-left 0.8s ease-in-out forwards;
+          }
+          .banner-slide-right {
+            animation: slide-out-right 0.8s ease-in-out forwards;
+          }
+          .banner-enter-left {
+            animation: slide-in-left 0.8s ease-in-out forwards;
+          }
+          .banner-enter-right {
+            animation: slide-in-right 0.8s ease-in-out forwards;
+          }
+        `}
+      </style>
       <div className="relative">
         {/* Banner Image - 2659x1773 aspect ratio (3:2) */}
         <div 
@@ -86,7 +135,12 @@ const PromoBanner = () => {
           <img
             src={banner?.image_url || ""}
             alt="Promotional banner"
-            className="w-full h-full object-contain transition-opacity duration-300"
+            className={cn(
+              "w-full h-full object-contain",
+              isSliding && slideDirection === 'left' && "banner-slide-left",
+              isSliding && slideDirection === 'right' && "banner-slide-right",
+              !isSliding && "banner-enter-left"
+            )}
           />
         </div>
 
