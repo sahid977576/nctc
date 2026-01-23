@@ -13,6 +13,13 @@ interface InstituteInfo {
   workingHours: string;
 }
 
+interface SocialLinks {
+  facebook: string;
+  twitter: string;
+  instagram: string;
+  linkedin: string;
+}
+
 const Footer = () => {
   const [instituteInfo, setInstituteInfo] = useState<InstituteInfo>({
     name: "National Computer Training Centre",
@@ -24,6 +31,13 @@ const Footer = () => {
     workingHours: "9:00 AM - 6:00 PM",
   });
 
+  const [socialLinks, setSocialLinks] = useState<SocialLinks>({
+    facebook: "",
+    twitter: "",
+    instagram: "",
+    linkedin: "",
+  });
+
   useEffect(() => {
     const loadInstituteInfo = async () => {
       try {
@@ -32,11 +46,13 @@ const Footer = () => {
           .select("setting_key, setting_value")
           .in("setting_key", [
             "institute_name", "institute_email", "institute_phone1", "institute_phone2",
-            "institute_address", "institute_working_days", "institute_working_hours"
+            "institute_address", "institute_working_days", "institute_working_hours",
+            "social_facebook", "social_twitter", "social_instagram", "social_linkedin"
           ]);
 
         if (data && data.length > 0) {
           const newInfo = { ...instituteInfo };
+          const newSocial = { ...socialLinks };
           data.forEach((item) => {
             if (item.setting_key === "institute_name" && item.setting_value) newInfo.name = item.setting_value;
             if (item.setting_key === "institute_email" && item.setting_value) newInfo.email = item.setting_value;
@@ -45,8 +61,13 @@ const Footer = () => {
             if (item.setting_key === "institute_address" && item.setting_value) newInfo.address = item.setting_value;
             if (item.setting_key === "institute_working_days" && item.setting_value) newInfo.workingDays = item.setting_value;
             if (item.setting_key === "institute_working_hours" && item.setting_value) newInfo.workingHours = item.setting_value;
+            if (item.setting_key === "social_facebook") newSocial.facebook = item.setting_value || "";
+            if (item.setting_key === "social_twitter") newSocial.twitter = item.setting_value || "";
+            if (item.setting_key === "social_instagram") newSocial.instagram = item.setting_value || "";
+            if (item.setting_key === "social_linkedin") newSocial.linkedin = item.setting_value || "";
           });
           setInstituteInfo(newInfo);
+          setSocialLinks(newSocial);
         }
       } catch (error) {
         console.error("Error loading institute info:", error);
@@ -76,14 +97,30 @@ const Footer = () => {
               Your gateway to a successful IT career.
             </p>
             <div className="flex gap-4">
-              {[Facebook, Twitter, Instagram, Linkedin].map((Icon, i) => (
-                <a
-                  key={i}
-                  href="#"
-                  className="w-10 h-10 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
-                >
-                  <Icon className="w-5 h-5" />
-                </a>
+              {[
+                { Icon: Facebook, url: socialLinks.facebook },
+                { Icon: Twitter, url: socialLinks.twitter },
+                { Icon: Instagram, url: socialLinks.instagram },
+                { Icon: Linkedin, url: socialLinks.linkedin },
+              ].map(({ Icon, url }, i) => (
+                url ? (
+                  <a
+                    key={i}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-10 h-10 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
+                  >
+                    <Icon className="w-5 h-5" />
+                  </a>
+                ) : (
+                  <span
+                    key={i}
+                    className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center opacity-50 cursor-not-allowed"
+                  >
+                    <Icon className="w-5 h-5" />
+                  </span>
+                )
               ))}
             </div>
           </div>
