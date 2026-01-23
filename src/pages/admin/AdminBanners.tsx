@@ -14,6 +14,23 @@ import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff, Settings, Clock, Zap, Upload, X, Image as ImageIcon, Sparkles, ArrowRight, Monitor, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 interface Banner {
   id: string;
@@ -55,6 +72,112 @@ const BG_CLASSES: Record<string, string> = {
   destructive: "bg-gradient-to-r from-destructive via-destructive/90 to-destructive",
   "gradient-hero": "bg-gradient-to-r from-primary via-accent to-primary",
   "gradient-admin": "bg-gradient-to-r from-muted via-secondary to-muted",
+};
+
+// Sortable Banner Card Component
+interface SortableBannerCardProps {
+  banner: Banner;
+  onToggleActive: () => void;
+  onEdit: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}
+
+const SortableBannerCard = ({ banner, onToggleActive, onEdit, onDuplicate, onDelete }: SortableBannerCardProps) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: banner.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 50 : undefined,
+  };
+
+  return (
+    <Card
+      ref={setNodeRef}
+      style={style}
+      className={cn(
+        "transition-all",
+        !banner.is_active && "opacity-60",
+        isDragging && "shadow-lg ring-2 ring-primary"
+      )}
+    >
+      <CardContent className="p-4">
+        <div className="flex items-center gap-4">
+          <div
+            {...attributes}
+            {...listeners}
+            className="cursor-grab active:cursor-grabbing touch-none"
+          >
+            <GripVertical className="h-5 w-5 text-muted-foreground" />
+          </div>
+          
+          {/* Image thumbnail */}
+          {banner.image_url ? (
+            <img 
+              src={banner.image_url} 
+              alt="" 
+              className="h-12 w-12 object-contain rounded border bg-muted/30 flex-shrink-0"
+            />
+          ) : (
+            <div className="h-12 w-12 rounded border bg-muted/30 flex items-center justify-center flex-shrink-0">
+              <ImageIcon className="h-5 w-5 text-muted-foreground" />
+            </div>
+          )}
+          
+          <div className="flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="font-semibold">{banner.title}</h3>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground">
+                {ANIMATION_TYPES.find((a) => a.value === banner.animation_type)?.label}
+              </span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-accent text-accent-foreground">
+                {BG_COLORS.find((c) => c.value === banner.bg_color)?.label}
+              </span>
+            </div>
+            {banner.subtitle && (
+              <p className="text-sm text-muted-foreground">{banner.subtitle}</p>
+            )}
+            <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1">
+                <Zap className="h-3 w-3" />
+                {banner.animation_duration_ms || 1000}ms animation
+              </span>
+              <span className="flex items-center gap-1">
+                <Clock className="h-3 w-3" />
+                {((banner.rotation_interval_ms || 4000) / 1000).toFixed(1)}s display
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="icon" onClick={onToggleActive}>
+              {banner.is_active ? (
+                <Eye className="h-4 w-4 text-success" />
+              ) : (
+                <EyeOff className="h-4 w-4 text-muted-foreground" />
+              )}
+            </Button>
+            <Button variant="ghost" size="icon" onClick={onEdit}>
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" onClick={onDuplicate} title="Duplicate banner">
+              <Copy className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" onClick={onDelete}>
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
 };
 
 const AdminBanners = () => {
@@ -176,6 +299,49 @@ const AdminBanners = () => {
       toast.error("Failed to duplicate banner: " + error.message);
     },
   });
+
+  const reorderBanners = useMutation({
+    mutationFn: async (reorderedBanners: { id: string; display_order: number }[]) => {
+      const promises = reorderedBanners.map(({ id, display_order }) =>
+        supabase.from("banners").update({ display_order }).eq("id", id)
+      );
+      const results = await Promise.all(promises);
+      const errors = results.filter((r) => r.error);
+      if (errors.length > 0) throw new Error("Failed to update order");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-banners"] });
+      queryClient.invalidateQueries({ queryKey: ["public-banners"] });
+      toast.success("Banner order updated!");
+    },
+    onError: () => {
+      toast.error("Failed to update banner order");
+    },
+  });
+
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (over && active.id !== over.id) {
+      const oldIndex = banners.findIndex((b) => b.id === active.id);
+      const newIndex = banners.findIndex((b) => b.id === over.id);
+      
+      const reordered = arrayMove(banners, oldIndex, newIndex);
+      const updates = reordered.map((banner, index) => ({
+        id: banner.id,
+        display_order: index,
+      }));
+      
+      reorderBanners.mutate(updates);
+    }
+  };
 
   const resetForm = () => {
     setFormData({
@@ -592,90 +758,30 @@ const AdminBanners = () => {
             </CardContent>
           </Card>
         ) : (
-          <div className="space-y-3">
-            {banners.map((banner) => (
-              <Card key={banner.id} className={`transition-all ${!banner.is_active ? "opacity-60" : ""}`}>
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-4">
-                    <GripVertical className="h-5 w-5 text-muted-foreground cursor-grab" />
-                    
-                    {/* Image thumbnail */}
-                    {banner.image_url ? (
-                      <img 
-                        src={banner.image_url} 
-                        alt="" 
-                        className="h-12 w-12 object-contain rounded border bg-muted/30 flex-shrink-0"
-                      />
-                    ) : (
-                      <div className="h-12 w-12 rounded border bg-muted/30 flex items-center justify-center flex-shrink-0">
-                        <ImageIcon className="h-5 w-5 text-muted-foreground" />
-                      </div>
-                    )}
-                    
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-semibold">{banner.title}</h3>
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground">
-                          {ANIMATION_TYPES.find((a) => a.value === banner.animation_type)?.label}
-                        </span>
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-accent text-accent-foreground">
-                          {BG_COLORS.find((c) => c.value === banner.bg_color)?.label}
-                        </span>
-                      </div>
-                      {banner.subtitle && (
-                        <p className="text-sm text-muted-foreground">{banner.subtitle}</p>
-                      )}
-                      <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Zap className="h-3 w-3" />
-                          {banner.animation_duration_ms || 1000}ms animation
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
-                          {((banner.rotation_interval_ms || 4000) / 1000).toFixed(1)}s display
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => toggleActive.mutate({ id: banner.id, is_active: !banner.is_active })}
-                      >
-                        {banner.is_active ? (
-                          <Eye className="h-4 w-4 text-success" />
-                        ) : (
-                          <EyeOff className="h-4 w-4 text-muted-foreground" />
-                        )}
-                      </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleEdit(banner)}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        onClick={() => duplicateBanner.mutate(banner)}
-                        title="Duplicate banner"
-                      >
-                        <Copy className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => {
-                          if (confirm("Delete this banner?")) {
-                            deleteBanner.mutate(banner.id);
-                          }
-                        }}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext items={banners.map(b => b.id)} strategy={verticalListSortingStrategy}>
+              <div className="space-y-3">
+                {banners.map((banner) => (
+                  <SortableBannerCard
+                    key={banner.id}
+                    banner={banner}
+                    onToggleActive={() => toggleActive.mutate({ id: banner.id, is_active: !banner.is_active })}
+                    onEdit={() => handleEdit(banner)}
+                    onDuplicate={() => duplicateBanner.mutate(banner)}
+                    onDelete={() => {
+                      if (confirm("Delete this banner?")) {
+                        deleteBanner.mutate(banner.id);
+                      }
+                    }}
+                  />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
         )}
       </div>
     </DashboardLayout>
