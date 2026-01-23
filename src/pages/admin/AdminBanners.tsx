@@ -12,7 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff, Settings, Clock, Zap, Upload, X, Image as ImageIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff, Settings, Clock, Zap, Upload, X, Image as ImageIcon, Sparkles, ArrowRight, Monitor } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface Banner {
   id: string;
@@ -46,6 +47,15 @@ const BG_COLORS = [
   { value: "gradient-hero", label: "Hero Gradient" },
   { value: "gradient-admin", label: "Admin Gradient" },
 ];
+
+const BG_CLASSES: Record<string, string> = {
+  primary: "bg-gradient-to-r from-primary via-primary/90 to-primary",
+  accent: "bg-gradient-to-r from-accent via-accent/90 to-accent",
+  success: "bg-gradient-to-r from-success via-success/90 to-success",
+  destructive: "bg-gradient-to-r from-destructive via-destructive/90 to-destructive",
+  "gradient-hero": "bg-gradient-to-r from-primary via-accent to-primary",
+  "gradient-admin": "bg-gradient-to-r from-muted via-secondary to-muted",
+};
 
 const AdminBanners = () => {
   const { profile } = useAuth();
@@ -247,10 +257,74 @@ const AdminBanners = () => {
                 Add Banner
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>{editingBanner ? "Edit Banner" : "Create New Banner"}</DialogTitle>
               </DialogHeader>
+              
+              {/* Live Preview */}
+              <div className="space-y-3">
+                <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide flex items-center gap-2">
+                  <Monitor className="h-4 w-4" />
+                  Live Preview
+                </h3>
+                <div 
+                  className={cn(
+                    "relative text-primary-foreground py-3 px-4 rounded-lg overflow-hidden shadow-lg",
+                    BG_CLASSES[formData.bg_color] || BG_CLASSES.primary
+                  )}
+                >
+                  {/* Animated background particles */}
+                  <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                    {[...Array(6)].map((_, i) => (
+                      <div
+                        key={i}
+                        className="absolute w-2 h-2 bg-white/20 rounded-full animate-float"
+                        style={{
+                          left: `${10 + i * 15}%`,
+                          top: `${20 + (i % 3) * 30}%`,
+                          animationDelay: `${i * 0.3}s`,
+                          animationDuration: `${3 + (i % 2)}s`,
+                        }}
+                      />
+                    ))}
+                  </div>
+                  
+                  <div className="relative flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-6 text-center sm:text-left">
+                    {/* Banner Image/Logo */}
+                    {formData.image_url && (
+                      <img 
+                        src={formData.image_url} 
+                        alt="" 
+                        className="h-8 w-auto object-contain flex-shrink-0"
+                      />
+                    )}
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="h-5 w-5 animate-pulse" />
+                      <span className="font-bold text-lg">
+                        {formData.title || "Banner Title"}
+                      </span>
+                    </div>
+                    {formData.subtitle && (
+                      <span className="text-sm opacity-90">{formData.subtitle}</span>
+                    )}
+                    {formData.link_url && formData.link_text && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="group pointer-events-none"
+                      >
+                        {formData.link_text}
+                        <ArrowRight className="ml-2 h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground text-center">
+                  This is how your banner will appear on the homepage
+                </p>
+              </div>
+              
               <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Basic Info */}
                 <div className="space-y-4">
