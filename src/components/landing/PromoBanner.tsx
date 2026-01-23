@@ -278,10 +278,10 @@ const PromoBanner = () => {
         </div>
       </div>
 
-      {/* Animation styles */}
+      {/* Animation styles - slower, more professional transitions */}
       <style>{`
         @keyframes banner-slide {
-          from { opacity: 0; transform: translateX(50px); }
+          from { opacity: 0; transform: translateX(30px); }
           to { opacity: 1; transform: translateX(0); }
         }
         @keyframes banner-fade {
@@ -289,29 +289,29 @@ const PromoBanner = () => {
           to { opacity: 1; }
         }
         @keyframes banner-zoom {
-          from { opacity: 0; transform: scale(0.8); }
+          from { opacity: 0; transform: scale(0.9); }
           to { opacity: 1; transform: scale(1); }
         }
         @keyframes banner-bounce {
-          0% { opacity: 0; transform: scale(0.3); }
-          50% { transform: scale(1.05); }
-          70% { transform: scale(0.9); }
+          0% { opacity: 0; transform: scale(0.5); }
+          60% { transform: scale(1.03); }
+          80% { transform: scale(0.97); }
           100% { opacity: 1; transform: scale(1); }
         }
         @keyframes banner-flip {
-          from { opacity: 0; transform: perspective(400px) rotateY(90deg); }
+          from { opacity: 0; transform: perspective(400px) rotateY(60deg); }
           to { opacity: 1; transform: perspective(400px) rotateY(0); }
         }
         @keyframes banner-rotate {
-          from { opacity: 0; transform: rotate(-10deg) scale(0.9); }
+          from { opacity: 0; transform: rotate(-5deg) scale(0.95); }
           to { opacity: 1; transform: rotate(0) scale(1); }
         }
-        .animate-banner-slide { animation: banner-slide 0.5s ease-out; }
-        .animate-banner-fade { animation: banner-fade 0.5s ease-out; }
-        .animate-banner-zoom { animation: banner-zoom 0.5s ease-out; }
-        .animate-banner-bounce { animation: banner-bounce 0.6s ease-out; }
-        .animate-banner-flip { animation: banner-flip 0.6s ease-out; }
-        .animate-banner-rotate { animation: banner-rotate 0.5s ease-out; }
+        .animate-banner-slide { animation: banner-slide 0.8s ease-out; }
+        .animate-banner-fade { animation: banner-fade 1s ease-out; }
+        .animate-banner-zoom { animation: banner-zoom 0.8s ease-out; }
+        .animate-banner-bounce { animation: banner-bounce 1s ease-out; }
+        .animate-banner-flip { animation: banner-flip 1s ease-out; }
+        .animate-banner-rotate { animation: banner-rotate 0.8s ease-out; }
       `}</style>
     </div>
   );
