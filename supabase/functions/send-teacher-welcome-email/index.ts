@@ -1,6 +1,4 @@
-import { Resend } from "https://esm.sh/resend@2.0.0";
-
-const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
+const BREVO_API_KEY = Deno.env.get("BREVO_API_KEY");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -20,6 +18,10 @@ Deno.serve(async (req) => {
   }
 
   try {
+    if (!BREVO_API_KEY) {
+      throw new Error("BREVO_API_KEY not configured");
+    }
+
     const { teacherName, teacherEmail, username, password }: TeacherWelcomeRequest = await req.json();
 
     if (!teacherName || !teacherEmail) {
@@ -29,11 +31,17 @@ Deno.serve(async (req) => {
       );
     }
 
-    const emailResponse = await resend.emails.send({
-      from: "NCTC Academy <onboarding@resend.dev>",
-      to: [teacherEmail],
-      subject: "Welcome to NCTC Academy - Your Teacher Account",
-      html: `
+    const emailResponse = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "api-key": BREVO_API_KEY,
+      },
+      body: JSON.stringify({
+        sender: { name: "NCTC Academy", email: "noreply@nctc.in.net" },
+        to: [{ email: teacherEmail, name: teacherName }],
+        subject: "Welcome to NCTC Academy - Your Teacher Account",
+        htmlContent: `
         <!DOCTYPE html>
         <html>
         <head>
@@ -81,7 +89,7 @@ Deno.serve(async (req) => {
               </div>
               
               <div style="text-align: center; margin: 30px 0;">
-                <a href="https://mzcucgeaigmwxeyxvwwm.lovableproject.com/login" 
+                <a href="https://nctc.lovable.app/login" 
                    style="display: inline-block; background: linear-gradient(135deg, #1e3a5f 0%, #2d5a87 100%); color: #ffffff; text-decoration: none; padding: 14px 35px; border-radius: 8px; font-size: 16px; font-weight: 600; box-shadow: 0 4px 15px rgba(30,58,95,0.3);">
                   Login to Portal
                 </a>
@@ -117,12 +125,18 @@ Deno.serve(async (req) => {
         </body>
         </html>
       `,
+      }),
     });
 
-    console.log("Teacher welcome email sent successfully:", emailResponse);
+    const data = await emailResponse.json();
+    console.log("Teacher welcome email sent successfully:", data);
+
+    if (!emailResponse.ok) {
+      throw new Error(data.message || "Failed to send email");
+    }
 
     return new Response(
-      JSON.stringify({ success: true, emailResponse }),
+      JSON.stringify({ success: true, emailResponse: data }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: any) {

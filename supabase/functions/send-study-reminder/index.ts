@@ -1,5 +1,4 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { Resend } from "https://esm.sh/resend@2.0.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -14,16 +13,14 @@ serve(async (req) => {
   try {
     const { studentId, studentEmail, studentName, lessons, scheduledTime, dayOfWeek } = await req.json();
 
-    const resendApiKey = Deno.env.get("RESEND_API_KEY");
-    if (!resendApiKey) {
-      throw new Error("RESEND_API_KEY not configured");
+    const brevoApiKey = Deno.env.get("BREVO_API_KEY");
+    if (!brevoApiKey) {
+      throw new Error("BREVO_API_KEY not configured");
     }
 
     if (!studentEmail) {
       throw new Error("Student email is required");
     }
-
-    const resend = new Resend(resendApiKey);
 
     const lessonsList = lessons?.map((l: any) => `
       <li style="padding: 8px 0; border-bottom: 1px solid #e2e8f0;">
@@ -92,15 +89,24 @@ serve(async (req) => {
       </html>
     `;
 
-    const { error: emailError } = await resend.emails.send({
-      from: "NCTC Study Reminder <onboarding@resend.dev>",
-      to: [studentEmail],
-      subject: `📚 Study Reminder: ${dayOfWeek || 'Today'}'s Learning Session`,
-      html: emailHtml,
+    const emailResponse = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "api-key": brevoApiKey,
+      },
+      body: JSON.stringify({
+        sender: { name: "NCTC Study Reminder", email: "noreply@nctc.in.net" },
+        to: [{ email: studentEmail, name: studentName }],
+        subject: `📚 Study Reminder: ${dayOfWeek || 'Today'}'s Learning Session`,
+        htmlContent: emailHtml,
+      }),
     });
 
-    if (emailError) {
-      throw emailError;
+    const data = await emailResponse.json();
+
+    if (!emailResponse.ok) {
+      throw new Error(data.message || "Failed to send email");
     }
 
     return new Response(

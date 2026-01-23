@@ -1,8 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { Resend } from "https://esm.sh/resend@2.0.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
+const BREVO_API_KEY = Deno.env.get("BREVO_API_KEY");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -24,6 +23,10 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
+    if (!BREVO_API_KEY) {
+      throw new Error("BREVO_API_KEY not configured");
+    }
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
@@ -47,7 +50,7 @@ const handler = async (req: Request): Promise<Response> => {
     const adminUserIds = adminRoles.map(r => r.user_id);
     const { data: adminProfiles } = await supabase
       .from("profiles")
-      .select("email")
+      .select("email, full_name")
       .in("user_id", adminUserIds)
       .not("email", "is", null);
 
@@ -59,7 +62,7 @@ const handler = async (req: Request): Promise<Response> => {
       });
     }
 
-    const adminEmails = adminProfiles.map(p => p.email).filter(Boolean) as string[];
+    const adminEmails = adminProfiles.filter(p => p.email).map(p => ({ email: p.email!, name: p.full_name || "Admin" }));
 
     const typeLabels = {
       certificate: "Certificate",
@@ -144,17 +147,29 @@ const handler = async (req: Request): Promise<Response> => {
       </html>
     `;
 
-    // Send to all admin emails
-    const emailResponse = await resend.emails.send({
-      from: "NCTC Verification <onboarding@resend.dev>",
-      to: adminEmails,
-      subject: `🔍 ${documentLabel} Verification Alert - ${documentNumber}`,
-      html: emailHtml,
+    // Send to all admin emails via Brevo
+    const emailResponse = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "api-key": BREVO_API_KEY,
+      },
+      body: JSON.stringify({
+        sender: { name: "NCTC Verification", email: "noreply@nctc.in.net" },
+        to: adminEmails,
+        subject: `🔍 ${documentLabel} Verification Alert - ${documentNumber}`,
+        htmlContent: emailHtml,
+      }),
     });
 
-    console.log("Verification notification sent:", emailResponse);
+    const data = await emailResponse.json();
+    console.log("Verification notification sent:", data);
 
-    return new Response(JSON.stringify({ success: true, emailResponse }), {
+    if (!emailResponse.ok) {
+      throw new Error(data.message || "Failed to send email");
+    }
+
+    return new Response(JSON.stringify({ success: true, emailResponse: data }), {
       status: 200,
       headers: { "Content-Type": "application/json", ...corsHeaders },
     });

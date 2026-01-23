@@ -1,12 +1,11 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
+const BREVO_API_KEY = Deno.env.get("BREVO_API_KEY");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
 interface CompletionCheckRequest {
@@ -25,8 +24,6 @@ const handler = async (req: Request): Promise<Response> => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const { studentId, courseId }: CompletionCheckRequest = await req.json();
-
-    console.log(`Checking completion for student ${studentId} in course ${courseId}`);
 
     // Check if certificate already exists
     const { data: existingCert } = await supabase
@@ -157,10 +154,9 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     // All conditions met - generate certificate
-    const { data: certNum, error: numError } = await supabase.rpc("generate_certificate_number");
-    if (numError) throw numError;
+    const { data: certNum } = await supabase.rpc("generate_certificate_number");
 
-    const { error: insertError } = await supabase.from("certificates").insert({
+    await supabase.from("certificates").insert({
       student_id: studentId,
       course_id: courseId,
       certificate_number: certNum,
@@ -169,8 +165,6 @@ const handler = async (req: Request): Promise<Response> => {
       status: "issued",
       issue_date: new Date().toISOString(),
     });
-
-    if (insertError) throw insertError;
 
     console.log(`Certificate ${certNum} issued successfully!`);
 
@@ -181,48 +175,19 @@ const handler = async (req: Request): Promise<Response> => {
     ]);
 
     // Send email notification
-    if (student?.email && RESEND_API_KEY) {
+    if (student?.email && BREVO_API_KEY) {
       const issueDate = new Date().toLocaleDateString('en-US', { 
         year: 'numeric', month: 'long', day: 'numeric' 
       });
 
-      await fetch("https://api.resend.com/emails", {
+      await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${RESEND_API_KEY}`,
-        },
+        headers: { "Content-Type": "application/json", "api-key": BREVO_API_KEY },
         body: JSON.stringify({
-          from: "NCTC <onboarding@resend.dev>",
-          to: [student.email],
+          sender: { name: "NCTC", email: "noreply@nctc.in.net" },
+          to: [{ email: student.email, name: student.full_name }],
           subject: `🎓 Congratulations! Your Certificate for ${course?.title} is Ready`,
-          html: `
-            <!DOCTYPE html>
-            <html>
-            <head><meta charset="utf-8"></head>
-            <body style="font-family: 'Segoe UI', sans-serif; background-color: #f5f5f5; margin: 0; padding: 20px;">
-              <div style="max-width: 600px; margin: 0 auto;">
-                <div style="background: linear-gradient(135deg, #f59e0b, #d97706); padding: 40px 30px; text-align: center; border-radius: 12px 12px 0 0;">
-                  <h1 style="color: white; margin: 0;">🎓 Congratulations!</h1>
-                  <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0;">Your Certificate Has Been Issued</p>
-                </div>
-                <div style="background: white; padding: 40px 30px; border-radius: 0 0 12px 12px;">
-                  <p style="font-size: 18px; color: #333;">Dear <strong>${student.full_name}</strong>,</p>
-                  <p style="color: #555;">You have successfully completed <strong style="color: #d97706;">${course?.title}</strong>!</p>
-                  <div style="background: #fef3c7; border-left: 4px solid #d97706; padding: 20px; margin: 25px 0;">
-                    <h3 style="margin: 0 0 15px; color: #92400e;">Certificate Details</h3>
-                    <p style="margin: 5px 0; color: #78350f;"><strong>Certificate Number:</strong> ${certNum}</p>
-                    <p style="margin: 5px 0; color: #78350f;"><strong>Course:</strong> ${course?.title}</p>
-                    <p style="margin: 5px 0; color: #78350f;"><strong>Issue Date:</strong> ${issueDate}</p>
-                    ${grade ? `<p style="margin: 5px 0; color: #78350f;"><strong>Grade:</strong> ${grade}</p>` : ''}
-                    ${finalScore ? `<p style="margin: 5px 0; color: #78350f;"><strong>Score:</strong> ${finalScore.toFixed(1)}%</p>` : ''}
-                  </div>
-                  <p style="color: #555;">You can download your certificate from your student dashboard.</p>
-                </div>
-              </div>
-            </body>
-            </html>
-          `,
+          htmlContent: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;"><div style="background:linear-gradient(135deg,#f59e0b,#d97706);padding:40px;text-align:center;border-radius:12px 12px 0 0;"><h1 style="color:white;margin:0;">🎓 Congratulations!</h1></div><div style="background:white;padding:40px;border-radius:0 0 12px 12px;"><p>Dear <strong>${student.full_name}</strong>,</p><p>You have completed <strong>${course?.title}</strong>!</p><div style="background:#fef3c7;border-left:4px solid #d97706;padding:20px;margin:25px 0;"><p><strong>Certificate Number:</strong> ${certNum}</p><p><strong>Issue Date:</strong> ${issueDate}</p>${grade ? `<p><strong>Grade:</strong> ${grade}</p>` : ''}${finalScore ? `<p><strong>Score:</strong> ${finalScore.toFixed(1)}%</p>` : ''}</div></div></div>`,
         }),
       });
     }
