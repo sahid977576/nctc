@@ -6,7 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 interface InstituteInfo {
   name: string;
   email: string;
-  phone: string;
+  phone1: string;
+  phone2: string;
   address: string;
 }
 
@@ -14,8 +15,9 @@ const Footer = () => {
   const [instituteInfo, setInstituteInfo] = useState<InstituteInfo>({
     name: "National Computer Training Centre",
     email: "nctcon6@gmail.com",
-    phone: "+91 9876543210",
-    address: "123 Education Street, Tech City, State - 123456",
+    phone1: "+91 7488315530",
+    phone2: "+91 3512224464",
+    address: "Main Road, City Center, Your City, State - 000000",
   });
 
   useEffect(() => {
@@ -31,8 +33,8 @@ const Footer = () => {
           data.forEach((item) => {
             if (item.setting_key === "institute_name" && item.setting_value) newInfo.name = item.setting_value;
             if (item.setting_key === "institute_email" && item.setting_value) newInfo.email = item.setting_value;
-            if (item.setting_key === "institute_phone" && item.setting_value) newInfo.phone = item.setting_value;
             if (item.setting_key === "institute_address" && item.setting_value) newInfo.address = item.setting_value;
+            // Phone numbers are hardcoded as per requirement
           });
           setInstituteInfo(newInfo);
         }
@@ -131,9 +133,14 @@ const Footer = () => {
               </li>
               <li className="flex items-center gap-3">
                 <Phone className="w-5 h-5 text-primary shrink-0" />
-                <a href={`tel:${instituteInfo.phone}`} className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
-                  {instituteInfo.phone}
-                </a>
+                <div className="text-primary-foreground/70">
+                  <a href={`tel:${instituteInfo.phone1.replace(/\s/g, '')}`} className="hover:text-primary-foreground transition-colors block">
+                    {instituteInfo.phone1}
+                  </a>
+                  <a href={`tel:${instituteInfo.phone2.replace(/\s/g, '')}`} className="hover:text-primary-foreground transition-colors block">
+                    {instituteInfo.phone2}
+                  </a>
+                </div>
               </li>
               <li className="flex items-center gap-3">
                 <Mail className="w-5 h-5 text-primary shrink-0" />

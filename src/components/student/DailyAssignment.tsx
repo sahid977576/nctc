@@ -6,6 +6,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -117,6 +118,49 @@ export const DailyAssignment = ({ studentId }: DailyAssignmentProps) => {
     setAnswers(prev => ({ ...prev, [questionId]: answer }));
   };
 
+  // Loading skeleton while generating
+  if (isLoading) {
+    return (
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-3 mb-4">
+            <Skeleton className="w-12 h-12 rounded-full" />
+            <div className="space-y-2 flex-1">
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-4 w-32" />
+            </div>
+          </div>
+          <Skeleton className="h-2 w-full" />
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="p-4 rounded-lg bg-muted/50 space-y-3">
+            <div className="flex gap-2">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-5 w-16" />
+            </div>
+            <Skeleton className="h-5 w-full" />
+            <Skeleton className="h-5 w-3/4" />
+          </div>
+          
+          <div className="space-y-3">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
+                <Skeleton className="w-5 h-5 rounded-full" />
+                <Skeleton className="h-4 flex-1" />
+              </div>
+            ))}
+          </div>
+          
+          <div className="flex gap-3 pt-4">
+            <Skeleton className="h-10 w-24" />
+            <Skeleton className="h-4 flex-1 self-center" />
+            <Skeleton className="h-10 w-24" />
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   // No assignment yet
   if (!assignment) {
     return (
@@ -132,17 +176,8 @@ export const DailyAssignment = ({ studentId }: DailyAssignmentProps) => {
         </CardHeader>
         <CardContent className="text-center">
           <Button onClick={generateAssignment} disabled={isLoading} size="lg" className="gap-2">
-            {isLoading ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                Generating...
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-5 h-5" />
-                Generate Today's Assignment
-              </>
-            )}
+            <Sparkles className="w-5 h-5" />
+            Generate Today's Assignment
           </Button>
           <p className="text-xs text-muted-foreground mt-4">
             Complete daily assignments to track your progress and improve
