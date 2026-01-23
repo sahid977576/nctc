@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       banners: {
         Row: {
+          animation_duration_ms: number
           animation_type: string
           bg_color: string | null
           created_at: string
@@ -25,11 +26,13 @@ export type Database = {
           is_active: boolean
           link_text: string | null
           link_url: string | null
+          rotation_interval_ms: number
           subtitle: string | null
           title: string
           updated_at: string
         }
         Insert: {
+          animation_duration_ms?: number
           animation_type?: string
           bg_color?: string | null
           created_at?: string
@@ -39,11 +42,13 @@ export type Database = {
           is_active?: boolean
           link_text?: string | null
           link_url?: string | null
+          rotation_interval_ms?: number
           subtitle?: string | null
           title: string
           updated_at?: string
         }
         Update: {
+          animation_duration_ms?: number
           animation_type?: string
           bg_color?: string | null
           created_at?: string
@@ -53,6 +58,7 @@ export type Database = {
           is_active?: boolean
           link_text?: string | null
           link_url?: string | null
+          rotation_interval_ms?: number
           subtitle?: string | null
           title?: string
           updated_at?: string
