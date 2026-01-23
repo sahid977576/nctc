@@ -1,5 +1,6 @@
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
+import SEOHead from "@/components/SEOHead";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { GraduationCap, Users, Award, Target, BookOpen, Monitor } from "lucide-react";
@@ -7,6 +8,12 @@ import { GraduationCap, Users, Award, Target, BookOpen, Monitor } from "lucide-r
 const About = () => {
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <SEOHead
+        title="About Us - NCTC | National Computer Training Centre"
+        description="Learn about NCTC - National Computer Training Centre. 500+ students trained, 10+ expert teachers, and 15+ professional computer courses. Your gateway to IT success."
+        keywords="about NCTC, computer training institute, IT training center, computer education, NCTC history, computer courses institute"
+        canonicalPath="/about"
+      />
       <Navbar />
       
       <main className="flex-1">
