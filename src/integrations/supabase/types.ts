@@ -23,6 +23,7 @@ export type Database = {
           created_by: string | null
           display_order: number
           id: string
+          image_url: string | null
           is_active: boolean
           link_text: string | null
           link_url: string | null
@@ -39,6 +40,7 @@ export type Database = {
           created_by?: string | null
           display_order?: number
           id?: string
+          image_url?: string | null
           is_active?: boolean
           link_text?: string | null
           link_url?: string | null
@@ -55,6 +57,7 @@ export type Database = {
           created_by?: string | null
           display_order?: number
           id?: string
+          image_url?: string | null
           is_active?: boolean
           link_text?: string | null
           link_url?: string | null
