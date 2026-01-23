@@ -9,6 +9,7 @@ import { GraduationCap, Eye, EyeOff, ArrowRight, User, Lock } from "lucide-react
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import ReCaptcha from "@/components/auth/ReCaptcha";
+import SEOHead from "@/components/SEOHead";
 
 const REMEMBER_ME_KEY = "nctc_remember_user";
 const REMEMBER_EXPIRY_HOURS = 24;
@@ -141,10 +142,17 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-primary/5 p-4">
-      {/* Background Elements */}
-      <div className="absolute top-1/4 -right-1/4 w-[500px] h-[500px] rounded-full bg-gradient-to-br from-primary/10 to-student-accent/10 blur-3xl" />
-      <div className="absolute bottom-1/4 -left-1/4 w-[400px] h-[400px] rounded-full bg-gradient-to-br from-teacher-primary/10 to-primary/5 blur-3xl" />
+    <>
+      <SEOHead
+        title="Login - NCTC | Student & Admin Portal"
+        description="Sign in to your NCTC account. Access your student dashboard, courses, certificates, and exam results. Admin and teacher login portal."
+        keywords="NCTC login, student login, admin login, computer training portal, student dashboard"
+        canonicalPath="/login"
+      />
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-primary/5 p-4">
+        {/* Background Elements */}
+        <div className="absolute top-1/4 -right-1/4 w-[500px] h-[500px] rounded-full bg-gradient-to-br from-primary/10 to-student-accent/10 blur-3xl" />
+        <div className="absolute bottom-1/4 -left-1/4 w-[400px] h-[400px] rounded-full bg-gradient-to-br from-teacher-primary/10 to-primary/5 blur-3xl" />
 
       <div className="w-full max-w-md relative z-10">
         {/* Logo */}
@@ -365,6 +373,7 @@ const Login = () => {
         </p>
       </div>
     </div>
+    </>
   );
 };
 

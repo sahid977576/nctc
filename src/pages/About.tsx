@@ -5,12 +5,23 @@ import Footer from "@/components/landing/Footer";
 import SEOHead from "@/components/SEOHead";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { GraduationCap, Users, Award, Target, Monitor, MapPin, Calendar, Quote } from "lucide-react";
 import directorImage from "@/assets/director-sahid-aktar.jpg";
+
+interface Teacher {
+  id: string;
+  full_name: string;
+  avatar_url: string | null;
+  bio: string | null;
+  teacher_message: string | null;
+  date_of_birth: string | null;
+}
 
 const About = () => {
   const [instituteAddress, setInstituteAddress] = useState("");
   const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -32,6 +43,25 @@ const About = () => {
         .maybeSingle();
       if (templateData?.signature_image_url) {
         setSignatureUrl(templateData.signature_image_url);
+      }
+
+      // Fetch teachers with photos and messages for display
+      const { data: roleData } = await supabase
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "teacher");
+      
+      if (roleData && roleData.length > 0) {
+        const teacherUserIds = roleData.map(r => r.user_id);
+        const { data: profileData } = await supabase
+          .from("profiles")
+          .select("id, full_name, avatar_url, bio, teacher_message, date_of_birth")
+          .in("user_id", teacherUserIds);
+        
+        if (profileData) {
+          // Only show teachers with photos
+          setTeachers(profileData.filter(t => t.avatar_url));
+        }
       }
     };
     fetchData();
@@ -134,6 +164,52 @@ const About = () => {
             </Card>
           </div>
         </section>
+
+        {/* Our Teachers Section */}
+        {teachers.length > 0 && (
+          <section className="py-16 bg-muted/30">
+            <div className="container mx-auto px-4">
+              <div className="text-center mb-10">
+                <Badge variant="secondary" className="mb-4">Our Faculty</Badge>
+                <h2 className="text-3xl font-bold">Meet Our Teachers</h2>
+                <p className="text-muted-foreground mt-2 max-w-2xl mx-auto">
+                  Our dedicated teachers bring expertise and passion to every class
+                </p>
+              </div>
+              
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {teachers.map((teacher) => (
+                  <Card key={teacher.id} className="overflow-hidden border-primary/10 hover:shadow-lg transition-shadow">
+                    <CardContent className="p-0">
+                      <div className="aspect-[4/3] overflow-hidden bg-muted">
+                        <img 
+                          src={teacher.avatar_url || ""} 
+                          alt={teacher.full_name}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="p-5">
+                        <h3 className="font-bold text-lg">{teacher.full_name}</h3>
+                        <p className="text-primary text-sm font-medium">Teacher, NCTC</p>
+                        {teacher.bio && (
+                          <p className="text-muted-foreground text-sm mt-2">{teacher.bio}</p>
+                        )}
+                        {teacher.teacher_message && (
+                          <div className="mt-3 p-3 bg-muted/50 rounded-lg border-l-2 border-primary/30">
+                            <Quote className="w-4 h-4 text-primary/40 mb-1" />
+                            <p className="text-sm italic text-muted-foreground">
+                              "{teacher.teacher_message}"
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Mission & Vision */}
         <section className="py-16">

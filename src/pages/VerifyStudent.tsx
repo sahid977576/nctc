@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Search, CheckCircle, XCircle, User, Hash, FileText, BookOpen, ArrowLeft, Shield } from "lucide-react";
 import QRScanner from "@/components/verification/QRScanner";
+import SEOHead from "@/components/SEOHead";
 
 interface StudentData {
   full_name: string;
@@ -123,11 +124,18 @@ const VerifyStudent = () => {
   });
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background">
-      {/* Header */}
-      <header className="border-b bg-background/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
+    <>
+      <SEOHead
+        title="Verify Student - NCTC | Student ID Verification"
+        description="Verify the enrollment status of NCTC students. Enter the roll number or scan QR code to confirm genuine student IDs issued by National Computer Training Centre."
+        keywords="verify student, NCTC student verification, student ID check, enrollment verification"
+        canonicalPath="/verify/student"
+      />
+      <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background">
+        {/* Header */}
+        <header className="border-b bg-background/80 backdrop-blur-sm sticky top-0 z-50">
+          <div className="container mx-auto px-4 py-4">
+            <div className="flex items-center justify-between">
             <Link to="/" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors">
               <ArrowLeft className="w-4 h-4" />
               <span>Back to Home</span>
@@ -301,6 +309,7 @@ const VerifyStudent = () => {
         </div>
       </div>
     </div>
+    </>
   );
 };
 
