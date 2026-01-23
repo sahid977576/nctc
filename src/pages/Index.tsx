@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/landing/Navbar";
+import PromoBanner from "@/components/landing/PromoBanner";
 import HeroSection from "@/components/landing/HeroSection";
 import CoursesSection from "@/components/landing/CoursesSection";
 import FeaturesSection from "@/components/landing/FeaturesSection";
@@ -177,6 +178,7 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <PromoBanner />
       <Navbar onOpenChat={handleOpenChat} />
       <main>
         <HeroSection />
