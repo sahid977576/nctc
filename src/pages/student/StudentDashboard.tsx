@@ -24,6 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { AICourseRecommendations } from "@/components/ai/AICourseRecommendations";
 import { AILearningPath } from "@/components/ai/AILearningPath";
+import { MilestoneProgressTracker } from "@/components/student/MilestoneProgressTracker";
 
 declare global {
   interface Window {
@@ -480,8 +481,13 @@ const StudentDashboard = () => {
               {profile?.id && <AILearningPath studentId={profile.id} />}
             </div>
 
-            {/* AI Course Recommendations for enrolled students */}
+            {/* Milestone Progress Tracker */}
             <div className="lg:col-span-1">
+              {profile?.id && <MilestoneProgressTracker studentId={profile.id} />}
+            </div>
+
+            {/* AI Course Recommendations for enrolled students */}
+            <div className="lg:col-span-3">
               {profile?.id && <AICourseRecommendations studentId={profile.id} />}
             </div>
           </div>

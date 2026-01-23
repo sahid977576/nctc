@@ -1310,6 +1310,60 @@ export type Database = {
           },
         ]
       }
+      study_plan_milestones: {
+        Row: {
+          completed_at: string | null
+          course_id: string | null
+          created_at: string
+          criteria: string
+          id: string
+          status: string
+          student_id: string
+          target_date: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          completed_at?: string | null
+          course_id?: string | null
+          created_at?: string
+          criteria: string
+          id?: string
+          status?: string
+          student_id: string
+          target_date: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          course_id?: string | null
+          created_at?: string
+          criteria?: string
+          id?: string
+          status?: string
+          student_id?: string
+          target_date?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_plan_milestones_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "study_plan_milestones_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string

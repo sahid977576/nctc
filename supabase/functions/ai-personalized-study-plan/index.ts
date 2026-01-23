@@ -189,6 +189,42 @@ Deno.serve(async (req) => {
       studyPlan = generateDefaultStudyPlan(performanceMetrics, enrollments || []);
     }
 
+    // Save milestones to database for tracking
+    if (studyPlan.milestones && studyPlan.milestones.length > 0) {
+      try {
+        // Check if milestones already exist for this student
+        const { data: existingMilestones } = await supabase
+          .from("study_plan_milestones")
+          .select("id")
+          .eq("student_id", studentId)
+          .limit(1);
+
+        // Only insert if no milestones exist (to preserve user's progress)
+        if (!existingMilestones || existingMilestones.length === 0) {
+          const milestonesToInsert = studyPlan.milestones.map((m: any) => ({
+            student_id: studentId,
+            course_id: courseId || null,
+            title: m.title,
+            target_date: m.targetDate,
+            criteria: m.criteria,
+            status: "pending",
+          }));
+
+          const { error: insertError } = await supabase
+            .from("study_plan_milestones")
+            .insert(milestonesToInsert);
+
+          if (insertError) {
+            console.error("Failed to save milestones:", insertError);
+          } else {
+            console.log(`Saved ${milestonesToInsert.length} milestones for student ${studentId}`);
+          }
+        }
+      } catch (milestoneError) {
+        console.error("Error saving milestones:", milestoneError);
+      }
+    }
+
     return new Response(
       JSON.stringify({
         success: true,
