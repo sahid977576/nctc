@@ -178,8 +178,8 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <PromoBanner />
       <Navbar onOpenChat={handleOpenChat} />
+      <PromoBanner />
       <main>
         <HeroSection />
         <CoursesSection />

@@ -27,12 +27,16 @@ const PromoBanner = () => {
         .not("offer_price", "is", null)
         .order("created_at", { ascending: false });
 
-      if (data) {
+      if (data && data.length > 0) {
         const discounted = data
-          .filter((c) => c.offer_price !== null && c.offer_price < c.price)
+          .filter((c) => c.offer_price !== null && Number(c.offer_price) < Number(c.price))
           .map((c) => ({
-            ...c,
-            discount: Math.round(((c.price - c.offer_price!) / c.price) * 100),
+            id: c.id,
+            title: c.title,
+            price: Number(c.price),
+            offer_price: Number(c.offer_price),
+            duration_months: c.duration_months,
+            discount: Math.round(((Number(c.price) - Number(c.offer_price)) / Number(c.price)) * 100),
           }));
         setCourses(discounted);
       }
@@ -50,13 +54,15 @@ const PromoBanner = () => {
     }
   }, [courses.length]);
 
-  if (courses.length === 0) return null;
+  if (courses.length === 0) {
+    return null;
+  }
 
   const currentCourse = courses[currentIndex];
   const isFree = currentCourse.offer_price === 0;
 
   return (
-    <div className="bg-gradient-to-r from-accent via-primary to-accent bg-[length:200%_100%] animate-[shimmer_3s_ease-in-out_infinite] text-primary-foreground py-3 relative overflow-hidden">
+    <div className="sticky top-16 z-40 bg-gradient-to-r from-accent via-primary to-accent bg-[length:200%_100%] animate-[shimmer_3s_ease-in-out_infinite] text-primary-foreground py-3 overflow-hidden shadow-lg">
       <div className="container mx-auto px-4">
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-6 text-center sm:text-left">
           {/* Promo Icon */}
