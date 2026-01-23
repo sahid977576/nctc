@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
+const BREVO_API_KEY = Deno.env.get("BREVO_API_KEY");
 const LOW_ATTENDANCE_THRESHOLD = 70;
 
 const corsHeaders = {
@@ -28,6 +28,10 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
+    if (!BREVO_API_KEY) {
+      throw new Error("BREVO_API_KEY not configured");
+    }
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
@@ -135,85 +139,90 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     if (lowAttendanceStudents.length === 0) {
-      console.log("No students with low attendance found");
       return new Response(
-        JSON.stringify({ message: "No low attendance alerts needed", alertsSent: 0 }),
+        JSON.stringify({ message: "No students with low attendance", alertsSent: 0 }),
         { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
       );
     }
 
     console.log(`Found ${lowAttendanceStudents.length} students with low attendance`);
 
-    let studentAlertsSent = 0;
-    let teacherAlertsSent = 0;
+    const appUrl = Deno.env.get("APP_URL") || "https://nctc.lovable.app";
+    let studentEmailsSent = 0;
+    let teacherEmailsSent = 0;
 
-    // Send student alerts
+    // Send emails to students
     for (const student of lowAttendanceStudents) {
-      const appUrl = Deno.env.get("APP_URL") || "https://nctc.lovable.app";
-      
-      await fetch("https://api.resend.com/emails", {
+      const emailResponse = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${RESEND_API_KEY}`,
+          "api-key": BREVO_API_KEY,
         },
         body: JSON.stringify({
-          from: "NCTC <onboarding@resend.dev>",
-          to: [student.studentEmail],
-          subject: `⚠️ Low Attendance Alert: ${student.courseName}`,
-          html: `
+          sender: { name: "NCTC", email: "noreply@nctc.in.net" },
+          to: [{ email: student.studentEmail, name: student.studentName }],
+          subject: `⚠️ Low Attendance Alert - ${student.courseName}`,
+          htmlContent: `
             <!DOCTYPE html>
             <html>
-            <head><meta charset="utf-8"></head>
-            <body style="font-family: 'Segoe UI', sans-serif; background-color: #f5f5f5; margin: 0; padding: 20px;">
-              <div style="max-width: 600px; margin: 0 auto;">
-                <div style="background: linear-gradient(135deg, #f59e0b, #d97706); padding: 30px; text-align: center; border-radius: 12px 12px 0 0;">
-                  <h1 style="color: white; margin: 0; font-size: 24px;">⚠️ Attendance Alert</h1>
-                  <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0;">Your live class attendance needs attention</p>
+            <head>
+              <style>
+                body { font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; background: #f5f5f5; }
+                .container { max-width: 600px; margin: 20px auto; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+                .header { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: white; padding: 30px; text-align: center; }
+                .content { padding: 30px; }
+                .alert-box { background: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; margin-bottom: 20px; border-radius: 4px; }
+                .stats { background: #f8fafc; padding: 20px; border-radius: 8px; margin: 20px 0; }
+                .stat-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
+                .stat-row:last-child { border-bottom: none; }
+                .percentage { font-size: 32px; font-weight: bold; color: #dc2626; text-align: center; margin: 20px 0; }
+                .btn { display: inline-block; background: #1e3a5f; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; margin-top: 20px; }
+                .footer { background: #f8fafc; padding: 20px; text-align: center; color: #64748b; font-size: 12px; }
+              </style>
+            </head>
+            <body>
+              <div class="container">
+                <div class="header">
+                  <h1>⚠️ Low Attendance Alert</h1>
                 </div>
-                <div style="background: white; padding: 30px; border-radius: 0 0 12px 12px;">
-                  <p style="color: #333; font-size: 16px;">Dear <strong>${student.studentName}</strong>,</p>
+                <div class="content">
+                  <p>Dear <strong>${student.studentName}</strong>,</p>
                   
-                  <div style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; margin: 20px 0;">
-                    <p style="margin: 0; color: #92400e; font-size: 18px; font-weight: bold;">
-                      Your attendance is at ${student.percentage}%
-                    </p>
-                    <p style="margin: 10px 0 0; color: #92400e;">
-                      Minimum required: ${LOW_ATTENDANCE_THRESHOLD}%
-                    </p>
+                  <div class="alert-box">
+                    <strong>Your attendance in ${student.courseName} is below the required threshold.</strong>
                   </div>
                   
-                  <div style="background: #f8f9fa; border-radius: 8px; padding: 20px; margin: 20px 0;">
-                    <h3 style="margin: 0 0 15px; color: #333;">Course: ${student.courseName}</h3>
-                    <table style="width: 100%;">
-                      <tr>
-                        <td style="padding: 8px 0; color: #666;">Total Live Classes:</td>
-                        <td style="padding: 8px 0; color: #333; font-weight: 500; text-align: right;">${student.totalClasses}</td>
-                      </tr>
-                      <tr>
-                        <td style="padding: 8px 0; color: #666;">Classes Attended:</td>
-                        <td style="padding: 8px 0; color: #333; font-weight: 500; text-align: right;">${student.attendedClasses}</td>
-                      </tr>
-                      <tr>
-                        <td style="padding: 8px 0; color: #666;">Classes Missed:</td>
-                        <td style="padding: 8px 0; color: #dc2626; font-weight: 500; text-align: right;">${student.totalClasses - student.attendedClasses}</td>
-                      </tr>
-                    </table>
+                  <div class="percentage">${student.percentage}%</div>
+                  <p style="text-align: center; color: #64748b;">Current Attendance</p>
+                  
+                  <div class="stats">
+                    <div class="stat-row">
+                      <span>Course</span>
+                      <strong>${student.courseName}</strong>
+                    </div>
+                    <div class="stat-row">
+                      <span>Total Classes</span>
+                      <strong>${student.totalClasses}</strong>
+                    </div>
+                    <div class="stat-row">
+                      <span>Attended</span>
+                      <strong>${student.attendedClasses}</strong>
+                    </div>
+                    <div class="stat-row">
+                      <span>Required</span>
+                      <strong>${LOW_ATTENDANCE_THRESHOLD}%</strong>
+                    </div>
                   </div>
                   
-                  <p style="color: #666; font-size: 14px; line-height: 1.6;">
-                    Regular attendance in live classes is important for your learning progress. Please make sure to attend upcoming sessions to improve your attendance percentage.
-                  </p>
+                  <p>Please ensure you attend upcoming live classes to improve your attendance. Low attendance may affect your course completion.</p>
                   
-                  <div style="text-align: center; margin: 25px 0;">
-                    <a href="${appUrl}/student/live-classes" style="display: inline-block; background: linear-gradient(135deg, #1e3a5f, #2d5a87); color: white; padding: 12px 30px; text-decoration: none; border-radius: 8px; font-weight: bold;">
-                      View Upcoming Classes
-                    </a>
-                  </div>
-                  
-                  <p style="color: #999; font-size: 12px; text-align: center; margin-top: 20px;">
-                    If you have any concerns, please contact your teacher or the administration.
-                  </p>
+                  <center>
+                    <a href="${appUrl}/student/attendance" class="btn">View My Attendance</a>
+                  </center>
+                </div>
+                <div class="footer">
+                  <p>National Computer Training Centre</p>
                 </div>
               </div>
             </body>
@@ -222,66 +231,79 @@ const handler = async (req: Request): Promise<Response> => {
         }),
       });
 
-      studentAlertsSent++;
+      if (emailResponse.ok) {
+        studentEmailsSent++;
+      }
     }
 
-    // Send teacher notifications (grouped by teacher)
+    // Group students by teacher and send reports
     if (notifyTeachers) {
-      const teacherNotifications = new Map<string, StudentAttendance[]>();
+      const teacherStudents = new Map<string, StudentAttendance[]>();
       
       for (const student of lowAttendanceStudents) {
         if (student.teacherEmail) {
-          const existing = teacherNotifications.get(student.teacherEmail) || [];
-          existing.push(student);
-          teacherNotifications.set(student.teacherEmail, existing);
+          const key = student.teacherEmail;
+          if (!teacherStudents.has(key)) {
+            teacherStudents.set(key, []);
+          }
+          teacherStudents.get(key)!.push(student);
         }
       }
 
-      for (const [teacherEmail, students] of teacherNotifications) {
+      for (const [teacherEmail, students] of teacherStudents) {
         const teacherName = students[0].teacherName || "Teacher";
         const studentRows = students.map(s => `
           <tr>
-            <td style="padding: 10px; border-bottom: 1px solid #eee;">${s.studentName}</td>
-            <td style="padding: 10px; border-bottom: 1px solid #eee;">${s.courseName}</td>
-            <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: center; color: #dc2626; font-weight: bold;">${s.percentage}%</td>
-            <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: center;">${s.attendedClasses}/${s.totalClasses}</td>
+            <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${s.studentName}</td>
+            <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${s.courseName}</td>
+            <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: center;">
+              <span style="color: ${s.percentage < 50 ? '#dc2626' : '#f59e0b'}; font-weight: bold;">${s.percentage}%</span>
+            </td>
+            <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${s.attendedClasses}/${s.totalClasses}</td>
           </tr>
         `).join("");
 
-        await fetch("https://api.resend.com/emails", {
+        const emailResponse = await fetch("https://api.brevo.com/v3/smtp/email", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "Authorization": `Bearer ${RESEND_API_KEY}`,
+            "api-key": BREVO_API_KEY,
           },
           body: JSON.stringify({
-            from: "NCTC <onboarding@resend.dev>",
-            to: [teacherEmail],
-            subject: `📊 Low Attendance Report: ${students.length} student(s) need attention`,
-            html: `
+            sender: { name: "NCTC", email: "noreply@nctc.in.net" },
+            to: [{ email: teacherEmail, name: teacherName }],
+            subject: `📊 Low Attendance Report - ${students.length} Students Need Attention`,
+            htmlContent: `
               <!DOCTYPE html>
               <html>
-              <head><meta charset="utf-8"></head>
-              <body style="font-family: 'Segoe UI', sans-serif; background-color: #f5f5f5; margin: 0; padding: 20px;">
-                <div style="max-width: 700px; margin: 0 auto;">
-                  <div style="background: linear-gradient(135deg, #1e3a5f, #2d5a87); padding: 30px; text-align: center; border-radius: 12px 12px 0 0;">
-                    <h1 style="color: white; margin: 0; font-size: 24px;">📊 Low Attendance Report</h1>
-                    <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0;">Students with attendance below ${LOW_ATTENDANCE_THRESHOLD}%</p>
+              <head>
+                <style>
+                  body { font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; background: #f5f5f5; }
+                  .container { max-width: 700px; margin: 20px auto; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+                  .header { background: linear-gradient(135deg, #1e3a5f 0%, #2d5a87 100%); color: white; padding: 30px; text-align: center; }
+                  .content { padding: 30px; }
+                  table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+                  th { background: #f8fafc; padding: 12px; text-align: left; font-weight: 600; color: #475569; }
+                  .footer { background: #f8fafc; padding: 20px; text-align: center; color: #64748b; font-size: 12px; }
+                </style>
+              </head>
+              <body>
+                <div class="container">
+                  <div class="header">
+                    <h1>📊 Low Attendance Report</h1>
+                    <p>${students.length} students require attention</p>
                   </div>
-                  <div style="background: white; padding: 30px; border-radius: 0 0 12px 12px;">
-                    <p style="color: #333; font-size: 16px;">Dear <strong>${teacherName}</strong>,</p>
+                  <div class="content">
+                    <p>Dear <strong>${teacherName}</strong>,</p>
+                    <p>The following students have attendance below ${LOW_ATTENDANCE_THRESHOLD}%:</p>
                     
-                    <p style="color: #666; line-height: 1.6;">
-                      The following ${students.length} student(s) in your courses have attendance below the ${LOW_ATTENDANCE_THRESHOLD}% threshold:
-                    </p>
-                    
-                    <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+                    <table>
                       <thead>
-                        <tr style="background: #f8f9fa;">
-                          <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Student</th>
-                          <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Course</th>
-                          <th style="padding: 12px; text-align: center; border-bottom: 2px solid #ddd;">Attendance</th>
-                          <th style="padding: 12px; text-align: center; border-bottom: 2px solid #ddd;">Classes</th>
+                        <tr>
+                          <th>Student</th>
+                          <th>Course</th>
+                          <th>Attendance</th>
+                          <th>Classes</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -289,13 +311,10 @@ const handler = async (req: Request): Promise<Response> => {
                       </tbody>
                     </table>
                     
-                    <p style="color: #666; font-size: 14px; line-height: 1.6;">
-                      You may want to reach out to these students to encourage better participation in live classes.
-                    </p>
-                    
-                    <p style="color: #999; font-size: 12px; text-align: center; margin-top: 20px;">
-                      This is an automated notification from NCTC.
-                    </p>
+                    <p>Please follow up with these students to help improve their attendance.</p>
+                  </div>
+                  <div class="footer">
+                    <p>National Computer Training Centre</p>
                   </div>
                 </div>
               </body>
@@ -304,24 +323,25 @@ const handler = async (req: Request): Promise<Response> => {
           }),
         });
 
-        teacherAlertsSent++;
+        if (emailResponse.ok) {
+          teacherEmailsSent++;
+        }
       }
     }
-
-    console.log(`Sent ${studentAlertsSent} student alerts and ${teacherAlertsSent} teacher reports`);
 
     return new Response(
       JSON.stringify({
         success: true,
         message: `Low attendance alerts sent`,
-        studentAlertsSent,
-        teacherAlertsSent,
-        totalStudentsAffected: lowAttendanceStudents.length,
+        studentsNotified: studentEmailsSent,
+        teachersNotified: teacherEmailsSent,
+        totalLowAttendance: lowAttendanceStudents.length,
       }),
       { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
     );
+
   } catch (error: any) {
-    console.error("Error in check-low-attendance:", error);
+    console.error("Error checking low attendance:", error);
     return new Response(
       JSON.stringify({ error: error.message }),
       { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
