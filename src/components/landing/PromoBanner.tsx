@@ -89,24 +89,24 @@ const PromoBanner = () => {
     ...discountedCourses.map((c) => ({ type: "course" as const, data: c })),
   ];
 
-  // Wait for content to be ready before showing
+  // Wait for UI to fully load before showing banner
   useEffect(() => {
     if (allBanners.length > 0) {
-      const timer = setTimeout(() => setIsReady(true), 500);
+      const timer = setTimeout(() => setIsReady(true), 1500);
       return () => clearTimeout(timer);
     }
   }, [allBanners.length]);
 
-  // Auto-rotate banners every 12 seconds (pauses on hover)
+  // Auto-rotate banners every 30 seconds (very slow, pauses on hover)
   useEffect(() => {
-    if (allBanners.length <= 1 || isPaused) return;
+    if (allBanners.length <= 1 || isPaused || !isReady) return;
 
     const interval = setInterval(() => {
       handleNext();
-    }, 20000);
+    }, 30000);
 
     return () => clearInterval(interval);
-  }, [allBanners.length, currentIndex, isPaused]);
+  }, [allBanners.length, currentIndex, isPaused, isReady]);
 
   const handleNext = () => {
     if (isAnimating || allBanners.length === 0) return;
@@ -319,12 +319,12 @@ const PromoBanner = () => {
           0% { opacity: 0; transform: rotate(-2deg) scale(0.98); }
           100% { opacity: 1; transform: rotate(0) scale(1); }
         }
-        .animate-banner-slide { animation: banner-slide 6s cubic-bezier(0.25, 0.1, 0.25, 1); }
-        .animate-banner-fade { animation: banner-fade 6s cubic-bezier(0.25, 0.1, 0.25, 1); }
-        .animate-banner-zoom { animation: banner-zoom 6s cubic-bezier(0.25, 0.1, 0.25, 1); }
-        .animate-banner-bounce { animation: banner-bounce 6s cubic-bezier(0.25, 0.1, 0.25, 1); }
-        .animate-banner-flip { animation: banner-flip 6s cubic-bezier(0.25, 0.1, 0.25, 1); }
-        .animate-banner-rotate { animation: banner-rotate 6s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .animate-banner-slide { animation: banner-slide 10s cubic-bezier(0.16, 1, 0.3, 1); }
+        .animate-banner-fade { animation: banner-fade 10s cubic-bezier(0.16, 1, 0.3, 1); }
+        .animate-banner-zoom { animation: banner-zoom 10s cubic-bezier(0.16, 1, 0.3, 1); }
+        .animate-banner-bounce { animation: banner-bounce 10s cubic-bezier(0.16, 1, 0.3, 1); }
+        .animate-banner-flip { animation: banner-flip 10s cubic-bezier(0.16, 1, 0.3, 1); }
+        .animate-banner-rotate { animation: banner-rotate 10s cubic-bezier(0.16, 1, 0.3, 1); }
       `}</style>
     </div>
   );
