@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff, Settings, Clock, Zap, Upload, X, Image as ImageIcon, Sparkles, ArrowRight, Monitor } from "lucide-react";
+import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff, Settings, Clock, Zap, Upload, X, Image as ImageIcon, Sparkles, ArrowRight, Monitor, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Banner {
@@ -148,6 +148,32 @@ const AdminBanners = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-banners"] });
       queryClient.invalidateQueries({ queryKey: ["public-banners"] });
+    },
+  });
+
+  const duplicateBanner = useMutation({
+    mutationFn: async (banner: Banner) => {
+      const { error } = await supabase.from("banners").insert([{
+        title: `${banner.title} (Copy)`,
+        subtitle: banner.subtitle,
+        link_url: banner.link_url,
+        link_text: banner.link_text,
+        bg_color: banner.bg_color,
+        animation_type: banner.animation_type,
+        animation_duration_ms: banner.animation_duration_ms,
+        rotation_interval_ms: banner.rotation_interval_ms,
+        is_active: false, // Start as inactive so admin can review
+        display_order: banners.length,
+        image_url: banner.image_url,
+      }]);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-banners"] });
+      toast.success("Banner duplicated! The copy is set to inactive.");
+    },
+    onError: (error) => {
+      toast.error("Failed to duplicate banner: " + error.message);
     },
   });
 
@@ -624,6 +650,14 @@ const AdminBanners = () => {
                       </Button>
                       <Button variant="ghost" size="icon" onClick={() => handleEdit(banner)}>
                         <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => duplicateBanner.mutate(banner)}
+                        title="Duplicate banner"
+                      >
+                        <Copy className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost"
