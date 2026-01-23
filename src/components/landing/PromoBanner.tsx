@@ -103,7 +103,7 @@ const PromoBanner = () => {
 
     const interval = setInterval(() => {
       handleNext();
-    }, 30000);
+    }, 4000);
 
     return () => clearInterval(interval);
   }, [allBanners.length, currentIndex, isPaused, isReady]);
@@ -113,7 +113,7 @@ const PromoBanner = () => {
     setIsAnimating(true);
     setAnimationKey((k) => k + 1);
     setCurrentIndex((prev) => (prev + 1) % allBanners.length);
-    setTimeout(() => setIsAnimating(false), 600);
+    setTimeout(() => setIsAnimating(false), 800);
   };
 
   const handlePrev = () => {
@@ -121,7 +121,7 @@ const PromoBanner = () => {
     setIsAnimating(true);
     setAnimationKey((k) => k + 1);
     setCurrentIndex((prev) => (prev - 1 + allBanners.length) % allBanners.length);
-    setTimeout(() => setIsAnimating(false), 600);
+    setTimeout(() => setIsAnimating(false), 800);
   };
 
   if (allBanners.length === 0 || isDismissed || !isReady) return null;
@@ -319,12 +319,12 @@ const PromoBanner = () => {
           0% { opacity: 0; transform: rotate(-2deg) scale(0.98); }
           100% { opacity: 1; transform: rotate(0) scale(1); }
         }
-        .animate-banner-slide { animation: banner-slide 10s cubic-bezier(0.16, 1, 0.3, 1); }
-        .animate-banner-fade { animation: banner-fade 10s cubic-bezier(0.16, 1, 0.3, 1); }
-        .animate-banner-zoom { animation: banner-zoom 10s cubic-bezier(0.16, 1, 0.3, 1); }
-        .animate-banner-bounce { animation: banner-bounce 10s cubic-bezier(0.16, 1, 0.3, 1); }
-        .animate-banner-flip { animation: banner-flip 10s cubic-bezier(0.16, 1, 0.3, 1); }
-        .animate-banner-rotate { animation: banner-rotate 10s cubic-bezier(0.16, 1, 0.3, 1); }
+        .animate-banner-slide { animation: banner-slide 1s ease-out; }
+        .animate-banner-fade { animation: banner-fade 1s ease-out; }
+        .animate-banner-zoom { animation: banner-zoom 1s ease-out; }
+        .animate-banner-bounce { animation: banner-bounce 1s ease-out; }
+        .animate-banner-flip { animation: banner-flip 1s ease-out; }
+        .animate-banner-rotate { animation: banner-rotate 1s ease-out; }
       `}</style>
     </div>
   );
