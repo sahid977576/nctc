@@ -12,8 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Bell, Calendar, Video, AlertTriangle, Info, Megaphone, Settings, Clock } from "lucide-react";
+import { Plus, Pencil, Trash2, Bell, Calendar, Video, AlertTriangle, Info, Megaphone, Settings, Clock, Sparkles, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import RichTextEditor from "@/components/ui/rich-text-editor";
 
@@ -52,6 +53,8 @@ const AdminNoticeboard = () => {
     starts_at: "",
     expires_at: "",
   });
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
 
   // Fetch scroll speed setting
   const { data: scrollSpeed = 4 } = useQuery({
@@ -173,6 +176,42 @@ const AdminNoticeboard = () => {
     });
     setEditingNotice(null);
     setIsDialogOpen(false);
+    setAiPrompt("");
+  };
+
+  const generateWithAI = async () => {
+    if (!aiPrompt.trim()) {
+      toast.error("Please enter a description for the notice");
+      return;
+    }
+
+    setIsGenerating(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-notice-writer", {
+        body: { prompt: aiPrompt, noticeType: formData.notice_type },
+      });
+
+      if (error) throw error;
+
+      if (data?.content) {
+        setFormData((prev) => ({ ...prev, content: data.content }));
+        toast.success("Notice generated! You can edit it before saving.");
+        setAiPrompt("");
+      } else {
+        throw new Error("No content returned");
+      }
+    } catch (error: any) {
+      console.error("AI generation error:", error);
+      if (error.message?.includes("429")) {
+        toast.error("Rate limit exceeded. Please try again later.");
+      } else if (error.message?.includes("402")) {
+        toast.error("AI credits exhausted. Please add credits.");
+      } else {
+        toast.error("Failed to generate notice. Please try again.");
+      }
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   const handleEdit = (notice: Notice) => {
@@ -290,6 +329,40 @@ const AdminNoticeboard = () => {
                   <DialogTitle>{editingNotice ? "Edit Notice" : "Create New Notice"}</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  {/* AI Writing Assistant */}
+                  <Card className="border-dashed border-accent/50 bg-accent/5">
+                    <CardContent className="p-4 space-y-3">
+                      <div className="flex items-center gap-2 text-accent">
+                        <Sparkles className="h-4 w-4" />
+                        <span className="font-medium text-sm">AI Writing Assistant</span>
+                      </div>
+                      <div className="flex gap-2">
+                        <Textarea
+                          placeholder="Describe what you want to announce... e.g., 'Holiday on 26th January for Republic Day' or 'New batch starting next Monday for DCA course'"
+                          value={aiPrompt}
+                          onChange={(e) => setAiPrompt(e.target.value)}
+                          className="min-h-[60px] text-sm"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={generateWithAI}
+                          disabled={isGenerating || !aiPrompt.trim()}
+                          className="shrink-0"
+                        >
+                          {isGenerating ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Sparkles className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Describe your notice briefly and AI will write it professionally.
+                      </p>
+                    </CardContent>
+                  </Card>
+
                   <div className="space-y-2">
                     <Label htmlFor="content">Notice Content *</Label>
                     <RichTextEditor
