@@ -50,3 +50,6 @@ verify_jwt = false
 
 [functions.ai-banner-generator]
 verify_jwt = false
+
+[functions.ai-banner-image]
+verify_jwt = false
