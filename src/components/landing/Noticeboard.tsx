@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Bell, Calendar, Video, AlertTriangle, Info, Megaphone, ChevronUp } from "lucide-react";
@@ -74,7 +74,10 @@ const NoticeItem = ({ notice }: { notice: Notice }) => {
 
 const Noticeboard = () => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [isPaused, setIsPaused] = useState(false);
+  const scrollPositionRef = useRef(0);
+  const animationRef = useRef<number | null>(null);
 
   // Fetch scroll speed from settings
   const { data: scrollSpeed = 4 } = useQuery({
@@ -124,6 +127,43 @@ const Noticeboard = () => {
     };
   }, []);
 
+  // JavaScript-based continuous scroll animation (Nokia snake style)
+  const animate = useCallback(() => {
+    if (!scrollRef.current || isPaused) {
+      animationRef.current = requestAnimationFrame(animate);
+      return;
+    }
+
+    const scrollContainer = scrollRef.current;
+    const halfHeight = scrollContainer.scrollHeight / 2;
+    
+    // Speed: pixels per frame (lower scrollSpeed = faster)
+    const speed = 0.5 / (scrollSpeed / 4);
+    
+    scrollPositionRef.current += speed;
+    
+    // When we've scrolled past half (the first set), reset to 0 (seamless loop)
+    if (scrollPositionRef.current >= halfHeight) {
+      scrollPositionRef.current = 0;
+    }
+    
+    scrollContainer.style.transform = `translateY(-${scrollPositionRef.current}px)`;
+    
+    animationRef.current = requestAnimationFrame(animate);
+  }, [isPaused, scrollSpeed]);
+
+  useEffect(() => {
+    if (notices.length > 0) {
+      animationRef.current = requestAnimationFrame(animate);
+    }
+    
+    return () => {
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
+    };
+  }, [animate, notices.length]);
+
   // Always show the noticeboard section
   return (
     <section className="py-8 bg-gradient-to-br from-secondary via-muted to-secondary relative overflow-hidden">
@@ -165,23 +205,25 @@ const Noticeboard = () => {
               <div className="absolute top-0 left-0 right-0 h-12 bg-gradient-to-b from-card/90 to-transparent z-10 pointer-events-none" />
               <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-card/90 to-transparent z-10 pointer-events-none" />
 
-              {/* Scrolling wrapper - when paused, allow manual scroll */}
+              {/* Scrolling wrapper - JS controlled for seamless Nokia snake loop */}
               <div 
+                ref={scrollRef}
                 className={cn(
-                  "scroll-container h-full",
+                  "will-change-transform",
                   isPaused && "overflow-y-auto"
                 )}
                 style={{
-                  animationPlayState: isPaused ? 'paused' : 'running',
-                  animationDuration: `${notices.length * scrollSpeed}s`,
                   overflowY: isPaused ? 'auto' : 'hidden',
+                  maxHeight: isPaused ? '280px' : 'none',
                 }}
               >
+                {/* First set of notices */}
                 <div className="space-y-4 px-6 py-4">
                   {notices.map((notice, index) => (
                     <NoticeItem key={`first-${notice.id}-${index}`} notice={notice} />
                   ))}
                 </div>
+                {/* Second set of notices for seamless loop */}
                 <div className="space-y-4 px-6 py-4">
                   {notices.map((notice, index) => (
                     <NoticeItem key={`second-${notice.id}-${index}`} notice={notice} />
@@ -192,35 +234,13 @@ const Noticeboard = () => {
               {/* Pause indicator */}
               {isPaused && (
                 <div className="absolute bottom-4 right-4 z-20 px-3 py-1 bg-accent/80 text-accent-foreground text-xs rounded-full">
-                  Paused - Hover to read
+                  Paused - Scroll to read
                 </div>
               )}
             </>
           )}
         </div>
       </div>
-
-      {/* CSS for Nokia snake-like continuous scroll - always moves up, reappears from bottom */}
-      <style>{`
-        .scroll-container {
-          display: flex;
-          flex-direction: column;
-          animation-name: scroll-up-loop;
-          animation-timing-function: linear;
-          animation-iteration-count: infinite;
-          animation-direction: normal;
-          animation-fill-mode: none;
-        }
-        
-        @keyframes scroll-up-loop {
-          0% {
-            transform: translateY(0%);
-          }
-          100% {
-            transform: translateY(-50%);
-          }
-        }
-      `}</style>
     </section>
   );
 };
