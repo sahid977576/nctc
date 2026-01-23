@@ -12,7 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff, Settings, Clock, Zap, Upload, X, Image as ImageIcon, Sparkles, ArrowRight, Monitor, Copy } from "lucide-react";
+import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff, Settings, Clock, Zap, Upload, X, Image as ImageIcon, Sparkles, ArrowRight, Monitor, Copy, Wand2, Loader2 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import {
   DndContext,
@@ -186,6 +187,8 @@ const AdminBanners = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [formData, setFormData] = useState({
     title: "",
@@ -358,6 +361,52 @@ const AdminBanners = () => {
     });
     setEditingBanner(null);
     setIsDialogOpen(false);
+    setAiPrompt("");
+  };
+
+  const handleAIGenerate = async () => {
+    if (!aiPrompt.trim()) {
+      toast.error("Please enter a prompt describing your banner");
+      return;
+    }
+
+    setIsGenerating(true);
+    try {
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-banner-generator`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          },
+          body: JSON.stringify({ prompt: aiPrompt }),
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to generate banner");
+      }
+
+      const generated = await response.json();
+      
+      setFormData(prev => ({
+        ...prev,
+        title: generated.title || prev.title,
+        subtitle: generated.subtitle || prev.subtitle,
+        link_text: generated.link_text || prev.link_text,
+        bg_color: generated.suggested_bg_color || prev.bg_color,
+        animation_type: generated.suggested_animation || prev.animation_type,
+      }));
+
+      toast.success("Banner content generated! Review and adjust as needed.");
+    } catch (error: any) {
+      console.error("AI generation error:", error);
+      toast.error(error.message || "Failed to generate banner content");
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -515,6 +564,45 @@ const AdminBanners = () => {
                 <p className="text-xs text-muted-foreground text-center">
                   This is how your banner will appear on the homepage
                 </p>
+              </div>
+
+              {/* AI Generation Section */}
+              <div className="space-y-3 p-4 border rounded-lg bg-gradient-to-r from-primary/5 to-accent/5">
+                <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide flex items-center gap-2">
+                  <Wand2 className="h-4 w-4 text-primary" />
+                  AI Banner Generator
+                </h3>
+                <div className="space-y-2">
+                  <Textarea
+                    value={aiPrompt}
+                    onChange={(e) => setAiPrompt(e.target.value)}
+                    placeholder="Describe the banner you want... e.g., 'Promote our new web development course with summer discount' or 'Announce free trial for first-time students'"
+                    className="min-h-[80px] resize-none"
+                    disabled={isGenerating}
+                  />
+                  <Button
+                    type="button"
+                    onClick={handleAIGenerate}
+                    disabled={isGenerating || !aiPrompt.trim()}
+                    className="w-full"
+                    variant="outline"
+                  >
+                    {isGenerating ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-4 w-4 mr-2" />
+                        Generate Banner Content
+                      </>
+                    )}
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    AI will generate title, subtitle, and suggest styling. You can edit everything after generation.
+                  </p>
+                </div>
               </div>
               
               <form onSubmit={handleSubmit} className="space-y-6">
