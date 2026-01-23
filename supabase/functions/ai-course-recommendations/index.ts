@@ -118,11 +118,13 @@ Only recommend from the available courses list. If no courses are available, ret
       );
     }
 
-    const aiResponse = await fetch("https://api.lovable.dev/v1/chat/completions", {
+    const aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${lovableApiKey}`,
+        "HTTP-Referer": "https://lovable.dev",
+        "X-Title": "NCTC Course Recommendations",
       },
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
