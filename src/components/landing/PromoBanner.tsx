@@ -69,7 +69,7 @@ const PromoBanner = () => {
 
   return (
     <div 
-      className="w-full bg-background"
+      className="w-full bg-background mt-10"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
