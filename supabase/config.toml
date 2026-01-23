@@ -47,3 +47,6 @@ verify_jwt = false
 
 [functions.ai-public-inquiry]
 verify_jwt = false
+
+[functions.ai-banner-generator]
+verify_jwt = false
