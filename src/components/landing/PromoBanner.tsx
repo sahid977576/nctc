@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNavigate } from "react-router-dom";
 
@@ -14,7 +14,6 @@ interface Banner {
 const PromoBanner = () => {
   const navigate = useNavigate();
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [isDismissed, setIsDismissed] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
 
   // Fetch active banners with images
@@ -64,13 +63,13 @@ const PromoBanner = () => {
     }
   };
 
-  if (banners.length === 0 || isDismissed) return null;
+  if (banners.length === 0) return null;
 
   const banner = banners[currentIndex];
 
   return (
     <div 
-      className="sticky top-16 z-40 bg-background border-b"
+      className="w-full bg-background"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -127,15 +126,6 @@ const PromoBanner = () => {
             ))}
           </div>
         )}
-
-        {/* Close button */}
-        <button
-          onClick={() => setIsDismissed(true)}
-          className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors"
-          aria-label="Dismiss banner"
-        >
-          <X className="h-4 w-4" />
-        </button>
       </div>
     </div>
   );
