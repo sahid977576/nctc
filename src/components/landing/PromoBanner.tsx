@@ -40,6 +40,8 @@ const PromoBanner = () => {
   const [isAnimating, setIsAnimating] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
   const [animationKey, setAnimationKey] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const [isReady, setIsReady] = useState(false);
 
   // Fetch custom banners
   const { data: customBanners = [] } = useQuery({
@@ -87,16 +89,24 @@ const PromoBanner = () => {
     ...discountedCourses.map((c) => ({ type: "course" as const, data: c })),
   ];
 
-  // Auto-rotate banners every 8 seconds
+  // Wait for content to be ready before showing
   useEffect(() => {
-    if (allBanners.length <= 1) return;
+    if (allBanners.length > 0) {
+      const timer = setTimeout(() => setIsReady(true), 500);
+      return () => clearTimeout(timer);
+    }
+  }, [allBanners.length]);
+
+  // Auto-rotate banners every 12 seconds (pauses on hover)
+  useEffect(() => {
+    if (allBanners.length <= 1 || isPaused) return;
 
     const interval = setInterval(() => {
       handleNext();
-    }, 8000);
+    }, 12000);
 
     return () => clearInterval(interval);
-  }, [allBanners.length, currentIndex]);
+  }, [allBanners.length, currentIndex, isPaused]);
 
   const handleNext = () => {
     if (isAnimating || allBanners.length === 0) return;
@@ -114,7 +124,7 @@ const PromoBanner = () => {
     setTimeout(() => setIsAnimating(false), 600);
   };
 
-  if (allBanners.length === 0 || isDismissed) return null;
+  if (allBanners.length === 0 || isDismissed || !isReady) return null;
 
   const currentBanner = allBanners[currentIndex];
   const isCustomBanner = currentBanner.type === "custom";
@@ -138,11 +148,15 @@ const PromoBanner = () => {
   const animClass = isCustomBanner ? getAnimationClass(banner.animation_type) : "animate-banner-slide";
 
   return (
-    <div className={cn(
-      "sticky top-16 z-40 text-primary-foreground py-3 overflow-hidden shadow-lg transition-all duration-300",
-      bgClass,
-      "bg-[length:200%_100%] animate-[shimmer_3s_ease-in-out_infinite]"
-    )}>
+    <div 
+      className={cn(
+        "sticky top-16 z-40 text-primary-foreground py-3 overflow-hidden shadow-lg transition-all duration-500",
+        bgClass,
+        "bg-[length:200%_100%] animate-[shimmer_5s_ease-in-out_infinite]"
+      )}
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+    >
       {/* Animated background particles */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         {[...Array(8)].map((_, i) => (
@@ -278,40 +292,39 @@ const PromoBanner = () => {
         </div>
       </div>
 
-      {/* Animation styles - slower, more professional transitions */}
+      {/* Animation styles - very slow, gentle transitions */}
       <style>{`
         @keyframes banner-slide {
-          from { opacity: 0; transform: translateX(30px); }
-          to { opacity: 1; transform: translateX(0); }
+          0% { opacity: 0; transform: translateX(15px); }
+          100% { opacity: 1; transform: translateX(0); }
         }
         @keyframes banner-fade {
-          from { opacity: 0; }
-          to { opacity: 1; }
+          0% { opacity: 0; }
+          100% { opacity: 1; }
         }
         @keyframes banner-zoom {
-          from { opacity: 0; transform: scale(0.9); }
-          to { opacity: 1; transform: scale(1); }
+          0% { opacity: 0; transform: scale(0.97); }
+          100% { opacity: 1; transform: scale(1); }
         }
         @keyframes banner-bounce {
-          0% { opacity: 0; transform: scale(0.5); }
-          60% { transform: scale(1.03); }
-          80% { transform: scale(0.97); }
+          0% { opacity: 0; transform: scale(0.9); }
+          70% { transform: scale(1.01); }
           100% { opacity: 1; transform: scale(1); }
         }
         @keyframes banner-flip {
-          from { opacity: 0; transform: perspective(400px) rotateY(60deg); }
-          to { opacity: 1; transform: perspective(400px) rotateY(0); }
+          0% { opacity: 0; transform: perspective(400px) rotateY(15deg); }
+          100% { opacity: 1; transform: perspective(400px) rotateY(0); }
         }
         @keyframes banner-rotate {
-          from { opacity: 0; transform: rotate(-5deg) scale(0.95); }
-          to { opacity: 1; transform: rotate(0) scale(1); }
+          0% { opacity: 0; transform: rotate(-2deg) scale(0.98); }
+          100% { opacity: 1; transform: rotate(0) scale(1); }
         }
-        .animate-banner-slide { animation: banner-slide 1.5s ease-out; }
-        .animate-banner-fade { animation: banner-fade 1.8s ease-out; }
-        .animate-banner-zoom { animation: banner-zoom 1.5s ease-out; }
-        .animate-banner-bounce { animation: banner-bounce 1.8s ease-out; }
-        .animate-banner-flip { animation: banner-flip 1.8s ease-out; }
-        .animate-banner-rotate { animation: banner-rotate 1.5s ease-out; }
+        .animate-banner-slide { animation: banner-slide 3s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .animate-banner-fade { animation: banner-fade 3.5s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .animate-banner-zoom { animation: banner-zoom 3s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .animate-banner-bounce { animation: banner-bounce 3.5s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .animate-banner-flip { animation: banner-flip 3.5s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .animate-banner-rotate { animation: banner-rotate 3s cubic-bezier(0.25, 0.1, 0.25, 1); }
       `}</style>
     </div>
   );
