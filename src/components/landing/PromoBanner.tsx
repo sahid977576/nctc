@@ -103,7 +103,7 @@ const PromoBanner = () => {
 
     const interval = setInterval(() => {
       handleNext();
-    }, 12000);
+    }, 20000);
 
     return () => clearInterval(interval);
   }, [allBanners.length, currentIndex, isPaused]);
@@ -319,12 +319,12 @@ const PromoBanner = () => {
           0% { opacity: 0; transform: rotate(-2deg) scale(0.98); }
           100% { opacity: 1; transform: rotate(0) scale(1); }
         }
-        .animate-banner-slide { animation: banner-slide 3s cubic-bezier(0.25, 0.1, 0.25, 1); }
-        .animate-banner-fade { animation: banner-fade 3.5s cubic-bezier(0.25, 0.1, 0.25, 1); }
-        .animate-banner-zoom { animation: banner-zoom 3s cubic-bezier(0.25, 0.1, 0.25, 1); }
-        .animate-banner-bounce { animation: banner-bounce 3.5s cubic-bezier(0.25, 0.1, 0.25, 1); }
-        .animate-banner-flip { animation: banner-flip 3.5s cubic-bezier(0.25, 0.1, 0.25, 1); }
-        .animate-banner-rotate { animation: banner-rotate 3s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .animate-banner-slide { animation: banner-slide 6s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .animate-banner-fade { animation: banner-fade 6s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .animate-banner-zoom { animation: banner-zoom 6s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .animate-banner-bounce { animation: banner-bounce 6s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .animate-banner-flip { animation: banner-flip 6s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .animate-banner-rotate { animation: banner-rotate 6s cubic-bezier(0.25, 0.1, 0.25, 1); }
       `}</style>
     </div>
   );
