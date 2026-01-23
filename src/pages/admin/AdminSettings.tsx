@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, Bell, Shield, Building, Loader2, Key, Phone, Clock } from "lucide-react";
+import { Settings, Bell, Shield, Building, Loader2, Key, Phone, Clock, Share2, Facebook, Twitter, Instagram, Linkedin } from "lucide-react";
 
 interface InstituteSettings {
   name: string;
@@ -19,6 +19,13 @@ interface InstituteSettings {
   address: string;
   workingDays: string;
   workingHours: string;
+}
+
+interface SocialMediaSettings {
+  facebook: string;
+  twitter: string;
+  instagram: string;
+  linkedin: string;
 }
 
 interface NotificationSettings {
@@ -57,6 +64,15 @@ const AdminSettings = () => {
   const [securitySettings, setSecuritySettings] = useState({
     twoFactorEnabled: false,
   });
+
+  const [socialMediaSettings, setSocialMediaSettings] = useState<SocialMediaSettings>({
+    facebook: "",
+    twitter: "",
+    instagram: "",
+    linkedin: "",
+  });
+
+  const [isSavingSocial, setIsSavingSocial] = useState(false);
 
   useEffect(() => {
     loadSettings();
@@ -113,6 +129,23 @@ const AdminSettings = () => {
 
       if (securityData && securityData.length > 0) {
         setSecuritySettings({ twoFactorEnabled: securityData[0].setting_value === "true" });
+      }
+
+      // Load social media settings
+      const { data: socialData } = await supabase
+        .from("payment_settings")
+        .select("setting_key, setting_value")
+        .in("setting_key", ["social_facebook", "social_twitter", "social_instagram", "social_linkedin"]);
+
+      if (socialData) {
+        const settings = { ...socialMediaSettings };
+        socialData.forEach((item) => {
+          if (item.setting_key === "social_facebook") settings.facebook = item.setting_value || "";
+          if (item.setting_key === "social_twitter") settings.twitter = item.setting_value || "";
+          if (item.setting_key === "social_instagram") settings.instagram = item.setting_value || "";
+          if (item.setting_key === "social_linkedin") settings.linkedin = item.setting_value || "";
+        });
+        setSocialMediaSettings(settings);
       }
     } catch (error) {
       console.error("Error loading settings:", error);
@@ -199,6 +232,31 @@ const AdminSettings = () => {
       });
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handleSaveSocialMedia = async () => {
+    setIsSavingSocial(true);
+    try {
+      await Promise.all([
+        saveSetting("social_facebook", socialMediaSettings.facebook),
+        saveSetting("social_twitter", socialMediaSettings.twitter),
+        saveSetting("social_instagram", socialMediaSettings.instagram),
+        saveSetting("social_linkedin", socialMediaSettings.linkedin),
+      ]);
+
+      toast({
+        title: "Social media links saved",
+        description: "Your social media links have been updated successfully.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error saving social media links",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsSavingSocial(false);
     }
   };
 
@@ -341,6 +399,70 @@ const AdminSettings = () => {
               <Button onClick={handleSaveInstitute} disabled={isSaving}>
                 {isSaving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                 Save Changes
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Share2 className="w-5 h-5" />
+                Social Media Links
+              </CardTitle>
+              <CardDescription>Configure your social media profile URLs</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Facebook className="w-4 h-4 text-blue-600" />
+                    Facebook URL
+                  </Label>
+                  <Input
+                    value={socialMediaSettings.facebook}
+                    onChange={(e) => setSocialMediaSettings({ ...socialMediaSettings, facebook: e.target.value })}
+                    placeholder="https://facebook.com/yourpage"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Twitter className="w-4 h-4 text-sky-500" />
+                    Twitter URL
+                  </Label>
+                  <Input
+                    value={socialMediaSettings.twitter}
+                    onChange={(e) => setSocialMediaSettings({ ...socialMediaSettings, twitter: e.target.value })}
+                    placeholder="https://twitter.com/yourhandle"
+                  />
+                </div>
+              </div>
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Instagram className="w-4 h-4 text-pink-600" />
+                    Instagram URL
+                  </Label>
+                  <Input
+                    value={socialMediaSettings.instagram}
+                    onChange={(e) => setSocialMediaSettings({ ...socialMediaSettings, instagram: e.target.value })}
+                    placeholder="https://instagram.com/yourhandle"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Linkedin className="w-4 h-4 text-blue-700" />
+                    LinkedIn URL
+                  </Label>
+                  <Input
+                    value={socialMediaSettings.linkedin}
+                    onChange={(e) => setSocialMediaSettings({ ...socialMediaSettings, linkedin: e.target.value })}
+                    placeholder="https://linkedin.com/company/yourcompany"
+                  />
+                </div>
+              </div>
+              <Button onClick={handleSaveSocialMedia} disabled={isSavingSocial}>
+                {isSavingSocial && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                Save Social Media Links
               </Button>
             </CardContent>
           </Card>
