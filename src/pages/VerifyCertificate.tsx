@@ -35,6 +35,22 @@ const VerifyCertificate = () => {
   const [searchResult, setSearchResult] = useState<CertificateResult | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [instituteEmail, setInstituteEmail] = useState("nctcon6@gmail.com");
+
+  // Fetch institute email from settings
+  useEffect(() => {
+    const fetchEmail = async () => {
+      const { data } = await supabase
+        .from("payment_settings")
+        .select("setting_value")
+        .eq("setting_key", "institute_email")
+        .maybeSingle();
+      if (data?.setting_value) {
+        setInstituteEmail(data.setting_value);
+      }
+    };
+    fetchEmail();
+  }, []);
 
   // Auto-search if cert param is present in URL
   useEffect(() => {
@@ -318,8 +334,8 @@ const VerifyCertificate = () => {
             </p>
             <p className="mt-2">
               If you need assistance, please contact{" "}
-              <a href="mailto:nctcon6@gmail.com" className="text-amber-600 hover:underline">
-                nctcon6@gmail.com
+              <a href={`mailto:${instituteEmail}`} className="text-amber-600 hover:underline">
+                {instituteEmail}
               </a>
             </p>
           </div>

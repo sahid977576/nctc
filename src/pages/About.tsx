@@ -1,11 +1,42 @@
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 import SEOHead from "@/components/SEOHead";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { GraduationCap, Users, Award, Target, BookOpen, Monitor } from "lucide-react";
+import { GraduationCap, Users, Award, Target, Monitor, MapPin, Calendar, Quote } from "lucide-react";
+import directorImage from "@/assets/director-sahid-aktar.jpg";
 
 const About = () => {
+  const [instituteAddress, setInstituteAddress] = useState("");
+  const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      // Fetch institute address
+      const { data: addressData } = await supabase
+        .from("payment_settings")
+        .select("setting_value")
+        .eq("setting_key", "institute_address")
+        .maybeSingle();
+      if (addressData?.setting_value) {
+        setInstituteAddress(addressData.setting_value);
+      }
+
+      // Fetch signature from default certificate template
+      const { data: templateData } = await supabase
+        .from("certificate_templates")
+        .select("signature_image_url")
+        .eq("is_default", true)
+        .maybeSingle();
+      if (templateData?.signature_image_url) {
+        setSignatureUrl(templateData.signature_image_url);
+      }
+    };
+    fetchData();
+  }, []);
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <SEOHead
@@ -29,6 +60,78 @@ const About = () => {
               We are committed to providing quality education and practical training to help 
               students succeed in the digital world.
             </p>
+          </div>
+        </section>
+
+        {/* Director Section */}
+        <section className="py-16 bg-gradient-to-r from-primary/5 via-background to-primary/5">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-10">
+              <Badge variant="secondary" className="mb-4">Leadership</Badge>
+              <h2 className="text-3xl font-bold">Meet Our Director</h2>
+            </div>
+            
+            <Card className="max-w-4xl mx-auto overflow-hidden border-primary/20 shadow-xl">
+              <CardContent className="p-0">
+                <div className="grid md:grid-cols-5 gap-0">
+                  {/* Director Photo */}
+                  <div className="md:col-span-2 relative">
+                    <img 
+                      src={directorImage} 
+                      alt="Sahid Aktar - Director of NCTC"
+                      className="w-full h-full object-cover min-h-[350px]"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent md:bg-gradient-to-r" />
+                  </div>
+                  
+                  {/* Director Info */}
+                  <div className="md:col-span-3 p-8 flex flex-col justify-center">
+                    <div className="mb-6">
+                      <h3 className="text-2xl font-bold text-foreground mb-1">Sahid Aktar</h3>
+                      <p className="text-primary font-semibold text-lg">Director & Administrator</p>
+                    </div>
+                    
+                    <div className="space-y-3 mb-6">
+                      <div className="flex items-center gap-3 text-muted-foreground">
+                        <Calendar className="w-4 h-4 text-primary" />
+                        <span>Date of Birth: 25th September, 2007</span>
+                      </div>
+                      {instituteAddress && (
+                        <div className="flex items-start gap-3 text-muted-foreground">
+                          <MapPin className="w-4 h-4 text-primary mt-1" />
+                          <span>{instituteAddress}</span>
+                        </div>
+                      )}
+                    </div>
+                    
+                    {/* Director's Message */}
+                    <div className="bg-muted/50 rounded-xl p-5 border border-primary/10">
+                      <div className="flex items-start gap-3">
+                        <Quote className="w-6 h-6 text-primary/50 rotate-180 flex-shrink-0" />
+                        <div>
+                          <p className="text-muted-foreground italic leading-relaxed">
+                            "Education is the most powerful weapon which you can use to change the world. 
+                            At NCTC, we believe in nurturing talent and empowering every student with 
+                            the skills they need to succeed in the ever-evolving digital landscape. 
+                            Our commitment is to provide quality education that transforms lives."
+                          </p>
+                          <div className="mt-4 flex items-center gap-4">
+                            {signatureUrl && (
+                              <img 
+                                src={signatureUrl} 
+                                alt="Director's Signature" 
+                                className="h-10 object-contain"
+                              />
+                            )}
+                            <span className="text-sm font-medium text-foreground">— Sahid Aktar</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </section>
 
