@@ -72,6 +72,7 @@ const navigationItems = {
     { icon: BookOpen, label: "My Courses", href: "/student/courses" },
     { icon: TrendingUp, label: "Progress", href: "/student/progress" },
     { icon: Brain, label: "AI Analytics", href: "/student/analytics" },
+    { icon: Brain, label: "Study Plan", href: "/student/study-plan" },
     { icon: ClipboardList, label: "Exams", href: "/student/exams" },
     { icon: BarChart3, label: "Results", href: "/student/results" },
     { icon: Video, label: "Live Classes", href: "/student/live-classes" },

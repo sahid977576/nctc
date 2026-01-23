@@ -42,6 +42,7 @@ import StudentLiveClasses from "./pages/student/StudentLiveClasses";
 import StudentAttendance from "./pages/student/StudentAttendance";
 import StudentMessages from "./pages/student/StudentMessages";
 import StudentAnalytics from "./pages/student/StudentAnalytics";
+import StudentStudyPlan from "./pages/student/StudentStudyPlan";
 // Teacher pages
 import TeacherDashboard from "./pages/teacher/TeacherDashboard";
 import TeacherCourses from "./pages/teacher/TeacherCourses";
@@ -121,6 +122,7 @@ const App = () => (
             <Route path="/student/attendance" element={<StudentAttendance />} />
             <Route path="/student/messages" element={<StudentMessages />} />
             <Route path="/student/analytics" element={<StudentAnalytics />} />
+            <Route path="/student/study-plan" element={<StudentStudyPlan />} />
             {/* Teacher Routes */}
             <Route path="/teacher" element={<TeacherDashboard />} />
             <Route path="/teacher/courses" element={<TeacherCourses />} />
