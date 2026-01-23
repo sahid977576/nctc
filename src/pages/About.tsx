@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { GraduationCap, Users, Award, Target, Monitor, MapPin, Calendar, Quote } from "lucide-react";
 import directorImage from "@/assets/director-sahid-aktar.jpg";
+import { PublicAIAssistant } from "@/components/public/PublicAIAssistant";
 
 interface Teacher {
   id: string;
@@ -359,6 +360,7 @@ const About = () => {
       </main>
 
       <Footer />
+      <PublicAIAssistant />
     </div>
   );
 };

@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { MapPin, Phone, Mail, Clock, Send } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { PublicAIAssistant } from "@/components/public/PublicAIAssistant";
 
 interface ContactInfo {
   name: string;
@@ -305,6 +306,7 @@ const Contact = () => {
       </main>
 
       <Footer />
+      <PublicAIAssistant />
     </div>
   );
 };

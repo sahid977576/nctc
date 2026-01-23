@@ -8,6 +8,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BookOpen, Clock, IndianRupee } from "lucide-react";
+import { PublicAIAssistant } from "@/components/public/PublicAIAssistant";
 
 interface Course {
   id: string;
@@ -175,6 +176,7 @@ const Courses = () => {
       </main>
 
       <Footer />
+      <PublicAIAssistant />
     </div>
   );
 };
