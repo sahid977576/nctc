@@ -14,7 +14,10 @@ import {
   Trophy,
   IndianRupee,
   Loader2,
-  Percent
+  Percent,
+  Brain,
+  Sparkles,
+  ArrowRight
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -434,6 +437,40 @@ const StudentDashboard = () => {
                     <span className="font-medium">Due Amount</span>
                     <span className="font-bold text-lg">₹0</span>
                   </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* AI Study Plan Quick Access Card */}
+            <Card className="lg:col-span-3 border-border/50 bg-gradient-to-r from-student-primary/5 via-student-accent/5 to-student-primary/5 overflow-hidden relative">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-student-primary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
+              <CardContent className="p-6 relative">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-student-primary to-student-accent flex items-center justify-center shadow-lg">
+                      <Brain className="w-7 h-7 text-primary-foreground" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-display font-bold text-lg">AI Personalized Study Plan</h3>
+                        <Badge className="bg-student-accent/20 text-student-accent border-student-accent/30">
+                          <Sparkles className="w-3 h-3 mr-1" />
+                          New
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Get a customized study schedule based on your performance, exams, and learning pace
+                      </p>
+                    </div>
+                  </div>
+                  <Button 
+                    variant="student" 
+                    onClick={() => navigate('/student/study-plan')}
+                    className="shrink-0"
+                  >
+                    View My Plan
+                    <ArrowRight className="w-4 h-4 ml-2" />
+                  </Button>
                 </div>
               </CardContent>
             </Card>
