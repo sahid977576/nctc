@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,6 +9,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { MapPin, Phone, Mail, Clock, Send } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+
+interface ContactInfo {
+  name: string;
+  email: string;
+  phone1: string;
+  phone2: string;
+  address: string;
+}
 
 const Contact = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -19,17 +28,62 @@ const Contact = () => {
     subject: "",
     message: "",
   });
+  const [contactInfo, setContactInfo] = useState<ContactInfo>({
+    name: "National Computer Training Centre",
+    email: "nctcon6@gmail.com",
+    phone1: "+91 7488315530",
+    phone2: "+91 3512224464",
+    address: "Main Road, City Center, Your City, State - 000000",
+  });
+
+  useEffect(() => {
+    const loadContactInfo = async () => {
+      try {
+        const { data } = await supabase
+          .from("payment_settings")
+          .select("setting_key, setting_value")
+          .in("setting_key", ["institute_name", "institute_email", "institute_phone", "institute_address"]);
+
+        if (data && data.length > 0) {
+          const newInfo = { ...contactInfo };
+          data.forEach((item) => {
+            if (item.setting_key === "institute_name" && item.setting_value) newInfo.name = item.setting_value;
+            if (item.setting_key === "institute_email" && item.setting_value) newInfo.email = item.setting_value;
+            if (item.setting_key === "institute_address" && item.setting_value) newInfo.address = item.setting_value;
+          });
+          setContactInfo(newInfo);
+        }
+      } catch (error) {
+        console.error("Error loading contact info:", error);
+      }
+    };
+
+    loadContactInfo();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     
-    // Simulate form submission
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    toast.success("Message sent successfully! We'll get back to you soon.");
-    setFormData({ name: "", email: "", phone: "", subject: "", message: "" });
-    setIsSubmitting(false);
+    try {
+      const { error } = await supabase.from("contact_submissions").insert({
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone || null,
+        subject: formData.subject,
+        message: formData.message,
+      });
+
+      if (error) throw error;
+
+      toast.success("Message sent successfully! We'll get back to you soon.");
+      setFormData({ name: "", email: "", phone: "", subject: "", message: "" });
+    } catch (error: any) {
+      toast.error("Failed to send message. Please try again.");
+      console.error("Contact form error:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -67,9 +121,8 @@ const Contact = () => {
                     <div>
                       <h3 className="font-semibold mb-1">Our Location</h3>
                       <p className="text-muted-foreground text-sm">
-                        National Computer Training Centre<br />
-                        Main Road, City Center<br />
-                        Your City, State - 000000
+                        {contactInfo.name}<br />
+                        {contactInfo.address}
                       </p>
                     </div>
                   </CardContent>
@@ -83,8 +136,12 @@ const Contact = () => {
                     <div>
                       <h3 className="font-semibold mb-1">Phone Number</h3>
                       <p className="text-muted-foreground text-sm">
-                        +91 98765 43210<br />
-                        +91 12345 67890
+                        <a href={`tel:${contactInfo.phone1.replace(/\s/g, '')}`} className="hover:text-primary transition-colors">
+                          {contactInfo.phone1}
+                        </a><br />
+                        <a href={`tel:${contactInfo.phone2.replace(/\s/g, '')}`} className="hover:text-primary transition-colors">
+                          {contactInfo.phone2}
+                        </a>
                       </p>
                     </div>
                   </CardContent>
@@ -98,8 +155,9 @@ const Contact = () => {
                     <div>
                       <h3 className="font-semibold mb-1">Email Address</h3>
                       <p className="text-muted-foreground text-sm">
-                        nctcon6@gmail.com<br />
-                        info@nctc.com
+                        <a href={`mailto:${contactInfo.email}`} className="hover:text-primary transition-colors">
+                          {contactInfo.email}
+                        </a>
                       </p>
                     </div>
                   </CardContent>
