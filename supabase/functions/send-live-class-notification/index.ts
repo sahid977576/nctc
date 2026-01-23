@@ -209,11 +209,9 @@ const handler = async (req: Request): Promise<Response> => {
                     ${liveClass.description ? `<p style="margin-top: 16px; color: #666; font-size: 14px; border-top: 1px solid #e0e0e0; padding-top: 16px;">${liveClass.description}</p>` : ''}
                   </div>
                   
-                  ${liveClass.meeting_url ? `
                   <div style="text-align: center; margin-bottom: 24px;">
-                    <a href="${liveClass.meeting_url}" style="display: inline-block; background: linear-gradient(135deg, #1e3a5f 0%, #2d5a87 100%); color: white; padding: 14px 32px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px;">Join Live Class</a>
+                    <a href="https://nctc.in.net/student/live-classes?join=${liveClassId}" style="display: inline-block; background: linear-gradient(135deg, #1e3a5f 0%, #2d5a87 100%); color: white; padding: 14px 32px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px;">Join Live Class</a>
                   </div>
-                  ` : ''}
                   
                   <p style="color: #666; font-size: 14px; text-align: center;">
                     Make sure to join on time for the best learning experience!
