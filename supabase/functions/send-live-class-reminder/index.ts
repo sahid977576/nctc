@@ -129,7 +129,7 @@ const handler = async (req: Request): Promise<Response> => {
       });
 
       // Generate direct join link
-      const appUrl = Deno.env.get("APP_URL") || "https://nctc.lovable.app";
+      const appUrl = "https://nctc.in.net";
       const directJoinLink = `${appUrl}/student/live-classes?join=${liveClass.id}`;
 
       // Send reminder emails (batch to avoid rate limits)
