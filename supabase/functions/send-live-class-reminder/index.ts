@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
+const BREVO_API_KEY = Deno.env.get("BREVO_API_KEY");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,6 +15,10 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
+    if (!BREVO_API_KEY) {
+      throw new Error("BREVO_API_KEY not configured");
+    }
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
@@ -57,7 +61,7 @@ const handler = async (req: Request): Promise<Response> => {
 
       // Get course info if exists
       let courseName = "General Session";
-      let studentEmails: string[] = [];
+      let studentEmails: { email: string; name: string }[] = [];
 
       if (liveClass.course_id) {
         const { data: course } = await supabase
@@ -79,12 +83,12 @@ const handler = async (req: Request): Promise<Response> => {
           const studentIds = enrollments.map(e => e.student_id);
           const { data: students } = await supabase
             .from("profiles")
-            .select("email")
+            .select("email, full_name")
             .in("id", studentIds);
 
           studentEmails = (students || [])
             .filter(s => s.email)
-            .map(s => s.email);
+            .map(s => ({ email: s.email, name: s.full_name || "Student" }));
         }
       } else {
         // Get all student emails for public classes
@@ -97,12 +101,12 @@ const handler = async (req: Request): Promise<Response> => {
           const userIds = studentRoles.map(r => r.user_id);
           const { data: students } = await supabase
             .from("profiles")
-            .select("email")
+            .select("email, full_name")
             .in("user_id", userIds);
 
           studentEmails = (students || [])
             .filter(s => s.email)
-            .map(s => s.email);
+            .map(s => ({ email: s.email, name: s.full_name || "Student" }));
         }
       }
 
@@ -133,18 +137,17 @@ const handler = async (req: Request): Promise<Response> => {
       for (let i = 0; i < studentEmails.length; i += batchSize) {
         const batch = studentEmails.slice(i, i + batchSize);
         
-        await fetch("https://api.resend.com/emails", {
+        await fetch("https://api.brevo.com/v3/smtp/email", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "Authorization": `Bearer ${RESEND_API_KEY}`,
+            "api-key": BREVO_API_KEY,
           },
           body: JSON.stringify({
-            from: "NCTC <onboarding@resend.dev>",
-            bcc: batch,
-            to: ["noreply@resend.dev"],
+            sender: { name: "NCTC", email: "noreply@nctc.in.net" },
+            to: batch.map(s => ({ email: s.email, name: s.name })),
             subject: `⏰ Starting in 15 min: ${liveClass.title}`,
-            html: `
+            htmlContent: `
               <!DOCTYPE html>
               <html>
               <head><meta charset="utf-8"></head>

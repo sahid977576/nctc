@@ -1,6 +1,4 @@
-import { Resend } from "https://esm.sh/resend@2.0.0";
-
-const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
+const BREVO_API_KEY = Deno.env.get("BREVO_API_KEY");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -20,6 +18,10 @@ Deno.serve(async (req) => {
   }
 
   try {
+    if (!BREVO_API_KEY) {
+      throw new Error("BREVO_API_KEY not configured");
+    }
+
     const { studentName, studentEmail, rollNumber, courseName }: StudentWelcomeRequest = await req.json();
 
     if (!studentName || !studentEmail || !rollNumber) {
@@ -30,13 +32,19 @@ Deno.serve(async (req) => {
     }
 
     // Get the origin from request headers
-    const origin = req.headers.get("origin") || "https://mzcucgeaigmwxeyxvwwm.lovableproject.com";
+    const origin = req.headers.get("origin") || "https://nctc.lovable.app";
 
-    const emailResponse = await resend.emails.send({
-      from: "NCTC Academy <onboarding@resend.dev>",
-      to: [studentEmail],
-      subject: "Welcome to NCTC Academy - Your Student Account",
-      html: `
+    const emailResponse = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "api-key": BREVO_API_KEY,
+      },
+      body: JSON.stringify({
+        sender: { name: "NCTC Academy", email: "noreply@nctc.in.net" },
+        to: [{ email: studentEmail, name: studentName }],
+        subject: "Welcome to NCTC Academy - Your Student Account",
+        htmlContent: `
         <!DOCTYPE html>
         <html>
         <head>
@@ -122,12 +130,18 @@ Deno.serve(async (req) => {
         </body>
         </html>
       `,
+      }),
     });
 
-    console.log("Student welcome email sent successfully:", emailResponse);
+    const data = await emailResponse.json();
+    console.log("Student welcome email sent successfully:", data);
+
+    if (!emailResponse.ok) {
+      throw new Error(data.message || "Failed to send email");
+    }
 
     return new Response(
-      JSON.stringify({ success: true, emailResponse }),
+      JSON.stringify({ success: true, emailResponse: data }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: any) {

@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
+const BREVO_API_KEY = Deno.env.get("BREVO_API_KEY");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -26,6 +26,10 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
+    if (!BREVO_API_KEY) {
+      throw new Error("BREVO_API_KEY not configured");
+    }
+
     const { 
       studentName, 
       studentEmail, 
@@ -42,17 +46,17 @@ const handler = async (req: Request): Promise<Response> => {
     const statusColor = passed ? '#22c55e' : '#ef4444';
     const statusText = passed ? 'PASSED' : 'NEEDS IMPROVEMENT';
 
-    const emailResponse = await fetch("https://api.resend.com/emails", {
+    const emailResponse = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${RESEND_API_KEY}`,
+        "api-key": BREVO_API_KEY,
       },
       body: JSON.stringify({
-        from: "NCTC <onboarding@resend.dev>",
-        to: [studentEmail],
+        sender: { name: "NCTC", email: "noreply@nctc.in.net" },
+        to: [{ email: studentEmail, name: studentName }],
         subject: `Exam Results: ${examTitle} - ${statusText}`,
-        html: `
+        htmlContent: `
         <!DOCTYPE html>
         <html>
         <head>
@@ -125,7 +129,11 @@ const handler = async (req: Request): Promise<Response> => {
     const data = await emailResponse.json();
     console.log("Exam result email sent:", data);
 
-    return new Response(JSON.stringify(data), {
+    if (!emailResponse.ok) {
+      throw new Error(data.message || "Failed to send email");
+    }
+
+    return new Response(JSON.stringify({ success: true, data }), {
       status: 200,
       headers: { "Content-Type": "application/json", ...corsHeaders },
     });

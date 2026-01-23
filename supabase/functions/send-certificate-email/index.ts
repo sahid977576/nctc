@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
+const BREVO_API_KEY = Deno.env.get("BREVO_API_KEY");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -25,6 +25,10 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
+    if (!BREVO_API_KEY) {
+      throw new Error("BREVO_API_KEY not configured");
+    }
+
     const { 
       studentName, 
       studentEmail, 
@@ -45,17 +49,17 @@ const handler = async (req: Request): Promise<Response> => {
     const gradeInfo = grade ? `Grade: ${grade}` : '';
     const scoreInfo = finalScore ? `Final Score: ${finalScore.toFixed(1)}%` : '';
 
-    const emailResponse = await fetch("https://api.resend.com/emails", {
+    const emailResponse = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${RESEND_API_KEY}`,
+        "api-key": BREVO_API_KEY,
       },
       body: JSON.stringify({
-        from: "NCTC <onboarding@resend.dev>",
-        to: [studentEmail],
+        sender: { name: "NCTC", email: "noreply@nctc.in.net" },
+        to: [{ email: studentEmail, name: studentName }],
         subject: `🎓 Congratulations! Your Certificate for ${courseName} is Ready`,
-        html: `
+        htmlContent: `
           <!DOCTYPE html>
           <html>
           <head>
@@ -109,10 +113,13 @@ const handler = async (req: Request): Promise<Response> => {
     });
 
     const emailData = await emailResponse.json();
-
     console.log("Certificate email sent successfully:", emailData);
 
-    return new Response(JSON.stringify(emailData), {
+    if (!emailResponse.ok) {
+      throw new Error(emailData.message || "Failed to send email");
+    }
+
+    return new Response(JSON.stringify({ success: true, data: emailData }), {
       status: 200,
       headers: { "Content-Type": "application/json", ...corsHeaders },
     });
