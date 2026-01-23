@@ -52,7 +52,10 @@ Deno.serve(async (req) => {
     const coursesInfo = coursesResult.data?.map((c: any) => ({
       name: c.title,
       description: c.description,
-      price: c.offer_price || c.price,
+      originalPrice: c.price,
+      offerPrice: c.offer_price,
+      hasOffer: c.offer_price !== null && c.offer_price < c.price,
+      isFree: c.offer_price === 0,
       duration: `${c.duration_months} months`
     })) || [];
 
@@ -99,7 +102,18 @@ ${settings.institute_name || "National Computer Training Centre"} is a premier c
 
 ## Available Courses
 ${coursesInfo.length > 0 
-  ? coursesInfo.map((c: any) => `- **${c.name}**: ${c.description || 'Professional training course'}. Duration: ${c.duration}. Fee: ₹${c.price}`).join('\n')
+  ? coursesInfo.map((c: any) => {
+      let priceInfo = '';
+      if (c.isFree) {
+        priceInfo = '**FREE** (Original: ₹' + c.originalPrice + ')';
+      } else if (c.hasOffer) {
+        const discount = Math.round(((c.originalPrice - c.offerPrice) / c.originalPrice) * 100);
+        priceInfo = '**₹' + c.offerPrice + '** (Was ₹' + c.originalPrice + ' - ' + discount + '% OFF!)';
+      } else {
+        priceInfo = '₹' + c.originalPrice;
+      }
+      return `- **${c.name}**: ${c.description || 'Professional training course'}. Duration: ${c.duration}. Fee: ${priceInfo}`;
+    }).join('\n')
   : "Contact us to learn about our available courses"}
 
 ${faqContent}
