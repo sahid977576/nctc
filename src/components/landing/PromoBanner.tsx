@@ -16,6 +16,7 @@ interface Banner {
   animation_type: string;
   animation_duration_ms: number;
   rotation_interval_ms: number;
+  image_url: string | null;
 }
 
 const BG_CLASSES: Record<string, string> = {
@@ -42,7 +43,7 @@ const PromoBanner = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("banners")
-        .select("id, title, subtitle, link_url, link_text, bg_color, animation_type, animation_duration_ms, rotation_interval_ms")
+        .select("id, title, subtitle, link_url, link_text, bg_color, animation_type, animation_duration_ms, rotation_interval_ms, image_url")
         .eq("is_active", true)
         .order("display_order", { ascending: true });
       if (error) throw error;
@@ -159,6 +160,14 @@ const PromoBanner = () => {
               animationDuration: `${animationDuration}ms`,
             }}
           >
+            {/* Banner Image/Logo */}
+            {banner.image_url && (
+              <img 
+                src={banner.image_url} 
+                alt="" 
+                className="h-8 w-auto object-contain flex-shrink-0"
+              />
+            )}
             <div className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 animate-pulse" />
               <span className="font-bold text-lg">{banner.title}</span>

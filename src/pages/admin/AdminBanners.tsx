@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff, Settings, Clock, Zap } from "lucide-react";
+import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff, Settings, Clock, Zap, Upload, X, Image as ImageIcon } from "lucide-react";
 
 interface Banner {
   id: string;
@@ -26,6 +26,7 @@ interface Banner {
   rotation_interval_ms: number;
   is_active: boolean;
   display_order: number;
+  image_url: string | null;
 }
 
 const ANIMATION_TYPES = [
@@ -51,6 +52,8 @@ const AdminBanners = () => {
   const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [formData, setFormData] = useState({
     title: "",
     subtitle: "",
@@ -61,6 +64,7 @@ const AdminBanners = () => {
     animation_duration_ms: 1000,
     rotation_interval_ms: 4000,
     is_active: true,
+    image_url: "" as string | null,
   });
 
   const { data: banners = [], isLoading } = useQuery({
@@ -95,6 +99,7 @@ const AdminBanners = () => {
           rotation_interval_ms: banner.rotation_interval_ms,
           is_active: banner.is_active,
           display_order: banners.length,
+          image_url: banner.image_url,
         }]);
         if (error) throw error;
       }
@@ -147,9 +152,58 @@ const AdminBanners = () => {
       animation_duration_ms: 1000,
       rotation_interval_ms: 4000,
       is_active: true,
+      image_url: null,
     });
     setEditingBanner(null);
     setIsDialogOpen(false);
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast.error("Please select an image file");
+      return;
+    }
+
+    // Validate file size (max 2MB)
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("Image must be less than 2MB");
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `banner-${Date.now()}.${fileExt}`;
+      const filePath = `banners/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('certificate-assets')
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from('certificate-assets')
+        .getPublicUrl(filePath);
+
+      setFormData({ ...formData, image_url: urlData.publicUrl });
+      toast.success("Image uploaded successfully!");
+    } catch (error: any) {
+      toast.error("Failed to upload image: " + error.message);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const removeImage = () => {
+    setFormData({ ...formData, image_url: null });
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   const handleEdit = (banner: Banner) => {
@@ -164,6 +218,7 @@ const AdminBanners = () => {
       animation_duration_ms: banner.animation_duration_ms || 1000,
       rotation_interval_ms: banner.rotation_interval_ms || 4000,
       is_active: banner.is_active,
+      image_url: banner.image_url || null,
     });
     setIsDialogOpen(true);
   };
@@ -238,6 +293,62 @@ const AdminBanners = () => {
                       />
                     </div>
                   </div>
+                </div>
+
+                {/* Image Upload */}
+                <div className="space-y-4">
+                  <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide flex items-center gap-2">
+                    <ImageIcon className="h-4 w-4" />
+                    Banner Image/Logo (Optional)
+                  </h3>
+                  
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleImageUpload}
+                    accept="image/*"
+                    className="hidden"
+                  />
+                  
+                  {formData.image_url ? (
+                    <div className="relative group">
+                      <img 
+                        src={formData.image_url} 
+                        alt="Banner preview" 
+                        className="w-full h-32 object-contain rounded-lg border bg-muted/30"
+                      />
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="icon"
+                        className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={removeImage}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full h-24 border-dashed flex flex-col gap-2"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isUploading}
+                    >
+                      {isUploading ? (
+                        <>
+                          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
+                          <span className="text-sm">Uploading...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="h-6 w-6 text-muted-foreground" />
+                          <span className="text-sm text-muted-foreground">Click to upload image or logo</span>
+                          <span className="text-xs text-muted-foreground">Max 2MB • PNG, JPG, WebP</span>
+                        </>
+                      )}
+                    </Button>
+                  )}
                 </div>
 
                 {/* Appearance */}
@@ -387,6 +498,20 @@ const AdminBanners = () => {
                 <CardContent className="p-4">
                   <div className="flex items-center gap-4">
                     <GripVertical className="h-5 w-5 text-muted-foreground cursor-grab" />
+                    
+                    {/* Image thumbnail */}
+                    {banner.image_url ? (
+                      <img 
+                        src={banner.image_url} 
+                        alt="" 
+                        className="h-12 w-12 object-contain rounded border bg-muted/30 flex-shrink-0"
+                      />
+                    ) : (
+                      <div className="h-12 w-12 rounded border bg-muted/30 flex items-center justify-center flex-shrink-0">
+                        <ImageIcon className="h-5 w-5 text-muted-foreground" />
+                      </div>
+                    )}
+                    
                     <div className="flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-semibold">{banner.title}</h3>
