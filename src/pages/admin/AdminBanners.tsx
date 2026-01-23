@@ -4,14 +4,15 @@ import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff } from "lucide-react";
+import { Plus, Pencil, Trash2, GripVertical, Eye, EyeOff, Settings, Clock, Zap } from "lucide-react";
 
 interface Banner {
   id: string;
@@ -21,6 +22,8 @@ interface Banner {
   link_text: string | null;
   bg_color: string;
   animation_type: string;
+  animation_duration_ms: number;
+  rotation_interval_ms: number;
   is_active: boolean;
   display_order: number;
 }
@@ -55,6 +58,8 @@ const AdminBanners = () => {
     link_text: "Learn More",
     bg_color: "primary",
     animation_type: "slide",
+    animation_duration_ms: 1000,
+    rotation_interval_ms: 4000,
     is_active: true,
   });
 
@@ -86,6 +91,8 @@ const AdminBanners = () => {
           link_text: banner.link_text,
           bg_color: banner.bg_color,
           animation_type: banner.animation_type,
+          animation_duration_ms: banner.animation_duration_ms,
+          rotation_interval_ms: banner.rotation_interval_ms,
           is_active: banner.is_active,
           display_order: banners.length,
         }]);
@@ -94,6 +101,7 @@ const AdminBanners = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-banners"] });
+      queryClient.invalidateQueries({ queryKey: ["public-banners"] });
       toast.success(editingBanner ? "Banner updated!" : "Banner created!");
       resetForm();
     },
@@ -109,6 +117,7 @@ const AdminBanners = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-banners"] });
+      queryClient.invalidateQueries({ queryKey: ["public-banners"] });
       toast.success("Banner deleted!");
     },
   });
@@ -123,6 +132,7 @@ const AdminBanners = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-banners"] });
+      queryClient.invalidateQueries({ queryKey: ["public-banners"] });
     },
   });
 
@@ -134,6 +144,8 @@ const AdminBanners = () => {
       link_text: "Learn More",
       bg_color: "primary",
       animation_type: "slide",
+      animation_duration_ms: 1000,
+      rotation_interval_ms: 4000,
       is_active: true,
     });
     setEditingBanner(null);
@@ -149,6 +161,8 @@ const AdminBanners = () => {
       link_text: banner.link_text || "Learn More",
       bg_color: banner.bg_color,
       animation_type: banner.animation_type,
+      animation_duration_ms: banner.animation_duration_ms || 1000,
+      rotation_interval_ms: banner.rotation_interval_ms || 4000,
       is_active: banner.is_active,
     });
     setIsDialogOpen(true);
@@ -169,7 +183,7 @@ const AdminBanners = () => {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold">Promotional Banners</h1>
-            <p className="text-muted-foreground">Manage homepage banners with custom animations</p>
+            <p className="text-muted-foreground">Manage homepage banners with custom animations and timing</p>
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -178,87 +192,158 @@ const AdminBanners = () => {
                 Add Banner
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-lg">
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>{editingBanner ? "Edit Banner" : "Create New Banner"}</DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="title">Title *</Label>
-                  <Input
-                    id="title"
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    placeholder="e.g., Special Offer - 50% Off!"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="subtitle">Subtitle</Label>
-                  <Input
-                    id="subtitle"
-                    value={formData.subtitle}
-                    onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
-                    placeholder="e.g., Limited time only"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
+              <form onSubmit={handleSubmit} className="space-y-6">
+                {/* Basic Info */}
+                <div className="space-y-4">
+                  <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Content</h3>
                   <div className="space-y-2">
-                    <Label htmlFor="link_url">Link URL</Label>
+                    <Label htmlFor="title">Title *</Label>
                     <Input
-                      id="link_url"
-                      value={formData.link_url}
-                      onChange={(e) => setFormData({ ...formData, link_url: e.target.value })}
-                      placeholder="/courses"
+                      id="title"
+                      value={formData.title}
+                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                      placeholder="e.g., Special Offer - 50% Off!"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="link_text">Button Text</Label>
+                    <Label htmlFor="subtitle">Subtitle</Label>
                     <Input
-                      id="link_text"
-                      value={formData.link_text}
-                      onChange={(e) => setFormData({ ...formData, link_text: e.target.value })}
-                      placeholder="Learn More"
+                      id="subtitle"
+                      value={formData.subtitle}
+                      onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
+                      placeholder="e.g., Limited time only"
                     />
                   </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Background Style</Label>
-                    <Select
-                      value={formData.bg_color}
-                      onValueChange={(value) => setFormData({ ...formData, bg_color: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {BG_COLORS.map((color) => (
-                          <SelectItem key={color.value} value={color.value}>
-                            {color.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Animation Type</Label>
-                    <Select
-                      value={formData.animation_type}
-                      onValueChange={(value) => setFormData({ ...formData, animation_type: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {ANIMATION_TYPES.map((anim) => (
-                          <SelectItem key={anim.value} value={anim.value}>
-                            {anim.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="link_url">Link URL</Label>
+                      <Input
+                        id="link_url"
+                        value={formData.link_url}
+                        onChange={(e) => setFormData({ ...formData, link_url: e.target.value })}
+                        placeholder="/courses"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="link_text">Button Text</Label>
+                      <Input
+                        id="link_text"
+                        value={formData.link_text}
+                        onChange={(e) => setFormData({ ...formData, link_text: e.target.value })}
+                        placeholder="Learn More"
+                      />
+                    </div>
                   </div>
                 </div>
+
+                {/* Appearance */}
+                <div className="space-y-4">
+                  <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Appearance</h3>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Background Style</Label>
+                      <Select
+                        value={formData.bg_color}
+                        onValueChange={(value) => setFormData({ ...formData, bg_color: value })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {BG_COLORS.map((color) => (
+                            <SelectItem key={color.value} value={color.value}>
+                              {color.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Animation Type</Label>
+                      <Select
+                        value={formData.animation_type}
+                        onValueChange={(value) => setFormData({ ...formData, animation_type: value })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {ANIMATION_TYPES.map((anim) => (
+                            <SelectItem key={anim.value} value={anim.value}>
+                              <div>
+                                <span>{anim.label}</span>
+                                <span className="text-xs text-muted-foreground ml-2">- {anim.description}</span>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Timing Controls */}
+                <div className="space-y-4">
+                  <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide flex items-center gap-2">
+                    <Settings className="h-4 w-4" />
+                    Animation & Timing
+                  </h3>
+                  
+                  <div className="space-y-4 p-4 bg-muted/30 rounded-lg">
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <Label className="flex items-center gap-2">
+                          <Zap className="h-4 w-4 text-accent" />
+                          Animation Speed
+                        </Label>
+                        <span className="text-sm font-mono bg-background px-2 py-1 rounded">
+                          {formData.animation_duration_ms}ms
+                        </span>
+                      </div>
+                      <Slider
+                        value={[formData.animation_duration_ms]}
+                        onValueChange={([value]) => setFormData({ ...formData, animation_duration_ms: value })}
+                        min={200}
+                        max={3000}
+                        step={100}
+                        className="w-full"
+                      />
+                      <div className="flex justify-between text-xs text-muted-foreground">
+                        <span>Fast (200ms)</span>
+                        <span>Slow (3000ms)</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <Label className="flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-accent" />
+                          Display Duration (before next banner)
+                        </Label>
+                        <span className="text-sm font-mono bg-background px-2 py-1 rounded">
+                          {(formData.rotation_interval_ms / 1000).toFixed(1)}s
+                        </span>
+                      </div>
+                      <Slider
+                        value={[formData.rotation_interval_ms]}
+                        onValueChange={([value]) => setFormData({ ...formData, rotation_interval_ms: value })}
+                        min={2000}
+                        max={30000}
+                        step={500}
+                        className="w-full"
+                      />
+                      <div className="flex justify-between text-xs text-muted-foreground">
+                        <span>Quick (2s)</span>
+                        <span>Long (30s)</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <div className="flex items-center space-x-2">
                   <Switch
                     id="is_active"
@@ -267,6 +352,7 @@ const AdminBanners = () => {
                   />
                   <Label htmlFor="is_active">Active</Label>
                 </div>
+
                 <div className="flex justify-end gap-2 pt-4">
                   <Button type="button" variant="outline" onClick={resetForm}>
                     Cancel
@@ -302,7 +388,7 @@ const AdminBanners = () => {
                   <div className="flex items-center gap-4">
                     <GripVertical className="h-5 w-5 text-muted-foreground cursor-grab" />
                     <div className="flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-semibold">{banner.title}</h3>
                         <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground">
                           {ANIMATION_TYPES.find((a) => a.value === banner.animation_type)?.label}
@@ -314,6 +400,16 @@ const AdminBanners = () => {
                       {banner.subtitle && (
                         <p className="text-sm text-muted-foreground">{banner.subtitle}</p>
                       )}
+                      <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          <Zap className="h-3 w-3" />
+                          {banner.animation_duration_ms || 1000}ms animation
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {((banner.rotation_interval_ms || 4000) / 1000).toFixed(1)}s display
+                        </span>
+                      </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <Button

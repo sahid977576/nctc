@@ -24,6 +24,20 @@ const Noticeboard = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isPaused, setIsPaused] = useState(false);
 
+  // Fetch scroll speed from settings
+  const { data: scrollSpeed = 4 } = useQuery({
+    queryKey: ["noticeboard-scroll-speed"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("payment_settings")
+        .select("setting_value")
+        .eq("setting_key", "noticeboard_scroll_speed")
+        .single();
+      if (error) return 4;
+      return parseInt(data?.setting_value || "4", 10);
+    },
+  });
+
   const { data: notices = [] } = useQuery({
     queryKey: ["public-noticeboard"],
     queryFn: async () => {
@@ -37,7 +51,7 @@ const Noticeboard = () => {
       if (error) throw error;
       return data as Notice[];
     },
-    refetchInterval: 30000, // Refresh every 30 seconds for live updates
+    refetchInterval: 30000,
   });
 
   // Subscribe to realtime changes
@@ -58,8 +72,7 @@ const Noticeboard = () => {
     };
   }, []);
 
-  if (notices.length === 0) return null;
-
+  // Always show the noticeboard section
   return (
     <section className="py-8 bg-gradient-to-br from-secondary via-muted to-secondary relative overflow-hidden">
       {/* Background pattern */}
@@ -85,80 +98,92 @@ const Noticeboard = () => {
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
         >
-          {/* Gradient overlays for smooth scroll effect */}
-          <div className="absolute top-0 left-0 right-0 h-12 bg-gradient-to-b from-card/90 to-transparent z-10 pointer-events-none" />
-          <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-card/90 to-transparent z-10 pointer-events-none" />
+          {notices.length === 0 ? (
+            // Empty state
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground">
+              <Bell className="h-12 w-12 mb-4 opacity-40" />
+              <p className="text-lg font-medium">No Notices</p>
+              <p className="text-sm">Check back later for updates</p>
+            </div>
+          ) : (
+            <>
+              {/* Gradient overlays for smooth scroll effect */}
+              <div className="absolute top-0 left-0 right-0 h-12 bg-gradient-to-b from-card/90 to-transparent z-10 pointer-events-none" />
+              <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-card/90 to-transparent z-10 pointer-events-none" />
 
-          {/* Scrolling container */}
-          <div 
-            className={cn(
-              "absolute inset-0 py-8 overflow-hidden",
-              !isPaused && "animate-notice-scroll"
-            )}
-            style={{
-              animationDuration: `${notices.length * 4}s`,
-            }}
-          >
-            <div className="space-y-4 px-6">
-              {/* Duplicate notices for seamless loop */}
-              {[...notices, ...notices].map((notice, index) => {
-                const Icon = NOTICE_ICONS[notice.notice_type] || Info;
-                const isLive = notice.notice_type === "live_class_live";
-                const isImportant = notice.notice_type === "important";
-                const isScheduled = notice.notice_type === "live_class_scheduled";
+              {/* Scrolling container */}
+              <div 
+                className={cn(
+                  "absolute inset-0 py-8 overflow-hidden",
+                  !isPaused && "animate-notice-scroll"
+                )}
+                style={{
+                  animationDuration: `${notices.length * scrollSpeed}s`,
+                }}
+              >
+                <div className="space-y-4 px-6">
+                  {/* Duplicate notices for seamless loop */}
+                  {[...notices, ...notices].map((notice, index) => {
+                    const Icon = NOTICE_ICONS[notice.notice_type] || Info;
+                    const isLive = notice.notice_type === "live_class_live";
+                    const isImportant = notice.notice_type === "important";
+                    const isScheduled = notice.notice_type === "live_class_scheduled";
 
-                return (
-                  <div
-                    key={`${notice.id}-${index}`}
-                    className={cn(
-                      "group flex items-start gap-4 p-4 rounded-lg transition-all duration-500",
-                      "bg-muted/30 hover:bg-muted/50 border border-transparent hover:border-accent/30",
-                      "transform hover:scale-[1.02] hover:translate-x-2",
-                      isLive && "bg-destructive/10 border-destructive/30 animate-pulse",
-                      isImportant && "bg-warning/10 border-warning/30"
-                    )}
-                  >
-                    <div className={cn(
-                      "flex-shrink-0 p-2 rounded-lg transition-all duration-300",
-                      "bg-secondary group-hover:bg-accent/20",
-                      isLive && "bg-destructive/30 animate-bounce",
-                      isScheduled && "bg-primary/20",
-                      isImportant && "bg-warning/20"
-                    )}>
-                      <Icon className={cn(
-                        "h-5 w-5",
-                        isLive ? "text-destructive" : isImportant ? "text-warning" : isScheduled ? "text-primary" : "text-accent"
-                      )} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className={cn(
-                        "text-foreground/90 text-sm leading-relaxed",
-                        "transform transition-all duration-500 group-hover:text-foreground",
-                        isLive && "text-foreground font-medium"
-                      )}>
-                        {notice.content}
-                      </p>
-                    </div>
-                    {isLive && (
-                      <div className="flex-shrink-0">
-                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-destructive text-destructive-foreground text-xs font-bold rounded-full animate-pulse">
-                          <span className="w-2 h-2 bg-destructive-foreground rounded-full animate-ping" />
-                          LIVE
-                        </span>
+                    return (
+                      <div
+                        key={`${notice.id}-${index}`}
+                        className={cn(
+                          "group flex items-start gap-4 p-4 rounded-lg transition-all duration-500",
+                          "bg-muted/30 hover:bg-muted/50 border border-transparent hover:border-accent/30",
+                          "transform hover:scale-[1.02] hover:translate-x-2",
+                          isLive && "bg-destructive/10 border-destructive/30 animate-pulse",
+                          isImportant && "bg-warning/10 border-warning/30"
+                        )}
+                      >
+                        <div className={cn(
+                          "flex-shrink-0 p-2 rounded-lg transition-all duration-300",
+                          "bg-secondary group-hover:bg-accent/20",
+                          isLive && "bg-destructive/30 animate-bounce",
+                          isScheduled && "bg-primary/20",
+                          isImportant && "bg-warning/20"
+                        )}>
+                          <Icon className={cn(
+                            "h-5 w-5",
+                            isLive ? "text-destructive" : isImportant ? "text-warning" : isScheduled ? "text-primary" : "text-accent"
+                          )} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div 
+                            className={cn(
+                              "text-foreground/90 text-sm leading-relaxed prose prose-sm max-w-none",
+                              "transform transition-all duration-500 group-hover:text-foreground",
+                              isLive && "text-foreground font-medium"
+                            )}
+                            dangerouslySetInnerHTML={{ __html: notice.content }}
+                          />
+                        </div>
+                        {isLive && (
+                          <div className="flex-shrink-0">
+                            <span className="inline-flex items-center gap-1 px-2 py-1 bg-destructive text-destructive-foreground text-xs font-bold rounded-full animate-pulse">
+                              <span className="w-2 h-2 bg-destructive-foreground rounded-full animate-ping" />
+                              LIVE
+                            </span>
+                          </div>
+                        )}
+                        <ChevronUp className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity transform -translate-y-1 group-hover:translate-y-0" />
                       </div>
-                    )}
-                    <ChevronUp className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity transform -translate-y-1 group-hover:translate-y-0" />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+                    );
+                  })}
+                </div>
+              </div>
 
-          {/* Pause indicator */}
-          {isPaused && (
-            <div className="absolute bottom-4 right-4 z-20 px-3 py-1 bg-accent/80 text-accent-foreground text-xs rounded-full">
-              Paused - Hover to read
-            </div>
+              {/* Pause indicator */}
+              {isPaused && (
+                <div className="absolute bottom-4 right-4 z-20 px-3 py-1 bg-accent/80 text-accent-foreground text-xs rounded-full">
+                  Paused - Hover to read
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
