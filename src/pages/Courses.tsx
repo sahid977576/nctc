@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
+import SEOHead from "@/components/SEOHead";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,6 +49,12 @@ const Courses = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <SEOHead
+        title="Computer Courses - NCTC | DCA, ADCA, Tally, Web Design & More"
+        description="Explore professional computer courses at NCTC. DCA, ADCA, Tally Prime, Web Design, Full Stack Development with certification. Affordable fees, expert trainers."
+        keywords="computer courses, DCA course, ADCA course, Tally course, web design course, full stack development, computer training, IT courses near me, NCTC courses"
+        canonicalPath="/courses"
+      />
       <Navbar />
       
       <main className="flex-1 container mx-auto px-4 py-12">

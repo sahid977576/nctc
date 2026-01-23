@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
+import SEOHead from "@/components/SEOHead";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -120,6 +121,12 @@ const Contact = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <SEOHead
+        title="Contact Us - NCTC | National Computer Training Centre"
+        description="Contact NCTC for admissions, course inquiries, and support. Call +91 7488315530 or email nctcon6@gmail.com. Visit us at our training center."
+        keywords="contact NCTC, computer training admission, NCTC phone number, NCTC address, computer course inquiry, NCTC email"
+        canonicalPath="/contact"
+      />
       <Navbar />
       
       <main className="flex-1">
