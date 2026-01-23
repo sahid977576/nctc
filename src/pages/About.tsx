@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { GraduationCap, Users, Award, Target, Monitor, MapPin, Calendar, Quote } from "lucide-react";
 import directorImage from "@/assets/director-sahid-aktar.jpg";
-import { PublicAIAssistant } from "@/components/public/PublicAIAssistant";
+import { PublicAIAssistant, PublicAIAssistantRef } from "@/components/public/PublicAIAssistant";
 
 interface Teacher {
   id: string;
@@ -20,9 +20,14 @@ interface Teacher {
 }
 
 const About = () => {
+  const aiAssistantRef = useRef<PublicAIAssistantRef>(null);
   const [instituteAddress, setInstituteAddress] = useState("");
   const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
+
+  const handleOpenChat = () => {
+    aiAssistantRef.current?.openChat();
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -115,7 +120,7 @@ const About = () => {
         canonicalPath="/about"
         jsonLd={aboutJsonLd}
       />
-      <Navbar />
+      <Navbar onOpenChat={handleOpenChat} />
       
       <main className="flex-1">
         {/* Hero Section */}
@@ -360,7 +365,7 @@ const About = () => {
       </main>
 
       <Footer />
-      <PublicAIAssistant />
+      <PublicAIAssistant ref={aiAssistantRef} />
     </div>
   );
 };

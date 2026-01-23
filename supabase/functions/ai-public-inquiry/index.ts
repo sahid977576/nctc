@@ -56,6 +56,36 @@ Deno.serve(async (req) => {
       duration: `${c.duration_months} months`
     })) || [];
 
+    // FAQ content for reference
+    const faqContent = `
+## Frequently Asked Questions (FAQ)
+These are common questions. You can refer users to our Contact page FAQ section at /contact#faq for more details.
+
+1. **What courses does NCTC offer?**
+   NCTC offers Basic Computer, DCA, ADCA, Tally, Programming Languages, Web Development, and more.
+
+2. **How can I enroll in a course?**
+   Visit the center in person, call us, or register online by clicking 'Join Now' on the homepage.
+
+3. **What are the course fees?**
+   Fees vary by program. Check individual course pages or contact us for current pricing.
+
+4. **Do you provide certificates?**
+   Yes, government-recognized certificates are provided upon successful completion.
+
+5. **What is the batch timing?**
+   We offer flexible timings: morning, afternoon, and evening batches.
+
+6. **Do you provide placement assistance?**
+   Yes, we have tie-ups with companies and conduct placement drives.
+
+7. **Can I verify my certificate online?**
+   Yes, visit our Verify page (/verify) and enter your certificate number.
+
+8. **Is there any demo class available?**
+   Yes, free demo classes are available. Contact us to schedule one.
+`;
+
     const systemPrompt = `You are the official AI assistant for National Computer Training Centre (NCTC). You help visitors and prospective students learn about NCTC's courses, admissions, and services.
 
 ## About NCTC
@@ -72,6 +102,8 @@ ${coursesInfo.length > 0
   ? coursesInfo.map((c: any) => `- **${c.name}**: ${c.description || 'Professional training course'}. Duration: ${c.duration}. Fee: ₹${c.price}`).join('\n')
   : "Contact us to learn about our available courses"}
 
+${faqContent}
+
 ## Key Features
 - Government recognized certifications
 - Experienced faculty members
@@ -86,6 +118,7 @@ ${coursesInfo.length > 0
 - Guide users to contact the institute for detailed inquiries or enrollment
 - Recommend appropriate courses based on user interests
 - Provide accurate information about fees, durations, and what students will learn
+- When answering FAQ-related questions, mention that users can find more FAQs at the Contact page (/contact#faq)
 - If you don't know something specific, encourage the visitor to contact NCTC directly
 
 Keep responses concise but informative. Use bullet points for lists. Always maintain a professional and welcoming tone.`;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/landing/Navbar";
 import HeroSection from "@/components/landing/HeroSection";
@@ -6,7 +6,7 @@ import CoursesSection from "@/components/landing/CoursesSection";
 import FeaturesSection from "@/components/landing/FeaturesSection";
 import CTASection from "@/components/landing/CTASection";
 import Footer from "@/components/landing/Footer";
-import { PublicAIAssistant } from "@/components/public/PublicAIAssistant";
+import { PublicAIAssistant, PublicAIAssistantRef } from "@/components/public/PublicAIAssistant";
 
 interface StructuredDataSettings {
   name: string;
@@ -169,9 +169,15 @@ const Index = () => {
     };
   }, [settings]);
 
+  const aiAssistantRef = useRef<PublicAIAssistantRef>(null);
+
+  const handleOpenChat = () => {
+    aiAssistantRef.current?.openChat();
+  };
+
   return (
     <div className="min-h-screen bg-background">
-      <Navbar />
+      <Navbar onOpenChat={handleOpenChat} />
       <main>
         <HeroSection />
         <CoursesSection />
@@ -179,7 +185,7 @@ const Index = () => {
         <CTASection />
       </main>
       <Footer />
-      <PublicAIAssistant />
+      <PublicAIAssistant ref={aiAssistantRef} />
     </div>
   );
 };

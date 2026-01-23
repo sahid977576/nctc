@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 import SEOHead from "@/components/SEOHead";
@@ -8,10 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { MapPin, Phone, Mail, Clock, Send } from "lucide-react";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { MapPin, Phone, Mail, Clock, Send, HelpCircle, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { PublicAIAssistant } from "@/components/public/PublicAIAssistant";
+import { PublicAIAssistant, PublicAIAssistantRef } from "@/components/public/PublicAIAssistant";
 
 interface ContactInfo {
   name: string;
@@ -23,7 +24,51 @@ interface ContactInfo {
   workingHours: string;
 }
 
+const faqItems = [
+  {
+    id: "faq-1",
+    question: "What courses does NCTC offer?",
+    answer: "NCTC offers a wide range of computer courses including Basic Computer, DCA (Diploma in Computer Application), ADCA (Advanced Diploma in Computer Application), Tally, Programming Languages, Web Development, and more. Visit our Courses page for complete details."
+  },
+  {
+    id: "faq-2",
+    question: "How can I enroll in a course?",
+    answer: "You can enroll by visiting our center in person, calling us, or registering online through our website. Click 'Join Now' on our homepage to start the online registration process."
+  },
+  {
+    id: "faq-3",
+    question: "What are the course fees?",
+    answer: "Course fees vary depending on the program. We offer competitive pricing and sometimes have special offers. Contact us or check individual course pages for current fee structures."
+  },
+  {
+    id: "faq-4",
+    question: "Do you provide certificates?",
+    answer: "Yes, NCTC provides government-recognized certificates upon successful completion of courses. Our certificates are verifiable online through our certificate verification system."
+  },
+  {
+    id: "faq-5",
+    question: "What is the batch timing?",
+    answer: "We offer flexible batch timings including morning, afternoon, and evening batches. This allows students and working professionals to choose a convenient schedule."
+  },
+  {
+    id: "faq-6",
+    question: "Do you provide placement assistance?",
+    answer: "Yes, we provide job placement assistance to our students. We have tie-ups with various companies and regularly conduct placement drives for eligible candidates."
+  },
+  {
+    id: "faq-7",
+    question: "Can I verify my certificate online?",
+    answer: "Yes, all NCTC certificates can be verified online. Visit our Verify page and enter your certificate number to check authenticity."
+  },
+  {
+    id: "faq-8",
+    question: "Is there any demo class available?",
+    answer: "Yes, we offer free demo classes for prospective students. Contact us to schedule a demo session for any course you're interested in."
+  }
+];
+
 const Contact = () => {
+  const aiAssistantRef = useRef<PublicAIAssistantRef>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -41,6 +86,10 @@ const Contact = () => {
     workingDays: "Monday - Saturday",
     workingHours: "9:00 AM - 6:00 PM",
   });
+
+  const handleOpenChat = () => {
+    aiAssistantRef.current?.openChat();
+  };
 
   useEffect(() => {
     const loadContactInfo = async () => {
@@ -128,7 +177,7 @@ const Contact = () => {
         keywords="contact NCTC, computer training admission, NCTC phone number, NCTC address, computer course inquiry, NCTC email"
         canonicalPath="/contact"
       />
-      <Navbar />
+      <Navbar onOpenChat={handleOpenChat} />
       
       <main className="flex-1">
         {/* Hero Section */}
@@ -303,10 +352,59 @@ const Contact = () => {
             </div>
           </div>
         </section>
+
+        {/* FAQ Section */}
+        <section id="faq" className="py-16 bg-muted/30">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-12">
+              <Badge variant="secondary" className="mb-4">
+                <HelpCircle className="w-3 h-3 mr-1" />
+                FAQ
+              </Badge>
+              <h2 className="text-3xl md:text-4xl font-bold mb-4">Frequently Asked Questions</h2>
+              <p className="text-muted-foreground max-w-2xl mx-auto">
+                Find answers to common questions about NCTC. Can't find what you're looking for?{" "}
+                <button
+                  onClick={handleOpenChat}
+                  className="text-primary hover:underline inline-flex items-center gap-1"
+                >
+                  Ask our AI Assistant <MessageCircle className="w-4 h-4" />
+                </button>
+              </p>
+            </div>
+
+            <div className="max-w-3xl mx-auto">
+              <Accordion type="single" collapsible className="space-y-4">
+                {faqItems.map((item) => (
+                  <AccordionItem
+                    key={item.id}
+                    value={item.id}
+                    className="bg-background border rounded-lg px-6"
+                  >
+                    <AccordionTrigger className="text-left hover:no-underline py-4">
+                      <span className="font-medium">{item.question}</span>
+                    </AccordionTrigger>
+                    <AccordionContent className="text-muted-foreground pb-4">
+                      {item.answer}
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+
+              <div className="mt-8 text-center">
+                <p className="text-muted-foreground mb-4">Still have questions?</p>
+                <Button onClick={handleOpenChat} variant="outline" className="gap-2">
+                  <MessageCircle className="w-4 h-4" />
+                  Chat with AI Assistant
+                </Button>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
       <Footer />
-      <PublicAIAssistant />
+      <PublicAIAssistant ref={aiAssistantRef} />
     </div>
   );
 };
