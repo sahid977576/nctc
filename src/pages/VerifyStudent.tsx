@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,22 @@ const VerifyStudent = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
+  const [instituteEmail, setInstituteEmail] = useState("nctcon6@gmail.com");
+
+  // Fetch institute email from settings
+  useEffect(() => {
+    const fetchEmail = async () => {
+      const { data } = await supabase
+        .from("payment_settings")
+        .select("setting_value")
+        .eq("setting_key", "institute_email")
+        .maybeSingle();
+      if (data?.setting_value) {
+        setInstituteEmail(data.setting_value);
+      }
+    };
+    fetchEmail();
+  }, []);
 
   const searchStudent = async (rollNum: string) => {
     if (!rollNum.trim()) {
@@ -273,6 +289,10 @@ const VerifyStudent = () => {
                   <p>
                     This verification system allows you to confirm the enrollment status of NCTC students.
                     Simply enter the roll number printed on the student's ID card or scan the QR code.
+                  </p>
+                  <p className="mt-2">
+                    Need help? Contact us at{" "}
+                    <a href={`mailto:${instituteEmail}`} className="text-primary hover:underline">{instituteEmail}</a>
                   </p>
                 </div>
               </div>

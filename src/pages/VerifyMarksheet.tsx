@@ -40,6 +40,22 @@ const VerifyMarksheet = () => {
   const [searchResult, setSearchResult] = useState<MarksheetResult | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [instituteEmail, setInstituteEmail] = useState("nctcon6@gmail.com");
+
+  // Fetch institute email from settings
+  useEffect(() => {
+    const fetchEmail = async () => {
+      const { data } = await supabase
+        .from("payment_settings")
+        .select("setting_value")
+        .eq("setting_key", "institute_email")
+        .maybeSingle();
+      if (data?.setting_value) {
+        setInstituteEmail(data.setting_value);
+      }
+    };
+    fetchEmail();
+  }, []);
 
   useEffect(() => {
     const marksheetFromUrl = searchParams.get("marksheet");
@@ -317,7 +333,7 @@ const VerifyMarksheet = () => {
             <p>The marksheet number can be found at the top right corner of the marksheet document.</p>
             <p className="mt-2">
               If you need assistance, please contact{" "}
-              <a href="mailto:nctcon6@gmail.com" className="text-primary hover:underline">nctcon6@gmail.com</a>
+              <a href={`mailto:${instituteEmail}`} className="text-primary hover:underline">{instituteEmail}</a>
             </p>
           </div>
         </div>
