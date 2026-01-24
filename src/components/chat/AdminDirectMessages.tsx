@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessageReactions } from "./MessageReactions";
 import { ReadReceipt } from "./ReadReceipt";
+import { TypingIndicator } from "./TypingIndicator";
+import { useTypingIndicator } from "@/hooks/useTypingIndicator";
 
 interface AdminDirectMessagesProps {
   currentUserId: string;
@@ -50,6 +52,7 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
   const [contactType, setContactType] = useState<"all" | "students" | "teachers">("all");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  const { handleTyping, clearTyping } = useTypingIndicator(currentUserId, selectedContact?.id || null);
 
   // Fetch all users (students and teachers)
   const { data: contacts = [], isLoading: contactsLoading } = useQuery({
@@ -219,6 +222,7 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
 
   const handleSendMessage = () => {
     if (newMessage.trim()) {
+      clearTyping();
       sendMessage.mutate({ content: newMessage.trim() });
     }
   };
@@ -446,6 +450,12 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
                   <div ref={messagesEndRef} />
                 </div>
               </ScrollArea>
+              {selectedContact && (
+                <TypingIndicator
+                  conversationWithId={selectedContact.id}
+                  currentUserId={currentUserId}
+                />
+              )}
               <div className="p-3 border-t">
                 <div className="flex gap-2">
                   <input
@@ -463,7 +473,10 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
                   </Button>
                   <Input
                     value={newMessage}
-                    onChange={(e) => setNewMessage(e.target.value)}
+                    onChange={(e) => {
+                      setNewMessage(e.target.value);
+                      handleTyping();
+                    }}
                     placeholder="Type a message..."
                     onKeyPress={(e) => e.key === "Enter" && handleSendMessage()}
                     className="flex-1"

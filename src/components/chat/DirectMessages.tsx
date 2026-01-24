@@ -17,6 +17,8 @@ import CallHistory from "./CallHistory";
 import DeviceTestModal from "./DeviceTestModal";
 import { MessageReactions } from "./MessageReactions";
 import { ReadReceipt } from "./ReadReceipt";
+import { TypingIndicator } from "./TypingIndicator";
+import { useTypingIndicator } from "@/hooks/useTypingIndicator";
 
 interface DirectMessagesProps {
   currentUserId: string;
@@ -67,6 +69,7 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { handleTyping, clearTyping } = useTypingIndicator(currentUserId, selectedContact?.id || null);
 
   // Fetch contacts (teachers + admins for students, students for teachers)
   const { data: contacts = [], isLoading: contactsLoading } = useQuery({
@@ -326,6 +329,7 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
 
   const handleSend = () => {
     if (!message.trim()) return;
+    clearTyping();
     sendMessage.mutate({ content: message });
   };
 
@@ -808,6 +812,12 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
           )}
         </ScrollArea>
 
+        {selectedContact && (
+          <TypingIndicator
+            conversationWithId={selectedContact.id}
+            currentUserId={currentUserId}
+          />
+        )}
         <div className="p-4 border-t">
           <div className="flex gap-2">
             <input
@@ -828,7 +838,10 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
             <Input
               placeholder="Type a message..."
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(e) => {
+                setMessage(e.target.value);
+                handleTyping();
+              }}
               onKeyPress={handleKeyPress}
               disabled={sendMessage.isPending || isUploading}
               className="flex-1"
