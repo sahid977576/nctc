@@ -9,6 +9,40 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+// Helper function to send push notifications to users
+async function sendPushNotifications(
+  supabaseUrl: string,
+  supabaseServiceKey: string,
+  userIds: string[],
+  title: string,
+  body: string,
+  url: string
+) {
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/send-push-notification`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${supabaseServiceKey}`,
+      },
+      body: JSON.stringify({
+        userIds,
+        title,
+        body,
+        url,
+        tag: "live-class-reminder",
+      }),
+    });
+    
+    const result = await response.json();
+    console.log(`Push notifications result: ${JSON.stringify(result)}`);
+    return result;
+  } catch (error) {
+    console.error("Error sending push notifications:", error);
+    return null;
+  }
+}
+
 const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -50,6 +84,7 @@ const handler = async (req: Request): Promise<Response> => {
     console.log(`Found ${upcomingClasses.length} classes starting soon`);
 
     let emailsSent = 0;
+    let pushNotificationsSent = 0;
 
     for (const liveClass of upcomingClasses) {
       // Get host name
@@ -61,6 +96,7 @@ const handler = async (req: Request): Promise<Response> => {
 
       // Get course info if exists
       let courseName = "General Session";
+      let studentIds: string[] = [];
       let studentEmails: { email: string; name: string }[] = [];
 
       if (liveClass.course_id) {
@@ -72,7 +108,7 @@ const handler = async (req: Request): Promise<Response> => {
         
         if (course) courseName = course.title;
 
-        // Get enrolled students' emails
+        // Get enrolled students' emails and IDs
         const { data: enrollments } = await supabase
           .from("enrollments")
           .select("student_id")
@@ -80,10 +116,10 @@ const handler = async (req: Request): Promise<Response> => {
           .in("status", ["active", "completed"]);
 
         if (enrollments && enrollments.length > 0) {
-          const studentIds = enrollments.map(e => e.student_id);
+          studentIds = enrollments.map(e => e.student_id);
           const { data: students } = await supabase
             .from("profiles")
-            .select("email, full_name")
+            .select("id, email, full_name")
             .in("id", studentIds);
 
           studentEmails = (students || [])
@@ -101,9 +137,10 @@ const handler = async (req: Request): Promise<Response> => {
           const userIds = studentRoles.map(r => r.user_id);
           const { data: students } = await supabase
             .from("profiles")
-            .select("email, full_name")
+            .select("id, email, full_name")
             .in("user_id", userIds);
 
+          studentIds = (students || []).map(s => s.id);
           studentEmails = (students || [])
             .filter(s => s.email)
             .map(s => ({ email: s.email, name: s.full_name || "Student" }));
@@ -131,6 +168,22 @@ const handler = async (req: Request): Promise<Response> => {
       // Generate direct join link
       const appUrl = "https://nctc.in.net";
       const directJoinLink = `${appUrl}/student/live-classes?join=${liveClass.id}`;
+
+      // Send push notifications to all students
+      if (studentIds.length > 0) {
+        const pushResult = await sendPushNotifications(
+          supabaseUrl,
+          supabaseServiceKey,
+          studentIds,
+          `⏰ Live Class Starting in 15 min!`,
+          `"${liveClass.title}" for ${courseName} is starting soon. Tap to join!`,
+          `/student/live-classes?join=${liveClass.id}`
+        );
+        
+        if (pushResult?.sent) {
+          pushNotificationsSent += pushResult.sent;
+        }
+      }
 
       // Send reminder emails (batch to avoid rate limits)
       const batchSize = 50;
@@ -195,12 +248,12 @@ const handler = async (req: Request): Promise<Response> => {
       }
     }
 
-    console.log(`Sent ${emailsSent} reminder emails`);
+    console.log(`Sent ${emailsSent} reminder emails and ${pushNotificationsSent} push notifications`);
 
     return new Response(
       JSON.stringify({ 
         success: true, 
-        message: `Sent ${emailsSent} reminder emails for ${upcomingClasses.length} classes` 
+        message: `Sent ${emailsSent} emails and ${pushNotificationsSent} push notifications for ${upcomingClasses.length} classes` 
       }),
       { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
     );

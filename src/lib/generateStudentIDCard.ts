@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import QRCode from "qrcode";
+import { supabase } from "@/integrations/supabase/client";
 
 interface StudentIDCardData {
   studentName: string;
@@ -12,6 +13,30 @@ interface StudentIDCardData {
   validUntil?: string;
 }
 
+interface IDCardTemplateSettings {
+  primary_color: string;
+  secondary_color: string;
+  header_text: string;
+  footer_text: string;
+  logo_url: string | null;
+  show_photo: boolean;
+  show_qr_code: boolean;
+  show_course: boolean;
+  show_validity: boolean;
+}
+
+const defaultTemplate: IDCardTemplateSettings = {
+  primary_color: "#1e3a5f",
+  secondary_color: "#c9a227",
+  header_text: "NATIONAL COMPUTER TRAINING CENTER",
+  footer_text: "If found, please return to NCTC | Contact: nctcon6@gmail.com",
+  logo_url: null,
+  show_photo: true,
+  show_qr_code: true,
+  show_course: true,
+  show_validity: true,
+};
+
 const hexToRgb = (hex: string): [number, number, number] => {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   return result
@@ -19,7 +44,40 @@ const hexToRgb = (hex: string): [number, number, number] => {
     : [0, 0, 0];
 };
 
+const getTemplateSettings = async (): Promise<IDCardTemplateSettings> => {
+  try {
+    const { data, error } = await supabase
+      .from("id_card_templates")
+      .select("*")
+      .eq("is_default", true)
+      .single();
+
+    if (error || !data) {
+      console.log("No template found, using defaults");
+      return defaultTemplate;
+    }
+
+    return {
+      primary_color: data.primary_color || defaultTemplate.primary_color,
+      secondary_color: data.secondary_color || defaultTemplate.secondary_color,
+      header_text: data.header_text || defaultTemplate.header_text,
+      footer_text: data.footer_text || defaultTemplate.footer_text,
+      logo_url: data.logo_url || null,
+      show_photo: data.show_photo ?? true,
+      show_qr_code: data.show_qr_code ?? true,
+      show_course: data.show_course ?? true,
+      show_validity: data.show_validity ?? true,
+    };
+  } catch (err) {
+    console.error("Failed to fetch ID card template settings:", err);
+    return defaultTemplate;
+  }
+};
+
 export const generateStudentIDCard = async (data: StudentIDCardData) => {
+  // Fetch template settings from database
+  const template = await getTemplateSettings();
+  
   // ID Card dimensions (credit card size: 85.6mm x 53.98mm, we'll use slightly larger)
   const cardWidth = 90;
   const cardHeight = 55;
@@ -30,10 +88,8 @@ export const generateStudentIDCard = async (data: StudentIDCardData) => {
     format: [cardWidth, cardHeight],
   });
 
-  const primaryColor = "#1e3a5f";
-  const secondaryColor = "#c9a227";
-  const primaryRgb = hexToRgb(primaryColor);
-  const secondaryRgb = hexToRgb(secondaryColor);
+  const primaryRgb = hexToRgb(template.primary_color);
+  const secondaryRgb = hexToRgb(template.secondary_color);
 
   // Background
   doc.setFillColor(255, 255, 255);
@@ -43,11 +99,11 @@ export const generateStudentIDCard = async (data: StudentIDCardData) => {
   doc.setFillColor(...primaryRgb);
   doc.rect(0, 0, cardWidth, 14, "F");
 
-  // Institution name
+  // Institution name from template
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(8);
   doc.setFont("helvetica", "bold");
-  doc.text("NATIONAL COMPUTER TRAINING CENTER", cardWidth / 2, 5, { align: "center" });
+  doc.text(template.header_text, cardWidth / 2, 5, { align: "center" });
   
   doc.setFontSize(10);
   doc.text("STUDENT IDENTITY CARD", cardWidth / 2, 11, { align: "center" });
@@ -64,7 +120,7 @@ export const generateStudentIDCard = async (data: StudentIDCardData) => {
   doc.rect(photoX, photoY, photoWidth, photoHeight);
 
   // Try to load and add photo
-  if (data.photoUrl) {
+  if (template.show_photo && data.photoUrl) {
     try {
       const response = await fetch(data.photoUrl);
       const blob = await response.blob();
@@ -125,7 +181,7 @@ export const generateStudentIDCard = async (data: StudentIDCardData) => {
   }
 
   // Course
-  if (data.courseName) {
+  if (template.show_course && data.courseName) {
     doc.setFont("helvetica", "bold");
     doc.text("Course:", detailsX, detailsY);
     doc.setFont("helvetica", "normal");
@@ -135,7 +191,7 @@ export const generateStudentIDCard = async (data: StudentIDCardData) => {
   }
 
   // Valid Until
-  if (data.validUntil) {
+  if (template.show_validity && data.validUntil) {
     doc.setFont("helvetica", "bold");
     doc.text("Valid Until:", detailsX, detailsY);
     doc.setFont("helvetica", "normal");
@@ -143,38 +199,40 @@ export const generateStudentIDCard = async (data: StudentIDCardData) => {
   }
 
   // QR Code for verification
-  const qrSize = 18;
-  const qrX = cardWidth - qrSize - 5;
-  const qrY = 18;
+  if (template.show_qr_code) {
+    const qrSize = 18;
+    const qrX = cardWidth - qrSize - 5;
+    const qrY = 18;
 
-  try {
-    const verificationUrl = `${window.location.origin}/verify-student?roll=${encodeURIComponent(data.rollNumber)}`;
-    const qrCodeDataUrl = await QRCode.toDataURL(verificationUrl, {
-      width: 200,
-      margin: 1,
-      color: {
-        dark: primaryColor,
-        light: "#FFFFFF",
-      },
-    });
-    doc.addImage(qrCodeDataUrl, "PNG", qrX, qrY, qrSize, qrSize);
-    
-    // QR label
-    doc.setFontSize(4);
-    doc.setTextColor(100, 100, 100);
-    doc.text("Scan to verify", qrX + qrSize / 2, qrY + qrSize + 2.5, { align: "center" });
-  } catch (err) {
-    console.error("Failed to generate QR code:", err);
+    try {
+      const verificationUrl = `${window.location.origin}/verify-student?roll=${encodeURIComponent(data.rollNumber)}`;
+      const qrCodeDataUrl = await QRCode.toDataURL(verificationUrl, {
+        width: 200,
+        margin: 1,
+        color: {
+          dark: template.primary_color,
+          light: "#FFFFFF",
+        },
+      });
+      doc.addImage(qrCodeDataUrl, "PNG", qrX, qrY, qrSize, qrSize);
+      
+      // QR label
+      doc.setFontSize(4);
+      doc.setTextColor(100, 100, 100);
+      doc.text("Scan to verify", qrX + qrSize / 2, qrY + qrSize + 2.5, { align: "center" });
+    } catch (err) {
+      console.error("Failed to generate QR code:", err);
+    }
   }
 
   // Footer bar
   doc.setFillColor(...secondaryRgb);
   doc.rect(0, cardHeight - 6, cardWidth, 6, "F");
 
-  // Footer text
+  // Footer text from template
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(5);
-  doc.text("If found, please return to NCTC | Contact: nctcon6@gmail.com", cardWidth / 2, cardHeight - 2.5, { align: "center" });
+  doc.text(template.footer_text, cardWidth / 2, cardHeight - 2.5, { align: "center" });
 
   // Decorative corner accents
   doc.setFillColor(...primaryRgb);

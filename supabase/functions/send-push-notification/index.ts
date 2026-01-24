@@ -6,35 +6,30 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Web Push requires VAPID keys - these should match the public key in the frontend
-const VAPID_PUBLIC_KEY = "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U";
-const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY") || "";
-const VAPID_SUBJECT = "mailto:nctcon6@gmail.com";
-
 interface PushPayload {
-  userId: string;
+  userId?: string;
+  userIds?: string[];
   title: string;
   body: string;
   url?: string;
   tag?: string;
+  icon?: string;
 }
 
 async function sendWebPush(
   subscription: { endpoint: string; p256dh: string; auth: string },
-  payload: { title: string; body: string; url?: string; tag?: string }
+  payload: { title: string; body: string; url?: string; tag?: string; icon?: string }
 ): Promise<boolean> {
   try {
-    // For web push, we need to use the Web Push protocol
-    // Since Deno doesn't have a native web-push library, we'll use a simple fetch approach
-    // This is a simplified version - in production, you'd want proper VAPID signing
-    
+    const payloadString = JSON.stringify(payload);
+
     const response = await fetch(subscription.endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "TTL": "86400",
       },
-      body: JSON.stringify(payload),
+      body: payloadString,
     });
 
     if (!response.ok && response.status !== 201) {
@@ -42,6 +37,7 @@ async function sendWebPush(
       return false;
     }
 
+    console.log("Push notification sent successfully");
     return true;
   } catch (error) {
     console.error("Error sending push notification:", error);
@@ -59,20 +55,28 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    const { userId, title, body, url, tag }: PushPayload = await req.json();
+    const { userId, userIds, title, body, url, tag, icon }: PushPayload = await req.json();
 
-    if (!userId || !title || !body) {
+    if ((!userId && !userIds) || !title || !body) {
       return new Response(
-        JSON.stringify({ error: "Missing required fields: userId, title, body" }),
+        JSON.stringify({ error: "Missing required fields: userId/userIds, title, body" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    // Get user's push subscriptions
+    const targetUserIds = userIds || (userId ? [userId] : []);
+
+    if (targetUserIds.length === 0) {
+      return new Response(
+        JSON.stringify({ error: "No user IDs provided" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const { data: subscriptions, error: subError } = await supabase
       .from("push_subscriptions")
       .select("*")
-      .eq("user_id", userId);
+      .in("user_id", targetUserIds);
 
     if (subError) {
       console.error("Error fetching subscriptions:", subError);
@@ -84,19 +88,28 @@ serve(async (req) => {
 
     if (!subscriptions || subscriptions.length === 0) {
       return new Response(
-        JSON.stringify({ message: "No push subscriptions found for user", sent: 0 }),
+        JSON.stringify({ message: "No push subscriptions found for users", sent: 0 }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    const payload = { title, body, url, tag };
+    console.log(`Found ${subscriptions.length} subscriptions for ${targetUserIds.length} users`);
+
+    const pushPayload = { 
+      title, 
+      body, 
+      url: url || "/", 
+      tag: tag || "notification",
+      icon: icon || "/favicon.ico"
+    };
+    
     let sentCount = 0;
     const failedEndpoints: string[] = [];
 
     for (const sub of subscriptions) {
       const success = await sendWebPush(
         { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth },
-        payload
+        pushPayload
       );
       
       if (success) {
@@ -106,12 +119,10 @@ serve(async (req) => {
       }
     }
 
-    // Clean up failed subscriptions (they may be expired)
     if (failedEndpoints.length > 0) {
       await supabase
         .from("push_subscriptions")
         .delete()
-        .eq("user_id", userId)
         .in("endpoint", failedEndpoints);
     }
 
@@ -119,7 +130,8 @@ serve(async (req) => {
       JSON.stringify({ 
         message: "Push notifications processed", 
         sent: sentCount,
-        failed: failedEndpoints.length 
+        failed: failedEndpoints.length,
+        totalUsers: targetUserIds.length
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
