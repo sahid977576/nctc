@@ -139,7 +139,7 @@ Deno.serve(async (req) => {
       performanceMetrics
     );
 
-    const aiResponse = await fetch("https://lovable.dev/api/llm-proxy/openrouter/v1/chat/completions", {
+    const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
