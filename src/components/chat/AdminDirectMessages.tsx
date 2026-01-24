@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Send, Paperclip, Search, Users, GraduationCap, UserCog, Shield, Forward } from "lucide-react";
+import { Send, Paperclip, Search, Users, GraduationCap, UserCog, Shield, Forward, Mic, Play, Pause } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,8 @@ import { ReadReceipt } from "./ReadReceipt";
 import { TypingIndicator } from "./TypingIndicator";
 import { useTypingIndicator } from "@/hooks/useTypingIndicator";
 import { MessageForwardModal } from "./MessageForwardModal";
+import { VoiceMessageRecorder } from "./VoiceMessageRecorder";
+import { VoiceMessagePlayer } from "./VoiceMessagePlayer";
 
 interface AdminDirectMessagesProps {
   currentUserId: string;
@@ -56,36 +58,49 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
   const queryClient = useQueryClient();
   const { handleTyping, clearTyping } = useTypingIndicator(currentUserId, selectedContact?.id || null);
 
-  // Fetch all users (students and teachers)
+  // Fetch all users (students and teachers) - get ALL profiles first without RLS filtering issues
   const { data: contacts = [], isLoading: contactsLoading } = useQuery({
     queryKey: ["admin-contacts", contactType],
     queryFn: async () => {
-      // Get all profiles with their roles
+      // Get all profiles - the RLS allows anyone to view profiles
       const { data: profiles, error: profilesError } = await supabase
         .from("profiles")
         .select("id, full_name, avatar_url, roll_number, email, user_id")
-        .neq("id", currentUserId);
+        .order("full_name");
 
-      if (profilesError) throw profilesError;
+      if (profilesError) {
+        console.error("Error fetching profiles:", profilesError);
+        throw profilesError;
+      }
 
-      // Get roles for each user
+      // Get all roles - RLS allows anyone to view user_roles
       const { data: roles, error: rolesError } = await supabase
         .from("user_roles")
         .select("user_id, role");
 
-      if (rolesError) throw rolesError;
+      if (rolesError) {
+        console.error("Error fetching roles:", rolesError);
+        throw rolesError;
+      }
 
       const roleMap = new Map(roles?.map(r => [r.user_id, r.role]) || []);
 
-      const contactsWithRoles = profiles?.map(p => ({
-        ...p,
-        role: roleMap.get(p.user_id) || "student"
-      })).filter(p => {
-        if (contactType === "students") return p.role === "student";
-        if (contactType === "teachers") return p.role === "teacher";
-        return p.role !== "admin"; // Show students and teachers, not other admins
-      }) || [];
+      // Filter out current user and map roles
+      const contactsWithRoles = (profiles || [])
+        .filter(p => p.id !== currentUserId) // Exclude self
+        .map(p => ({
+          ...p,
+          role: roleMap.get(p.user_id) || "student" // Default to student if no role found
+        }))
+        .filter(p => {
+          // Filter based on contactType
+          if (contactType === "students") return p.role === "student";
+          if (contactType === "teachers") return p.role === "teacher";
+          // For "all", show students and teachers (not other admins)
+          return p.role === "student" || p.role === "teacher";
+        });
 
+      console.log("Admin contacts loaded:", contactsWithRoles.length);
       return contactsWithRoles as Contact[];
     },
   });
@@ -261,6 +276,33 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
     }
   };
 
+  // Handle voice message upload
+  const handleVoiceMessage = async (audioBlob: Blob, duration: number) => {
+    if (!selectedContact) return;
+
+    try {
+      const fileName = `${currentUserId}/${Date.now()}_voice.webm`;
+      const { error: uploadError } = await supabase.storage
+        .from("chat-attachments")
+        .upload(fileName, audioBlob);
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from("chat-attachments")
+        .getPublicUrl(fileName);
+
+      sendMessage.mutate({
+        content: `🎤 Voice message (${Math.floor(duration / 60)}:${(duration % 60).toString().padStart(2, "0")})`,
+        fileUrl: publicUrl,
+        fileName: `voice_message_${duration}s.webm`,
+        fileType: "audio/webm",
+      });
+    } catch (error) {
+      toast.error("Failed to send voice message");
+      console.error(error);
+    }
+  };
   const filteredContacts = contacts.filter((contact) =>
     contact.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     contact.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -275,6 +317,17 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
   const renderFileAttachment = (msg: Message) => {
     if (!msg.file_url) return null;
 
+    // Voice message
+    if (msg.file_type?.startsWith("audio/")) {
+      return (
+        <VoiceMessagePlayer
+          audioUrl={msg.file_url}
+          className="mt-2"
+        />
+      );
+    }
+
+    // Image
     if (msg.file_type?.startsWith("image/")) {
       return (
         <img
@@ -286,6 +339,7 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
       );
     }
 
+    // Other files
     return (
       <a
         href={msg.file_url}
@@ -500,6 +554,10 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
                   >
                     <Paperclip className="h-4 w-4" />
                   </Button>
+                  <VoiceMessageRecorder
+                    onSendVoiceMessage={handleVoiceMessage}
+                    disabled={sendMessage.isPending}
+                  />
                   <Input
                     value={newMessage}
                     onChange={(e) => {
