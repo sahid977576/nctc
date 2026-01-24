@@ -15,6 +15,7 @@ import { Send, Paperclip, Plus, Users, UsersRound, Settings, UserPlus } from "lu
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { MessageReactions } from "./MessageReactions";
 
 interface GroupMessagesProps {
   currentUserId: string;
@@ -552,7 +553,7 @@ export function GroupMessages({ currentUserId, currentUserName, userRole }: Grou
                       <div
                         key={msg.id}
                         className={cn(
-                          "flex flex-col max-w-[70%]",
+                          "flex flex-col max-w-[70%] group",
                           isOwn ? "ml-auto items-end" : "mr-auto items-start"
                         )}
                       >
@@ -584,6 +585,12 @@ export function GroupMessages({ currentUserId, currentUserName, userRole }: Grou
                           )}
                           {renderFileAttachment(msg)}
                         </div>
+                        <MessageReactions
+                          messageId={msg.id}
+                          messageType="group"
+                          currentUserId={currentUserId}
+                          isOwnMessage={isOwn}
+                        />
                         <span className="text-xs text-muted-foreground mt-1">
                           {format(new Date(msg.created_at), "h:mm a")}
                         </span>

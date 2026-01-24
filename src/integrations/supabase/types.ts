@@ -440,6 +440,7 @@ export type Database = {
           file_url: string | null
           id: string
           is_read: boolean
+          read_at: string | null
           receiver_id: string
           sender_id: string
           updated_at: string
@@ -452,6 +453,7 @@ export type Database = {
           file_url?: string | null
           id?: string
           is_read?: boolean
+          read_at?: string | null
           receiver_id: string
           sender_id: string
           updated_at?: string
@@ -464,6 +466,7 @@ export type Database = {
           file_url?: string | null
           id?: string
           is_read?: boolean
+          read_at?: string | null
           receiver_id?: string
           sender_id?: string
           updated_at?: string
@@ -1229,6 +1232,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      message_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          id: string
+          message_id: string
+          message_type: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          emoji: string
+          id?: string
+          message_id: string
+          message_type: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          id?: string
+          message_id?: string
+          message_type?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       modules: {
         Row: {

@@ -12,6 +12,8 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MessageReactions } from "./MessageReactions";
+import { ReadReceipt } from "./ReadReceipt";
 
 interface AdminDirectMessagesProps {
   currentUserId: string;
@@ -37,6 +39,7 @@ interface Message {
   file_name: string | null;
   file_type: string | null;
   is_read: boolean;
+  read_at: string | null;
   created_at: string;
 }
 
@@ -133,11 +136,12 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
       if (unreadMessages.length > 0) {
         supabase
           .from("direct_messages")
-          .update({ is_read: true })
+          .update({ is_read: true, read_at: new Date().toISOString() })
           .eq("sender_id", selectedContact.id)
           .eq("receiver_id", currentUserId)
           .then(() => {
             queryClient.invalidateQueries({ queryKey: ["admin-dm-unread-counts"] });
+            queryClient.invalidateQueries({ queryKey: ["admin-dm-messages"] });
           });
       }
     }
@@ -400,7 +404,7 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
                       <div
                         key={msg.id}
                         className={cn(
-                          "flex flex-col max-w-[70%]",
+                          "flex flex-col max-w-[70%] group",
                           isOwn ? "ml-auto items-end" : "mr-auto items-start"
                         )}
                       >
@@ -419,9 +423,23 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
                           )}
                           {renderFileAttachment(msg)}
                         </div>
-                        <span className="text-xs text-muted-foreground mt-1">
-                          {format(new Date(msg.created_at), "h:mm a")}
-                        </span>
+                        <MessageReactions
+                          messageId={msg.id}
+                          messageType="direct"
+                          currentUserId={currentUserId}
+                          isOwnMessage={isOwn}
+                        />
+                        <div className="flex items-center gap-1 mt-1">
+                          <span className="text-xs text-muted-foreground">
+                            {format(new Date(msg.created_at), "h:mm a")}
+                          </span>
+                          {isOwn && (
+                            <ReadReceipt
+                              isRead={msg.is_read}
+                              readAt={msg.read_at}
+                            />
+                          )}
+                        </div>
                       </div>
                     );
                   })}
