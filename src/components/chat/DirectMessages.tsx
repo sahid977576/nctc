@@ -15,6 +15,8 @@ import { generateSecureRoomName } from "@/components/live-class/JitsiMeeting";
 import VideoCallModal from "./VideoCallModal";
 import CallHistory from "./CallHistory";
 import DeviceTestModal from "./DeviceTestModal";
+import { MessageReactions } from "./MessageReactions";
+import { ReadReceipt } from "./ReadReceipt";
 
 interface DirectMessagesProps {
   currentUserId: string;
@@ -40,6 +42,7 @@ interface Message {
   file_name: string | null;
   file_type: string | null;
   is_read: boolean;
+  read_at: string | null;
   created_at: string;
 }
 
@@ -226,12 +229,13 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
       if (unreadMessages.length > 0) {
         supabase
           .from("direct_messages")
-          .update({ is_read: true })
+          .update({ is_read: true, read_at: new Date().toISOString() })
           .eq("receiver_id", currentUserId)
           .eq("sender_id", selectedContact.id)
           .eq("is_read", false)
           .then(() => {
             queryClient.invalidateQueries({ queryKey: ["dm-unread-counts"] });
+            queryClient.invalidateQueries({ queryKey: ["dm-messages"] });
           });
       }
     }
@@ -762,7 +766,7 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
                     key={msg.id}
                     className={`flex ${isOwn ? "justify-end" : "justify-start"}`}
                   >
-                    <div className={`max-w-[70%] ${isOwn ? "items-end" : "items-start"}`}>
+                    <div className={`max-w-[70%] flex flex-col group ${isOwn ? "items-end" : "items-start"}`}>
                       <div
                         className={`rounded-2xl px-4 py-2 ${
                           isOwn
@@ -777,12 +781,24 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
                         )}
                         {renderFileAttachment(msg)}
                       </div>
+                      <MessageReactions
+                        messageId={msg.id}
+                        messageType="direct"
+                        currentUserId={currentUserId}
+                        isOwnMessage={isOwn}
+                      />
                       <div
-                        className={`text-xs text-muted-foreground mt-1 ${
-                          isOwn ? "text-right" : "text-left"
+                        className={`flex items-center gap-1 text-xs text-muted-foreground mt-1 ${
+                          isOwn ? "flex-row-reverse" : ""
                         }`}
                       >
-                        {formatMessageDate(msg.created_at)}
+                        <span>{formatMessageDate(msg.created_at)}</span>
+                        {isOwn && (
+                          <ReadReceipt
+                            isRead={msg.is_read}
+                            readAt={msg.read_at}
+                          />
+                        )}
                       </div>
                     </div>
                   </div>
