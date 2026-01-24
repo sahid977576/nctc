@@ -4,8 +4,10 @@ import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { AdminDirectMessages } from "@/components/chat/AdminDirectMessages";
 import { GroupMessages } from "@/components/chat/GroupMessages";
 import { AIAssistantChat } from "@/components/chat/AIAssistantChat";
+import { MessageSearch } from "@/components/chat/MessageSearch";
+import { BroadcastMessage } from "@/components/chat/BroadcastMessage";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageCircle, Bot, Users, UsersRound } from "lucide-react";
+import { MessageCircle, Bot, Users, UsersRound, Search, Megaphone } from "lucide-react";
 
 const AdminMessages = () => {
   const { profile } = useAuth();
@@ -33,18 +35,26 @@ const AdminMessages = () => {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full max-w-lg grid-cols-3">
+          <TabsList className="grid w-full max-w-2xl grid-cols-5">
             <TabsTrigger value="direct" className="gap-2">
               <Users className="h-4 w-4" />
-              Direct Messages
+              <span className="hidden sm:inline">Direct</span>
             </TabsTrigger>
             <TabsTrigger value="groups" className="gap-2">
               <UsersRound className="h-4 w-4" />
-              Groups
+              <span className="hidden sm:inline">Groups</span>
+            </TabsTrigger>
+            <TabsTrigger value="broadcast" className="gap-2">
+              <Megaphone className="h-4 w-4" />
+              <span className="hidden sm:inline">Broadcast</span>
+            </TabsTrigger>
+            <TabsTrigger value="search" className="gap-2">
+              <Search className="h-4 w-4" />
+              <span className="hidden sm:inline">Search</span>
             </TabsTrigger>
             <TabsTrigger value="ai" className="gap-2">
               <Bot className="h-4 w-4" />
-              AI Assistant
+              <span className="hidden sm:inline">AI</span>
             </TabsTrigger>
           </TabsList>
 
@@ -61,6 +71,17 @@ const AdminMessages = () => {
               currentUserName={profile.full_name}
               userRole="admin"
             />
+          </TabsContent>
+
+          <TabsContent value="broadcast" className="mt-4">
+            <BroadcastMessage
+              currentUserId={profile.id}
+              currentUserName={profile.full_name}
+            />
+          </TabsContent>
+
+          <TabsContent value="search" className="mt-4">
+            <MessageSearch currentUserId={profile.id} />
           </TabsContent>
 
           <TabsContent value="ai" className="mt-4">
