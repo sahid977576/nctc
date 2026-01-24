@@ -5,6 +5,39 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// Helper function to send push notification
+async function sendPushNotification(
+  supabaseUrl: string,
+  supabaseServiceKey: string,
+  userId: string,
+  title: string,
+  body: string,
+  url: string
+) {
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/send-push-notification`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${supabaseServiceKey}`,
+      },
+      body: JSON.stringify({
+        userId,
+        title,
+        body,
+        url,
+        tag: "comment-reply",
+      }),
+    });
+    const result = await response.json();
+    console.log(`Push notification result:`, result);
+    return result;
+  } catch (error) {
+    console.error("Error sending push notification:", error);
+    return null;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -53,50 +86,27 @@ Deno.serve(async (req) => {
       .eq("id", lessonId)
       .single();
 
-    // Get push subscriptions for the parent comment author
-    const { data: subscriptions } = await supabase
-      .from("push_subscriptions")
-      .select("*")
-      .eq("user_id", parentComment.user_id);
+    // Get the parent comment author's profile ID
+    const { data: parentAuthorProfile } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("user_id", parentComment.user_id)
+      .single();
 
-    if (!subscriptions || subscriptions.length === 0) {
-      return new Response(
-        JSON.stringify({ message: "No push subscriptions found" }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    // Send push notification directly to the parent comment author
+    if (parentAuthorProfile) {
+      await sendPushNotification(
+        supabaseUrl,
+        supabaseKey,
+        parentAuthorProfile.id,
+        "💬 New Reply to Your Comment",
+        `${replyAuthor?.full_name || "Someone"} replied to your comment on "${lesson?.title || "a lesson"}"`,
+        `/student/lessons/${lessonId}`
       );
     }
 
-    // Send push notifications
-    const notificationPayload = {
-      title: "New Reply to Your Comment",
-      body: `${replyAuthor?.full_name || "Someone"} replied to your comment on "${lesson?.title || "a lesson"}"`,
-      icon: "/favicon.ico",
-      data: { url: `/student/lessons/${lessonId}` },
-    };
-
-    const results = await Promise.all(
-      subscriptions.map(async (sub) => {
-        try {
-          // Call the existing send-push-notification function
-          const { error } = await supabase.functions.invoke("send-push-notification", {
-            body: {
-              subscription: {
-                endpoint: sub.endpoint,
-                keys: { p256dh: sub.p256dh, auth: sub.auth },
-              },
-              payload: notificationPayload,
-            },
-          });
-          return { success: !error };
-        } catch (e) {
-          console.error("Push notification error:", e);
-          return { success: false };
-        }
-      })
-    );
-
     return new Response(
-      JSON.stringify({ message: "Notifications sent", results }),
+      JSON.stringify({ message: "Notification sent successfully" }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
 
