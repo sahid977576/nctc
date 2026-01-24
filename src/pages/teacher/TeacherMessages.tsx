@@ -4,8 +4,9 @@ import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import DirectMessages from "@/components/chat/DirectMessages";
 import { AIAssistantChat } from "@/components/chat/AIAssistantChat";
 import { StudentPerformanceViewer } from "@/components/teacher/StudentPerformanceViewer";
+import { GroupMessages } from "@/components/chat/GroupMessages";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageCircle, Bot, Users, BarChart3 } from "lucide-react";
+import { MessageCircle, Bot, Users, BarChart3, UsersRound } from "lucide-react";
 
 const TeacherMessages = () => {
   const { profile } = useAuth();
@@ -29,14 +30,18 @@ const TeacherMessages = () => {
             <MessageCircle className="w-6 h-6" />
             Messages
           </h1>
-          <p className="text-muted-foreground">Chat with students, view performance, or use AI assistant</p>
+          <p className="text-muted-foreground">Chat with students, create groups, or use AI assistant</p>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full max-w-lg grid-cols-3">
+          <TabsList className="grid w-full max-w-2xl grid-cols-4">
             <TabsTrigger value="students" className="gap-2">
               <Users className="h-4 w-4" />
               Students
+            </TabsTrigger>
+            <TabsTrigger value="groups" className="gap-2">
+              <UsersRound className="h-4 w-4" />
+              Groups
             </TabsTrigger>
             <TabsTrigger value="performance" className="gap-2">
               <BarChart3 className="h-4 w-4" />
@@ -50,6 +55,14 @@ const TeacherMessages = () => {
 
           <TabsContent value="students" className="mt-4">
             <DirectMessages
+              currentUserId={profile.id}
+              currentUserName={profile.full_name}
+              userRole="teacher"
+            />
+          </TabsContent>
+
+          <TabsContent value="groups" className="mt-4">
+            <GroupMessages
               currentUserId={profile.id}
               currentUserName={profile.full_name}
               userRole="teacher"

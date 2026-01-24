@@ -65,13 +65,29 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Fetch contacts (teachers for students, students for teachers)
+  // Fetch contacts (teachers + admins for students, students for teachers)
   const { data: contacts = [], isLoading: contactsLoading } = useQuery({
     queryKey: ["dm-contacts", currentUserId, userRole],
     queryFn: async () => {
-      // For students: get teachers from their enrolled courses
+      // For students: get teachers from their enrolled courses + all admins
       // For teachers: get students from their courses
       if (userRole === "student") {
+        // Get all admin user_ids
+        const { data: adminRoles } = await supabase
+          .from("user_roles")
+          .select("user_id")
+          .eq("role", "admin");
+
+        const adminUserIds = adminRoles?.map(r => r.user_id) || [];
+
+        // Get admin profiles
+        const { data: adminProfiles } = adminUserIds.length > 0 
+          ? await supabase
+              .from("profiles")
+              .select("id, full_name, avatar_url, email")
+              .in("user_id", adminUserIds)
+          : { data: [] };
+
         // First get enrollments for this student
         const { data: enrollments, error: enrollError } = await supabase
           .from("enrollments")
@@ -81,10 +97,12 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
 
         if (enrollError) {
           console.error("Error fetching enrollments:", enrollError);
-          return [];
+          return (adminProfiles || []).map(a => ({ ...a, roll_number: null })) as Contact[];
         }
 
-        if (!enrollments || enrollments.length === 0) return [];
+        if (!enrollments || enrollments.length === 0) {
+          return (adminProfiles || []).map(a => ({ ...a, roll_number: null })) as Contact[];
+        }
 
         const courseIds = enrollments.map(e => e.course_id);
 
@@ -97,19 +115,28 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
 
         if (courseError) {
           console.error("Error fetching courses:", courseError);
-          return [];
+          return (adminProfiles || []).map(a => ({ ...a, roll_number: null })) as Contact[];
         }
 
         const teacherIds = [...new Set(courses?.map(c => c.teacher_id).filter(Boolean) || [])];
 
-        if (teacherIds.length === 0) return [];
+        let teachers: Contact[] = [];
+        if (teacherIds.length > 0) {
+          const { data: teacherProfiles } = await supabase
+            .from("profiles")
+            .select("id, full_name, avatar_url, email")
+            .in("id", teacherIds);
 
-        const { data: teachers } = await supabase
-          .from("profiles")
-          .select("id, full_name, avatar_url, email")
-          .in("id", teacherIds);
+          teachers = (teacherProfiles || []).map(t => ({ ...t, roll_number: null })) as Contact[];
+        }
 
-        return (teachers || []) as Contact[];
+        // Combine teachers and admins, remove duplicates
+        const allContacts = [...teachers, ...(adminProfiles || []).map(a => ({ ...a, roll_number: null }))];
+        const uniqueContacts = allContacts.filter((contact, index, self) =>
+          index === self.findIndex(c => c.id === contact.id)
+        );
+
+        return uniqueContacts as Contact[];
       } else {
         // For teachers: get courses they teach
         const { data: courses, error: courseError } = await supabase
