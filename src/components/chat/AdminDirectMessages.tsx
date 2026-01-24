@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Send, Paperclip, Search, Users, GraduationCap, UserCog } from "lucide-react";
+import { Send, Paperclip, Search, Users, GraduationCap, UserCog, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -352,10 +352,17 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="font-medium truncate">{contact.full_name}</p>
-                      {contact.role === "teacher" ? (
-                        <UserCog className="h-3 w-3 text-blue-500" />
-                      ) : (
-                        <GraduationCap className="h-3 w-3 text-green-500" />
+                      {contact.role === "teacher" && (
+                        <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-primary text-primary">
+                          <GraduationCap className="w-3 h-3 mr-1" />
+                          Teacher
+                        </Badge>
+                      )}
+                      {contact.role === "student" && (
+                        <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-success text-success">
+                          <UserCog className="w-3 h-3 mr-1" />
+                          Student
+                        </Badge>
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground truncate">
@@ -389,9 +396,18 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
                 <div>
                   <CardTitle className="text-base flex items-center gap-2">
                     {selectedContact.full_name}
-                    <Badge variant="outline" className="text-xs">
-                      {selectedContact.role}
-                    </Badge>
+                    {selectedContact.role === "teacher" && (
+                      <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-primary text-primary">
+                        <GraduationCap className="w-3 h-3 mr-1" />
+                        Teacher
+                      </Badge>
+                    )}
+                    {selectedContact.role === "student" && (
+                      <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-success text-success">
+                        <UserCog className="w-3 h-3 mr-1" />
+                        Student
+                      </Badge>
+                    )}
                   </CardTitle>
                   <p className="text-xs text-muted-foreground">
                     {selectedContact.roll_number || selectedContact.email}

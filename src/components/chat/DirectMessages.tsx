@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Send, MessageCircle, ArrowLeft, Users, Search, Paperclip, X, Image, File, Video, Phone, Clock } from "lucide-react";
+import { Send, MessageCircle, ArrowLeft, Users, Search, Paperclip, X, Image, File, Video, Phone, Clock, Shield, GraduationCap } from "lucide-react";
 import { format, isToday, isYesterday } from "date-fns";
 import { generateSecureRoomName } from "@/components/live-class/JitsiMeeting";
 import VideoCallModal from "./VideoCallModal";
@@ -32,6 +32,7 @@ interface Contact {
   avatar_url: string | null;
   roll_number: string | null;
   email: string | null;
+  role?: "admin" | "teacher" | "student";
   unread_count?: number;
 }
 
@@ -103,11 +104,11 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
 
         if (enrollError) {
           console.error("Error fetching enrollments:", enrollError);
-          return (adminProfiles || []).map(a => ({ ...a, roll_number: null })) as Contact[];
+          return (adminProfiles || []).map(a => ({ ...a, roll_number: null, role: "admin" as const })) as Contact[];
         }
 
         if (!enrollments || enrollments.length === 0) {
-          return (adminProfiles || []).map(a => ({ ...a, roll_number: null })) as Contact[];
+          return (adminProfiles || []).map(a => ({ ...a, roll_number: null, role: "admin" as const })) as Contact[];
         }
 
         const courseIds = enrollments.map(e => e.course_id);
@@ -121,7 +122,7 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
 
         if (courseError) {
           console.error("Error fetching courses:", courseError);
-          return (adminProfiles || []).map(a => ({ ...a, roll_number: null })) as Contact[];
+          return (adminProfiles || []).map(a => ({ ...a, roll_number: null, role: "admin" as const })) as Contact[];
         }
 
         const teacherIds = [...new Set(courses?.map(c => c.teacher_id).filter(Boolean) || [])];
@@ -133,18 +134,38 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
             .select("id, full_name, avatar_url, email")
             .in("id", teacherIds);
 
-          teachers = (teacherProfiles || []).map(t => ({ ...t, roll_number: null })) as Contact[];
+          teachers = (teacherProfiles || []).map(t => ({ ...t, roll_number: null, role: "teacher" as const })) as Contact[];
         }
 
         // Combine teachers and admins, remove duplicates
-        const allContacts = [...teachers, ...(adminProfiles || []).map(a => ({ ...a, roll_number: null }))];
+        const allContacts = [...teachers, ...(adminProfiles || []).map(a => ({ ...a, roll_number: null, role: "admin" as const }))];
         const uniqueContacts = allContacts.filter((contact, index, self) =>
           index === self.findIndex(c => c.id === contact.id)
         );
 
         return uniqueContacts as Contact[];
       } else {
-        // For teachers: get courses they teach
+        // For teachers: get students from their courses + admins
+        
+        // Get all admin user_ids
+        const { data: adminRoles } = await supabase
+          .from("user_roles")
+          .select("user_id")
+          .eq("role", "admin");
+
+        const adminUserIds = adminRoles?.map(r => r.user_id) || [];
+
+        // Get admin profiles
+        const { data: adminProfiles } = adminUserIds.length > 0 
+          ? await supabase
+              .from("profiles")
+              .select("id, full_name, avatar_url, email")
+              .in("user_id", adminUserIds)
+          : { data: [] };
+
+        const adminContacts = (adminProfiles || []).map(a => ({ ...a, roll_number: null, role: "admin" as const })) as Contact[];
+
+        // Get courses they teach
         const { data: courses, error: courseError } = await supabase
           .from("courses")
           .select("id")
@@ -152,11 +173,11 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
 
         if (courseError) {
           console.error("Error fetching courses:", courseError);
-          return [];
+          return adminContacts;
         }
 
         const courseIds = courses?.map((c) => c.id) || [];
-        if (courseIds.length === 0) return [];
+        if (courseIds.length === 0) return adminContacts;
 
         // Get enrollments for those courses
         const { data: enrollments, error: enrollError } = await supabase
@@ -167,19 +188,29 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
 
         if (enrollError) {
           console.error("Error fetching enrollments:", enrollError);
-          return [];
+          return adminContacts;
         }
 
         const studentIds = [...new Set(enrollments?.map(e => e.student_id) || [])];
-        if (studentIds.length === 0) return [];
+        
+        let students: Contact[] = [];
+        if (studentIds.length > 0) {
+          // Get student profiles
+          const { data: studentProfiles } = await supabase
+            .from("profiles")
+            .select("id, full_name, avatar_url, roll_number, email")
+            .in("id", studentIds);
 
-        // Get student profiles
-        const { data: students } = await supabase
-          .from("profiles")
-          .select("id, full_name, avatar_url, roll_number, email")
-          .in("id", studentIds);
+          students = (studentProfiles || []).map(s => ({ ...s, role: "student" as const })) as Contact[];
+        }
 
-        return (students || []) as Contact[];
+        // Combine students and admins
+        const allContacts = [...students, ...adminContacts];
+        const uniqueContacts = allContacts.filter((contact, index, self) =>
+          index === self.findIndex(c => c.id === contact.id)
+        );
+
+        return uniqueContacts;
       }
     },
   });
@@ -689,7 +720,21 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
                       <AvatarFallback>{getInitials(contact.full_name)}</AvatarFallback>
                     </Avatar>
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium truncate">{contact.full_name}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium truncate">{contact.full_name}</p>
+                        {contact.role === "admin" && (
+                          <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-destructive text-destructive">
+                            <Shield className="w-3 h-3 mr-1" />
+                            Admin
+                          </Badge>
+                        )}
+                        {contact.role === "teacher" && (
+                          <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-primary text-primary">
+                            <GraduationCap className="w-3 h-3 mr-1" />
+                            Teacher
+                          </Badge>
+                        )}
+                      </div>
                       <p className="text-sm text-muted-foreground truncate">
                         {contact.roll_number || contact.email}
                       </p>
@@ -722,7 +767,21 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
                 <AvatarFallback>{getInitials(selectedContact.full_name)}</AvatarFallback>
               </Avatar>
               <div>
-                <CardTitle className="text-base">{selectedContact.full_name}</CardTitle>
+                <div className="flex items-center gap-2">
+                  <CardTitle className="text-base">{selectedContact.full_name}</CardTitle>
+                  {selectedContact.role === "admin" && (
+                    <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-destructive text-destructive">
+                      <Shield className="w-3 h-3 mr-1" />
+                      Admin
+                    </Badge>
+                  )}
+                  {selectedContact.role === "teacher" && (
+                    <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-primary text-primary">
+                      <GraduationCap className="w-3 h-3 mr-1" />
+                      Teacher
+                    </Badge>
+                  )}
+                </div>
                 <p className="text-sm text-muted-foreground">
                   {selectedContact.roll_number || selectedContact.email}
                 </p>
