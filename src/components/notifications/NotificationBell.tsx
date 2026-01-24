@@ -2,11 +2,12 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { Bell, Video, MessageSquare, Trophy, BookOpen, Check, CheckCheck } from "lucide-react";
+import { Bell, Video, MessageSquare, Trophy, BookOpen, CheckCheck, BellRing, Loader2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -54,7 +55,9 @@ export function NotificationBell() {
   const { profile } = useAuth();
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
+  const { isSupported, isSubscribed, isLoading: pushLoading, permission, subscribe } = usePushNotifications();
 
+  const showPushPrompt = isSupported && !isSubscribed && permission !== "denied";
   // Fetch notifications
   const { data: notifications = [], isLoading } = useQuery({
     queryKey: ["user-notifications", profile?.id],
@@ -167,6 +170,41 @@ export function NotificationBell() {
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 p-0">
+        {/* Push Notification Permission Prompt */}
+        {showPushPrompt && (
+          <div className="p-4 border-b bg-primary/5">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-full bg-primary/10">
+                <BellRing className="w-5 h-5 text-primary" />
+              </div>
+              <div className="flex-1">
+                <h4 className="font-medium text-sm">Enable Push Notifications</h4>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Get instant alerts for messages, live classes, and exam results even when browser is closed.
+                </p>
+                <Button
+                  size="sm"
+                  className="mt-2"
+                  onClick={subscribe}
+                  disabled={pushLoading}
+                >
+                  {pushLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                      Enabling...
+                    </>
+                  ) : (
+                    <>
+                      <BellRing className="w-4 h-4 mr-1" />
+                      Allow Notifications
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="p-4 border-b flex items-center justify-between">
           <div>
             <h3 className="font-semibold">Notifications</h3>
