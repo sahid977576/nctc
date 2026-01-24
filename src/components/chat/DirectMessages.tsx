@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Send, MessageCircle, ArrowLeft, Users, Search, Paperclip, X, Image, File, Video, Phone, Clock, Shield, GraduationCap, Forward, UserCog } from "lucide-react";
+import { Send, MessageCircle, ArrowLeft, Users, Search, Paperclip, X, Image, File, Video, Phone, Clock, Shield, GraduationCap, Forward, UserCog, Mic, Play, Pause } from "lucide-react";
 import { format, isToday, isYesterday } from "date-fns";
 import { generateSecureRoomName } from "@/components/live-class/JitsiMeeting";
 import VideoCallModal from "./VideoCallModal";
@@ -20,6 +20,9 @@ import { ReadReceipt } from "./ReadReceipt";
 import { TypingIndicator } from "./TypingIndicator";
 import { useTypingIndicator } from "@/hooks/useTypingIndicator";
 import { MessageForwardModal } from "./MessageForwardModal";
+import { VoiceMessageRecorder } from "./VoiceMessageRecorder";
+import { VoiceMessagePlayer } from "./VoiceMessagePlayer";
+
 interface DirectMessagesProps {
   currentUserId: string;
   currentUserName: string;
@@ -444,6 +447,39 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
     }
   };
 
+  // Handle voice message upload
+  const handleVoiceMessage = async (audioBlob: Blob, duration: number) => {
+    if (!selectedContact) return;
+
+    setIsUploading(true);
+    try {
+      const filePath = `${currentUserId}/${Date.now()}_voice.webm`;
+      const { error: uploadError } = await supabase.storage
+        .from("chat-attachments")
+        .upload(filePath, audioBlob);
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from("chat-attachments")
+        .getPublicUrl(filePath);
+
+      await sendMessage.mutateAsync({
+        content: `🎤 Voice message (${Math.floor(duration / 60)}:${(duration % 60).toString().padStart(2, "0")})`,
+        fileUrl: urlData.publicUrl,
+        fileName: `voice_message_${duration}s.webm`,
+        fileType: "audio/webm",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Voice message failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  };
   const formatMessageDate = (dateString: string) => {
     const date = new Date(dateString);
     if (isToday(date)) {
@@ -633,8 +669,18 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
   const renderFileAttachment = (msg: Message) => {
     if (!msg.file_url) return null;
 
-    const isImage = msg.file_type?.startsWith("image/");
+    // Voice message
+    if (msg.file_type?.startsWith("audio/")) {
+      return (
+        <VoiceMessagePlayer
+          audioUrl={msg.file_url}
+          className="mt-2"
+        />
+      );
+    }
 
+    // Image
+    const isImage = msg.file_type?.startsWith("image/");
     if (isImage) {
       return (
         <a href={msg.file_url} target="_blank" rel="noopener noreferrer">
@@ -647,6 +693,7 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
       );
     }
 
+    // Other files
     return (
       <a
         href={msg.file_url}
@@ -942,6 +989,10 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
             >
               <Paperclip className="w-4 h-4" />
             </Button>
+            <VoiceMessageRecorder
+              onSendVoiceMessage={handleVoiceMessage}
+              disabled={sendMessage.isPending || isUploading}
+            />
             <Input
               placeholder="Type a message..."
               value={message}
