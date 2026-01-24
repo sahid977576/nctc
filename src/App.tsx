@@ -28,6 +28,7 @@ import LiveClassAttendance from "./pages/admin/LiveClassAttendance";
 import AdminStudentPerformance from "./pages/admin/AdminStudentPerformance";
 import AdminBanners from "./pages/admin/AdminBanners";
 import AdminNoticeboard from "./pages/admin/AdminNoticeboard";
+import AdminMessages from "./pages/admin/AdminMessages";
 // Student pages
 import StudentDashboard from "./pages/student/StudentDashboard";
 import StudentCourses from "./pages/student/StudentCourses";
@@ -109,6 +110,7 @@ const App = () => (
             <Route path="/admin/student-performance" element={<AdminStudentPerformance />} />
             <Route path="/admin/banners" element={<AdminBanners />} />
             <Route path="/admin/noticeboard" element={<AdminNoticeboard />} />
+            <Route path="/admin/messages" element={<AdminMessages />} />
             {/* Student Routes */}
             <Route path="/student" element={<StudentDashboard />} />
             <Route path="/student/courses" element={<StudentCourses />} />
