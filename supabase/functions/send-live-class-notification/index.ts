@@ -13,6 +13,39 @@ interface LiveClassNotificationRequest {
   notificationType: "scheduled" | "reminder" | "starting_soon";
 }
 
+// Helper function to send push notifications
+async function sendPushNotifications(
+  supabaseUrl: string,
+  supabaseServiceKey: string,
+  userIds: string[],
+  title: string,
+  body: string,
+  url: string
+) {
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/send-push-notification`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${supabaseServiceKey}`,
+      },
+      body: JSON.stringify({
+        userIds,
+        title,
+        body,
+        url,
+        tag: "live-class",
+      }),
+    });
+    const result = await response.json();
+    console.log(`Push notifications result:`, result);
+    return result;
+  } catch (error) {
+    console.error("Error sending push notifications:", error);
+    return null;
+  }
+}
+
 const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -62,11 +95,11 @@ const handler = async (req: Request): Promise<Response> => {
       .single();
     const hostName = host?.full_name || "Instructor";
 
-    // Get students to notify - if course linked, get enrolled students, else get all students
+    // Get students to notify
     let studentEmails: { email: string; name: string }[] = [];
+    let studentIds: string[] = [];
 
     if (courseId) {
-      // Get students enrolled in the specific course
       const { data: enrollments } = await supabase
         .from("enrollments")
         .select("student_id")
@@ -74,10 +107,10 @@ const handler = async (req: Request): Promise<Response> => {
         .eq("status", "active");
 
       if (enrollments && enrollments.length > 0) {
-        const studentIds = enrollments.map(e => e.student_id);
+        studentIds = enrollments.map(e => e.student_id);
         const { data: students } = await supabase
           .from("profiles")
-          .select("email, full_name")
+          .select("id, email, full_name")
           .in("id", studentIds);
 
         if (students) {
@@ -85,7 +118,6 @@ const handler = async (req: Request): Promise<Response> => {
         }
       }
     } else {
-      // No course linked - get all students with active enrollments
       const { data: allStudentRoles } = await supabase
         .from("user_roles")
         .select("user_id")
@@ -95,10 +127,11 @@ const handler = async (req: Request): Promise<Response> => {
         const userIds = allStudentRoles.map(r => r.user_id);
         const { data: profiles } = await supabase
           .from("profiles")
-          .select("email, full_name")
+          .select("id, email, full_name")
           .in("user_id", userIds);
 
         if (profiles) {
+          studentIds = profiles.map(p => p.id);
           studentEmails = profiles.filter(p => p.email).map(p => ({ email: p.email!, name: p.full_name || "Student" }));
         }
       }
@@ -126,27 +159,47 @@ const handler = async (req: Request): Promise<Response> => {
       hour12: true,
     });
 
-    // Determine subject and content based on notification type
+    // Determine notification content
     let subject = "";
     let heading = "";
     let messageBody = "";
+    let pushTitle = "";
+    let pushBody = "";
 
     switch (notificationType) {
       case "scheduled":
         subject = `📅 New Live Class Scheduled: ${liveClass.title}`;
         heading = "New Live Class Scheduled!";
         messageBody = `A new live class has been scheduled for you.`;
+        pushTitle = "📅 New Live Class Scheduled";
+        pushBody = `"${liveClass.title}" for ${courseName} on ${formattedDate} at ${formattedTime}`;
         break;
       case "reminder":
         subject = `⏰ Reminder: Live Class Tomorrow - ${liveClass.title}`;
         heading = "Live Class Tomorrow!";
         messageBody = `Don't forget! Your live class is scheduled for tomorrow.`;
+        pushTitle = "⏰ Live Class Tomorrow";
+        pushBody = `"${liveClass.title}" is tomorrow at ${formattedTime}. Don't miss it!`;
         break;
       case "starting_soon":
         subject = `🔴 Starting Soon: ${liveClass.title}`;
         heading = "Live Class Starting Soon!";
         messageBody = `Your live class is about to start in 15 minutes.`;
+        pushTitle = "🔴 Live Class Starting Now!";
+        pushBody = `"${liveClass.title}" is starting in 15 minutes. Tap to join!`;
         break;
+    }
+
+    // Send push notifications to all students
+    if (studentIds.length > 0) {
+      await sendPushNotifications(
+        supabaseUrl,
+        supabaseServiceKey,
+        studentIds,
+        pushTitle,
+        pushBody,
+        `/student/live-classes?join=${liveClassId}`
+      );
     }
 
     // Send emails in batches

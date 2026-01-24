@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 
 const BREVO_API_KEY = Deno.env.get("BREVO_API_KEY");
 
@@ -10,6 +11,7 @@ const corsHeaders = {
 interface ExamResultEmailRequest {
   studentName: string;
   studentEmail: string;
+  studentId?: string;
   examTitle: string;
   courseName: string;
   score: number;
@@ -18,6 +20,39 @@ interface ExamResultEmailRequest {
   passed: boolean;
   grade?: string;
   feedback?: string;
+}
+
+// Helper function to send push notification
+async function sendPushNotification(
+  supabaseUrl: string,
+  supabaseServiceKey: string,
+  userId: string,
+  title: string,
+  body: string,
+  url: string
+) {
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/send-push-notification`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${supabaseServiceKey}`,
+      },
+      body: JSON.stringify({
+        userId,
+        title,
+        body,
+        url,
+        tag: "exam-result",
+      }),
+    });
+    const result = await response.json();
+    console.log(`Push notification result:`, result);
+    return result;
+  } catch (error) {
+    console.error("Error sending push notification:", error);
+    return null;
+  }
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -30,9 +65,13 @@ const handler = async (req: Request): Promise<Response> => {
       throw new Error("BREVO_API_KEY not configured");
     }
 
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
     const { 
       studentName, 
-      studentEmail, 
+      studentEmail,
+      studentId,
       examTitle, 
       courseName, 
       score, 
@@ -128,6 +167,23 @@ const handler = async (req: Request): Promise<Response> => {
 
     const data = await emailResponse.json();
     console.log("Exam result email sent:", data);
+
+    // Send push notification if studentId is provided
+    if (studentId) {
+      const emoji = passed ? "🎉" : "📝";
+      const pushBody = passed 
+        ? `Congratulations! You passed ${examTitle} with ${percentage.toFixed(0)}%!`
+        : `Your result for ${examTitle}: ${percentage.toFixed(0)}%. Keep practicing!`;
+      
+      await sendPushNotification(
+        supabaseUrl,
+        supabaseServiceKey,
+        studentId,
+        `${emoji} Exam Result Available`,
+        pushBody,
+        "/student/results"
+      );
+    }
 
     if (!emailResponse.ok) {
       throw new Error(data.message || "Failed to send email");

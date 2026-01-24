@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 
 const BREVO_API_KEY = Deno.env.get("BREVO_API_KEY");
 
@@ -11,6 +12,7 @@ const corsHeaders = {
 interface CertificateEmailRequest {
   studentName: string;
   studentEmail: string;
+  studentId: string;
   courseName: string;
   certificateNumber: string;
   grade?: string;
@@ -18,8 +20,40 @@ interface CertificateEmailRequest {
   issueDate: string;
 }
 
+// Helper function to send push notification
+async function sendPushNotification(
+  supabaseUrl: string,
+  supabaseServiceKey: string,
+  userId: string,
+  title: string,
+  body: string,
+  url: string
+) {
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/send-push-notification`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${supabaseServiceKey}`,
+      },
+      body: JSON.stringify({
+        userId,
+        title,
+        body,
+        url,
+        tag: "certificate-issued",
+      }),
+    });
+    const result = await response.json();
+    console.log(`Push notification result:`, result);
+    return result;
+  } catch (error) {
+    console.error("Error sending push notification:", error);
+    return null;
+  }
+}
+
 const handler = async (req: Request): Promise<Response> => {
-  // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -29,9 +63,13 @@ const handler = async (req: Request): Promise<Response> => {
       throw new Error("BREVO_API_KEY not configured");
     }
 
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
     const { 
       studentName, 
-      studentEmail, 
+      studentEmail,
+      studentId,
       courseName, 
       certificateNumber, 
       grade, 
@@ -49,6 +87,7 @@ const handler = async (req: Request): Promise<Response> => {
     const gradeInfo = grade ? `Grade: ${grade}` : '';
     const scoreInfo = finalScore ? `Final Score: ${finalScore.toFixed(1)}%` : '';
 
+    // Send email
     const emailResponse = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: {
@@ -114,6 +153,18 @@ const handler = async (req: Request): Promise<Response> => {
 
     const emailData = await emailResponse.json();
     console.log("Certificate email sent successfully:", emailData);
+
+    // Send push notification if studentId is provided
+    if (studentId) {
+      await sendPushNotification(
+        supabaseUrl,
+        supabaseServiceKey,
+        studentId,
+        "🎓 Certificate Issued!",
+        `Congratulations! Your certificate for ${courseName} is ready. Tap to download.`,
+        "/student/certificates"
+      );
+    }
 
     if (!emailResponse.ok) {
       throw new Error(emailData.message || "Failed to send email");
