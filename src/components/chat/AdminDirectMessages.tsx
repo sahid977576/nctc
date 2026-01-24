@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Send, Paperclip, Search, Users, GraduationCap, UserCog, Shield } from "lucide-react";
+import { Send, Paperclip, Search, Users, GraduationCap, UserCog, Shield, Forward } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,7 @@ import { MessageReactions } from "./MessageReactions";
 import { ReadReceipt } from "./ReadReceipt";
 import { TypingIndicator } from "./TypingIndicator";
 import { useTypingIndicator } from "@/hooks/useTypingIndicator";
+import { MessageForwardModal } from "./MessageForwardModal";
 
 interface AdminDirectMessagesProps {
   currentUserId: string;
@@ -50,6 +51,7 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
   const [newMessage, setNewMessage] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [contactType, setContactType] = useState<"all" | "students" | "teachers">("all");
+  const [forwardMessage, setForwardMessage] = useState<Message | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const { handleTyping, clearTyping } = useTypingIndicator(currentUserId, selectedContact?.id || null);
@@ -443,12 +445,23 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
                           )}
                           {renderFileAttachment(msg)}
                         </div>
-                        <MessageReactions
-                          messageId={msg.id}
-                          messageType="direct"
-                          currentUserId={currentUserId}
-                          isOwnMessage={isOwn}
-                        />
+                        <div className={cn("flex items-center gap-1", isOwn ? "flex-row-reverse" : "")}>
+                          <MessageReactions
+                            messageId={msg.id}
+                            messageType="direct"
+                            currentUserId={currentUserId}
+                            isOwnMessage={isOwn}
+                          />
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => setForwardMessage(msg)}
+                            title="Forward message"
+                          >
+                            <Forward className="w-3 h-3" />
+                          </Button>
+                        </div>
                         <div className="flex items-center gap-1 mt-1">
                           <span className="text-xs text-muted-foreground">
                             {format(new Date(msg.created_at), "h:mm a")}
@@ -510,6 +523,19 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
           </div>
         )}
       </Card>
+
+      <MessageForwardModal
+        isOpen={!!forwardMessage}
+        onClose={() => setForwardMessage(null)}
+        messageContent={forwardMessage?.content || null}
+        messageFileUrl={forwardMessage?.file_url}
+        messageFileName={forwardMessage?.file_name}
+        messageFileType={forwardMessage?.file_type}
+        currentUserId={currentUserId}
+        currentUserName={currentUserName}
+        contacts={contacts.map(c => ({ ...c, role: c.role as "admin" | "teacher" | "student" | undefined }))}
+        userRole="admin"
+      />
     </div>
   );
 }

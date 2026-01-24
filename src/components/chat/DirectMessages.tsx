@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Send, MessageCircle, ArrowLeft, Users, Search, Paperclip, X, Image, File, Video, Phone, Clock, Shield, GraduationCap } from "lucide-react";
+import { Send, MessageCircle, ArrowLeft, Users, Search, Paperclip, X, Image, File, Video, Phone, Clock, Shield, GraduationCap, Forward, UserCog } from "lucide-react";
 import { format, isToday, isYesterday } from "date-fns";
 import { generateSecureRoomName } from "@/components/live-class/JitsiMeeting";
 import VideoCallModal from "./VideoCallModal";
@@ -19,7 +19,7 @@ import { MessageReactions } from "./MessageReactions";
 import { ReadReceipt } from "./ReadReceipt";
 import { TypingIndicator } from "./TypingIndicator";
 import { useTypingIndicator } from "@/hooks/useTypingIndicator";
-
+import { MessageForwardModal } from "./MessageForwardModal";
 interface DirectMessagesProps {
   currentUserId: string;
   currentUserName: string;
@@ -58,6 +58,7 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
   const [showDeviceTest, setShowDeviceTest] = useState(false);
   const [pendingCallType, setPendingCallType] = useState<"video" | "audio" | null>(null);
   const [showCallHistory, setShowCallHistory] = useState(false);
+  const [forwardMessage, setForwardMessage] = useState<Message | null>(null);
   const [activeCall, setActiveCall] = useState<{
     id: string;
     roomName: string;
@@ -72,12 +73,12 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
   const queryClient = useQueryClient();
   const { handleTyping, clearTyping } = useTypingIndicator(currentUserId, selectedContact?.id || null);
 
-  // Fetch contacts (teachers + admins for students, students for teachers)
+  // Fetch contacts (teachers + admins + same-course students for students, students + admins for teachers)
   const { data: contacts = [], isLoading: contactsLoading } = useQuery({
     queryKey: ["dm-contacts", currentUserId, userRole],
     queryFn: async () => {
-      // For students: get teachers from their enrolled courses + all admins
-      // For teachers: get students from their courses
+      // For students: get teachers from their enrolled courses + all admins + same-course students
+      // For teachers: get students from their courses + admins
       if (userRole === "student") {
         // Get all admin user_ids
         const { data: adminRoles } = await supabase
@@ -137,8 +138,32 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
           teachers = (teacherProfiles || []).map(t => ({ ...t, roll_number: null, role: "teacher" as const })) as Contact[];
         }
 
-        // Combine teachers and admins, remove duplicates
-        const allContacts = [...teachers, ...(adminProfiles || []).map(a => ({ ...a, roll_number: null, role: "admin" as const }))];
+        // Get same-course students (students enrolled in the same courses)
+        const { data: sameCoursEnrollments } = await supabase
+          .from("enrollments")
+          .select("student_id")
+          .in("course_id", courseIds)
+          .eq("status", "active")
+          .neq("student_id", currentUserId);
+
+        const sameStudentIds = [...new Set(sameCoursEnrollments?.map(e => e.student_id) || [])];
+
+        let sameCourseStudents: Contact[] = [];
+        if (sameStudentIds.length > 0) {
+          const { data: studentProfiles } = await supabase
+            .from("profiles")
+            .select("id, full_name, avatar_url, roll_number, email")
+            .in("id", sameStudentIds);
+
+          sameCourseStudents = (studentProfiles || []).map(s => ({ ...s, role: "student" as const })) as Contact[];
+        }
+
+        // Combine teachers, admins, and same-course students, remove duplicates
+        const allContacts = [
+          ...teachers, 
+          ...(adminProfiles || []).map(a => ({ ...a, roll_number: null, role: "admin" as const })),
+          ...sameCourseStudents
+        ];
         const uniqueContacts = allContacts.filter((contact, index, self) =>
           index === self.findIndex(c => c.id === contact.id)
         );
@@ -734,6 +759,12 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
                             Teacher
                           </Badge>
                         )}
+                        {contact.role === "student" && (
+                          <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-success text-success">
+                            <UserCog className="w-3 h-3 mr-1" />
+                            Student
+                          </Badge>
+                        )}
                       </div>
                       <p className="text-sm text-muted-foreground truncate">
                         {contact.roll_number || contact.email}
@@ -779,6 +810,12 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
                     <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-primary text-primary">
                       <GraduationCap className="w-3 h-3 mr-1" />
                       Teacher
+                    </Badge>
+                  )}
+                  {selectedContact.role === "student" && (
+                    <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-success text-success">
+                      <UserCog className="w-3 h-3 mr-1" />
+                      Student
                     </Badge>
                   )}
                 </div>
@@ -831,7 +868,7 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
                   >
                     <div className={`max-w-[70%] flex flex-col group ${isOwn ? "items-end" : "items-start"}`}>
                       <div
-                        className={`rounded-2xl px-4 py-2 ${
+                        className={`rounded-2xl px-4 py-2 relative ${
                           isOwn
                             ? "bg-primary text-primary-foreground rounded-br-md"
                             : "bg-muted rounded-bl-md"
@@ -844,12 +881,23 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
                         )}
                         {renderFileAttachment(msg)}
                       </div>
-                      <MessageReactions
-                        messageId={msg.id}
-                        messageType="direct"
-                        currentUserId={currentUserId}
-                        isOwnMessage={isOwn}
-                      />
+                      <div className={`flex items-center gap-1 ${isOwn ? "flex-row-reverse" : ""}`}>
+                        <MessageReactions
+                          messageId={msg.id}
+                          messageType="direct"
+                          currentUserId={currentUserId}
+                          isOwnMessage={isOwn}
+                        />
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                          onClick={() => setForwardMessage(msg)}
+                          title="Forward message"
+                        >
+                          <Forward className="w-3 h-3" />
+                        </Button>
+                      </div>
                       <div
                         className={`flex items-center gap-1 text-xs text-muted-foreground mt-1 ${
                           isOwn ? "flex-row-reverse" : ""
@@ -931,6 +979,19 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
       callData={activeCall}
       currentUserName={currentUserName}
       onCallEnded={handleCallEnded}
+    />
+
+    <MessageForwardModal
+      isOpen={!!forwardMessage}
+      onClose={() => setForwardMessage(null)}
+      messageContent={forwardMessage?.content || null}
+      messageFileUrl={forwardMessage?.file_url}
+      messageFileName={forwardMessage?.file_name}
+      messageFileType={forwardMessage?.file_type}
+      currentUserId={currentUserId}
+      currentUserName={currentUserName}
+      contacts={contacts}
+      userRole={userRole}
     />
     </>
   );
