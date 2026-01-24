@@ -30,14 +30,25 @@ export function usePushNotifications() {
 
   useEffect(() => {
     const checkSupport = async () => {
-      const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-      setIsSupported(supported);
-      
-      if (supported) {
-        setPermission(Notification.permission);
-        await checkSubscription();
+      try {
+        const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+        setIsSupported(supported);
+        
+        if (supported) {
+          setPermission(Notification.permission);
+          
+          // Only check subscription if service worker is already registered
+          const registration = await navigator.serviceWorker.getRegistration();
+          if (registration) {
+            const subscription = await registration.pushManager.getSubscription();
+            setIsSubscribed(!!subscription);
+          }
+        }
+      } catch (error) {
+        console.error('Error checking push support:', error);
+      } finally {
+        setIsLoading(false);
       }
-      setIsLoading(false);
     };
 
     checkSupport();
