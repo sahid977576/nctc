@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +19,9 @@ import { useTypingIndicator } from "@/hooks/useTypingIndicator";
 import { MessageForwardModal } from "./MessageForwardModal";
 import { VoiceMessageRecorder } from "./VoiceMessageRecorder";
 import { VoiceMessagePlayer } from "./VoiceMessagePlayer";
+import { ChatSearchPanel } from "./ChatSearchPanel";
+import { MessagePinButton } from "./MessagePinButton";
+import { PinnedMessagesPanel } from "./PinnedMessagesPanel";
 
 interface AdminDirectMessagesProps {
   currentUserId: string;
@@ -54,9 +57,28 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
   const [searchQuery, setSearchQuery] = useState("");
   const [contactType, setContactType] = useState<"all" | "students" | "teachers">("all");
   const [forwardMessage, setForwardMessage] = useState<Message | null>(null);
+  const [showChatSearch, setShowChatSearch] = useState(false);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const queryClient = useQueryClient();
   const { handleTyping, clearTyping } = useTypingIndicator(currentUserId, selectedContact?.id || null);
+
+  // Generate conversation ID for pinning (sorted user ids)
+  const getConversationId = useCallback(() => {
+    if (!selectedContact) return "";
+    return [currentUserId, selectedContact.id].sort().join("-");
+  }, [currentUserId, selectedContact]);
+
+  // Navigate to a specific message
+  const navigateToMessage = useCallback((messageId: string) => {
+    const messageElement = messageRefs.current.get(messageId);
+    if (messageElement) {
+      messageElement.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightedMessageId(messageId);
+      setTimeout(() => setHighlightedMessageId(null), 2000);
+    }
+  }, []);
 
   // Fetch all users (students and teachers) - get ALL profiles first without RLS filtering issues
   const { data: contacts = [], isLoading: contactsLoading } = useQuery({
@@ -442,46 +464,80 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
         {selectedContact ? (
           <>
             <CardHeader className="border-b py-3">
-              <div className="flex items-center gap-3">
-                <Avatar className="h-10 w-10">
-                  <AvatarImage src={selectedContact.avatar_url || undefined} />
-                  <AvatarFallback>
-                    {selectedContact.full_name.charAt(0).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <div>
-                  <CardTitle className="text-base flex items-center gap-2">
-                    {selectedContact.full_name}
-                    {selectedContact.role === "teacher" && (
-                      <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-primary text-primary">
-                        <GraduationCap className="w-3 h-3 mr-1" />
-                        Teacher
-                      </Badge>
-                    )}
-                    {selectedContact.role === "student" && (
-                      <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-success text-success">
-                        <UserCog className="w-3 h-3 mr-1" />
-                        Student
-                      </Badge>
-                    )}
-                  </CardTitle>
-                  <p className="text-xs text-muted-foreground">
-                    {selectedContact.roll_number || selectedContact.email}
-                  </p>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Avatar className="h-10 w-10">
+                    <AvatarImage src={selectedContact.avatar_url || undefined} />
+                    <AvatarFallback>
+                      {selectedContact.full_name.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      {selectedContact.full_name}
+                      {selectedContact.role === "teacher" && (
+                        <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-primary text-primary">
+                          <GraduationCap className="w-3 h-3 mr-1" />
+                          Teacher
+                        </Badge>
+                      )}
+                      {selectedContact.role === "student" && (
+                        <Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-success text-success">
+                          <UserCog className="w-3 h-3 mr-1" />
+                          Student
+                        </Badge>
+                      )}
+                    </CardTitle>
+                    <p className="text-xs text-muted-foreground">
+                      {selectedContact.roll_number || selectedContact.email}
+                    </p>
+                  </div>
                 </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setShowChatSearch(true)}
+                  title="Search in conversation"
+                >
+                  <Search className="w-4 h-4" />
+                </Button>
               </div>
             </CardHeader>
-            <CardContent className="flex-1 p-0 flex flex-col">
+
+            {/* Pinned Messages Panel */}
+            {selectedContact && (
+              <PinnedMessagesPanel
+                conversationId={getConversationId()}
+                messageType="direct"
+                onNavigateToMessage={navigateToMessage}
+                currentUserId={currentUserId}
+              />
+            )}
+
+            <CardContent className="flex-1 p-0 flex flex-col relative">
+              {/* Chat Search Panel */}
+              <ChatSearchPanel
+                messages={messages}
+                isOpen={showChatSearch}
+                onClose={() => setShowChatSearch(false)}
+                onNavigateToMessage={navigateToMessage}
+              />
+
               <ScrollArea className="flex-1 p-4">
                 <div className="space-y-4">
                   {messages.map((msg) => {
                     const isOwn = msg.sender_id === currentUserId;
+                    const isHighlighted = highlightedMessageId === msg.id;
                     return (
                       <div
                         key={msg.id}
+                        ref={(el) => {
+                          if (el) messageRefs.current.set(msg.id, el);
+                        }}
                         className={cn(
-                          "flex flex-col max-w-[70%] group",
-                          isOwn ? "ml-auto items-end" : "mr-auto items-start"
+                          "flex flex-col max-w-[70%] group transition-all duration-300",
+                          isOwn ? "ml-auto items-end" : "mr-auto items-start",
+                          isHighlighted && "bg-yellow-100 dark:bg-yellow-900/30 -mx-2 px-2 py-1 rounded-lg"
                         )}
                       >
                         <div
@@ -505,6 +561,12 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
                             messageType="direct"
                             currentUserId={currentUserId}
                             isOwnMessage={isOwn}
+                          />
+                          <MessagePinButton
+                            messageId={msg.id}
+                            messageType="direct"
+                            conversationId={getConversationId()}
+                            currentUserId={currentUserId}
                           />
                           <Button
                             variant="ghost"
