@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,9 @@ import { useTypingIndicator } from "@/hooks/useTypingIndicator";
 import { MessageForwardModal } from "./MessageForwardModal";
 import { VoiceMessageRecorder } from "./VoiceMessageRecorder";
 import { VoiceMessagePlayer } from "./VoiceMessagePlayer";
+import { ChatSearchPanel } from "./ChatSearchPanel";
+import { MessagePinButton } from "./MessagePinButton";
+import { PinnedMessagesPanel } from "./PinnedMessagesPanel";
 
 interface DirectMessagesProps {
   currentUserId: string;
@@ -62,6 +65,8 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
   const [pendingCallType, setPendingCallType] = useState<"video" | "audio" | null>(null);
   const [showCallHistory, setShowCallHistory] = useState(false);
   const [forwardMessage, setForwardMessage] = useState<Message | null>(null);
+  const [showChatSearch, setShowChatSearch] = useState(false);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const [activeCall, setActiveCall] = useState<{
     id: string;
     roomName: string;
@@ -72,9 +77,26 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
   } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { handleTyping, clearTyping } = useTypingIndicator(currentUserId, selectedContact?.id || null);
+
+  // Generate conversation ID for pinning (sorted user ids)
+  const getConversationId = useCallback(() => {
+    if (!selectedContact) return "";
+    return [currentUserId, selectedContact.id].sort().join("-");
+  }, [currentUserId, selectedContact]);
+
+  // Navigate to a specific message
+  const navigateToMessage = useCallback((messageId: string) => {
+    const messageElement = messageRefs.current.get(messageId);
+    if (messageElement) {
+      messageElement.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightedMessageId(messageId);
+      setTimeout(() => setHighlightedMessageId(null), 2000);
+    }
+  }, []);
 
   // Fetch contacts (teachers + admins + same-course students for students, students + admins for teachers)
   const { data: contacts = [], isLoading: contactsLoading } = useQuery({
@@ -875,6 +897,14 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
               <Button
                 variant="ghost"
                 size="icon"
+                onClick={() => setShowChatSearch(true)}
+                title="Search in conversation"
+              >
+                <Search className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
                 onClick={() => startCallWithTest("audio")}
                 title="Audio Call"
               >
@@ -892,7 +922,25 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
           </div>
         </CardHeader>
 
-      <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
+        {/* Pinned Messages Panel */}
+        {selectedContact && (
+          <PinnedMessagesPanel
+            conversationId={getConversationId()}
+            messageType="direct"
+            onNavigateToMessage={navigateToMessage}
+            currentUserId={currentUserId}
+          />
+        )}
+
+      <CardContent className="flex-1 flex flex-col p-0 overflow-hidden relative">
+        {/* Chat Search Panel */}
+        <ChatSearchPanel
+          messages={messages}
+          isOpen={showChatSearch}
+          onClose={() => setShowChatSearch(false)}
+          onNavigateToMessage={navigateToMessage}
+        />
+
         <ScrollArea className="flex-1 p-4" ref={scrollRef}>
           {messagesLoading ? (
             <div className="flex items-center justify-center h-full">
@@ -908,10 +956,16 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
             <div className="space-y-4">
               {messages.map((msg) => {
                 const isOwn = msg.sender_id === currentUserId;
+                const isHighlighted = highlightedMessageId === msg.id;
                 return (
                   <div
                     key={msg.id}
-                    className={`flex ${isOwn ? "justify-end" : "justify-start"}`}
+                    ref={(el) => {
+                      if (el) messageRefs.current.set(msg.id, el);
+                    }}
+                    className={`flex ${isOwn ? "justify-end" : "justify-start"} transition-all duration-300 ${
+                      isHighlighted ? "bg-yellow-100 dark:bg-yellow-900/30 -mx-2 px-2 py-1 rounded-lg" : ""
+                    }`}
                   >
                     <div className={`max-w-[70%] flex flex-col group ${isOwn ? "items-end" : "items-start"}`}>
                       <div
@@ -934,6 +988,12 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
                           messageType="direct"
                           currentUserId={currentUserId}
                           isOwnMessage={isOwn}
+                        />
+                        <MessagePinButton
+                          messageId={msg.id}
+                          messageType="direct"
+                          conversationId={getConversationId()}
+                          currentUserId={currentUserId}
                         />
                         <Button
                           variant="ghost"

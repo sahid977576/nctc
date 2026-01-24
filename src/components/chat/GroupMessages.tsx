@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,11 +11,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Send, Paperclip, Plus, Users, UsersRound, Settings, UserPlus } from "lucide-react";
+import { Send, Paperclip, Plus, Users, UsersRound, Settings, UserPlus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { MessageReactions } from "./MessageReactions";
+import { MessagePinButton } from "./MessagePinButton";
+import { PinnedMessagesPanel } from "./PinnedMessagesPanel";
+import { ChatSearchPanel } from "./ChatSearchPanel";
 
 interface GroupMessagesProps {
   currentUserId: string;
@@ -63,8 +66,21 @@ export function GroupMessages({ currentUserId, currentUserName, userRole }: Grou
   const [newGroupName, setNewGroupName] = useState("");
   const [newGroupDescription, setNewGroupDescription] = useState("");
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+  const [showChatSearch, setShowChatSearch] = useState(false);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const queryClient = useQueryClient();
+
+  // Navigate to a specific message
+  const navigateToMessage = useCallback((messageId: string) => {
+    const messageElement = messageRefs.current.get(messageId);
+    if (messageElement) {
+      messageElement.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightedMessageId(messageId);
+      setTimeout(() => setHighlightedMessageId(null), 2000);
+    }
+  }, []);
 
   // Fetch groups
   const { data: groups = [], isLoading: groupsLoading } = useQuery({
@@ -497,64 +513,95 @@ export function GroupMessages({ currentUserId, currentUserName, userRole }: Grou
                     </p>
                   </div>
                 </div>
-                <Dialog open={addMembersDialogOpen} onOpenChange={setAddMembersDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button variant="outline" size="sm">
-                      <UserPlus className="h-4 w-4 mr-1" />
-                      Add
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Add Members</DialogTitle>
-                    </DialogHeader>
-                    <ScrollArea className="h-64">
-                      {allUsers.filter(u => u.id !== currentUserId).map((user) => (
-                        <div
-                          key={user.id}
-                          className="flex items-center gap-3 p-2 hover:bg-muted rounded-md cursor-pointer"
-                          onClick={() => toggleUserSelection(user.id)}
-                        >
-                          <Checkbox
-                            checked={selectedUsers.includes(user.id)}
-                            onCheckedChange={() => toggleUserSelection(user.id)}
-                          />
-                          <Avatar className="h-8 w-8">
-                            <AvatarImage src={user.avatar_url || undefined} />
-                            <AvatarFallback>
-                              {user.full_name.charAt(0).toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <p className="text-sm font-medium">{user.full_name}</p>
-                            <p className="text-xs text-muted-foreground capitalize">{user.role}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </ScrollArea>
-                    <DialogFooter>
-                      <Button
-                        onClick={() => addMembers.mutate()}
-                        disabled={selectedUsers.length === 0 || addMembers.isPending}
-                      >
-                        Add Selected
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setShowChatSearch(true)}
+                    title="Search in conversation"
+                  >
+                    <Search className="h-4 w-4" />
+                  </Button>
+                  <Dialog open={addMembersDialogOpen} onOpenChange={setAddMembersDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm">
+                        <UserPlus className="h-4 w-4 mr-1" />
+                        Add
                       </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Add Members</DialogTitle>
+                      </DialogHeader>
+                      <ScrollArea className="h-64">
+                        {allUsers.filter(u => u.id !== currentUserId).map((user) => (
+                          <div
+                            key={user.id}
+                            className="flex items-center gap-3 p-2 hover:bg-muted rounded-md cursor-pointer"
+                            onClick={() => toggleUserSelection(user.id)}
+                          >
+                            <Checkbox
+                              checked={selectedUsers.includes(user.id)}
+                              onCheckedChange={() => toggleUserSelection(user.id)}
+                            />
+                            <Avatar className="h-8 w-8">
+                              <AvatarImage src={user.avatar_url || undefined} />
+                              <AvatarFallback>
+                                {user.full_name.charAt(0).toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <p className="text-sm font-medium">{user.full_name}</p>
+                              <p className="text-xs text-muted-foreground capitalize">{user.role}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </ScrollArea>
+                      <DialogFooter>
+                        <Button
+                          onClick={() => addMembers.mutate()}
+                          disabled={selectedUsers.length === 0 || addMembers.isPending}
+                        >
+                          Add Selected
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
               </div>
             </CardHeader>
-            <CardContent className="flex-1 p-0 flex flex-col">
+            {/* Pinned Messages Panel */}
+            <PinnedMessagesPanel
+              conversationId={selectedGroup.id}
+              messageType="group"
+              onNavigateToMessage={navigateToMessage}
+              currentUserId={currentUserId}
+            />
+
+            <CardContent className="flex-1 p-0 flex flex-col relative">
+              {/* Chat Search Panel */}
+              <ChatSearchPanel
+                messages={messages}
+                isOpen={showChatSearch}
+                onClose={() => setShowChatSearch(false)}
+                onNavigateToMessage={navigateToMessage}
+              />
+
               <ScrollArea className="flex-1 p-4">
                 <div className="space-y-4">
                   {messages.map((msg) => {
                     const isOwn = msg.sender_id === currentUserId;
+                    const isHighlighted = highlightedMessageId === msg.id;
                     return (
                       <div
                         key={msg.id}
+                        ref={(el) => {
+                          if (el) messageRefs.current.set(msg.id, el);
+                        }}
                         className={cn(
-                          "flex flex-col max-w-[70%] group",
-                          isOwn ? "ml-auto items-end" : "mr-auto items-start"
+                          "flex flex-col max-w-[70%] group transition-all duration-300",
+                          isOwn ? "ml-auto items-end" : "mr-auto items-start",
+                          isHighlighted && "bg-yellow-100 dark:bg-yellow-900/30 -mx-2 px-2 py-1 rounded-lg"
                         )}
                       >
                         {!isOwn && msg.sender && (
@@ -585,12 +632,20 @@ export function GroupMessages({ currentUserId, currentUserName, userRole }: Grou
                           )}
                           {renderFileAttachment(msg)}
                         </div>
-                        <MessageReactions
-                          messageId={msg.id}
-                          messageType="group"
-                          currentUserId={currentUserId}
-                          isOwnMessage={isOwn}
-                        />
+                        <div className="flex items-center gap-1">
+                          <MessageReactions
+                            messageId={msg.id}
+                            messageType="group"
+                            currentUserId={currentUserId}
+                            isOwnMessage={isOwn}
+                          />
+                          <MessagePinButton
+                            messageId={msg.id}
+                            messageType="group"
+                            conversationId={selectedGroup.id}
+                            currentUserId={currentUserId}
+                          />
+                        </div>
                         <span className="text-xs text-muted-foreground mt-1">
                           {format(new Date(msg.created_at), "h:mm a")}
                         </span>
