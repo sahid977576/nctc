@@ -263,49 +263,51 @@ const AdminPayments = () => {
                 <p className="text-muted-foreground">Payments will appear here when students enroll in paid courses.</p>
               </div>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Student</TableHead>
-                    <TableHead>Course</TableHead>
-                    <TableHead>Amount</TableHead>
-                    <TableHead>Transaction ID</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {payments.map((payment) => (
-                    <TableRow key={payment.id}>
-                      <TableCell>{new Date(payment.payment_date).toLocaleDateString()}</TableCell>
-                      <TableCell>{payment.enrollment?.student?.full_name || "N/A"}</TableCell>
-                      <TableCell>{payment.enrollment?.course?.title || "N/A"}</TableCell>
-                      <TableCell className="font-semibold">₹{payment.amount.toLocaleString()}</TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {payment.razorpay_payment_id || payment.razorpay_order_id || "-"}
-                      </TableCell>
-                      <TableCell>{getStatusBadge(payment.status)}</TableCell>
-                      <TableCell className="text-right">
-                        <Select
-                          value={payment.status}
-                          onValueChange={(value) => handleStatusChange(payment.id, value as "pending" | "success" | "failed")}
-                          disabled={updatingPaymentId === payment.id}
-                        >
-                          <SelectTrigger className="w-32">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="pending">Pending</SelectItem>
-                            <SelectItem value="success">Success</SelectItem>
-                            <SelectItem value="failed">Failed</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </TableCell>
+              <div className="overflow-x-auto -mx-4 sm:mx-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Student</TableHead>
+                      <TableHead className="hidden sm:table-cell">Course</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead className="hidden lg:table-cell">Transaction ID</TableHead>
+                      <TableHead className="hidden sm:table-cell">Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {payments.map((payment) => (
+                      <TableRow key={payment.id}>
+                        <TableCell className="text-xs sm:text-sm">{new Date(payment.payment_date).toLocaleDateString()}</TableCell>
+                        <TableCell>{payment.enrollment?.student?.full_name || "N/A"}</TableCell>
+                        <TableCell className="hidden sm:table-cell">{payment.enrollment?.course?.title || "N/A"}</TableCell>
+                        <TableCell className="font-semibold">₹{payment.amount.toLocaleString()}</TableCell>
+                        <TableCell className="hidden lg:table-cell font-mono text-xs">
+                          {payment.razorpay_payment_id || payment.razorpay_order_id || "-"}
+                        </TableCell>
+                        <TableCell className="hidden sm:table-cell">{getStatusBadge(payment.status)}</TableCell>
+                        <TableCell className="text-right">
+                          <Select
+                            value={payment.status}
+                            onValueChange={(value) => handleStatusChange(payment.id, value as "pending" | "success" | "failed")}
+                            disabled={updatingPaymentId === payment.id}
+                          >
+                            <SelectTrigger className="w-24 sm:w-32">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="pending">Pending</SelectItem>
+                              <SelectItem value="success">Success</SelectItem>
+                              <SelectItem value="failed">Failed</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             )}
           </CardContent>
         </Card>

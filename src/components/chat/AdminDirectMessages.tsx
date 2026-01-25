@@ -377,7 +377,7 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
   };
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 h-[600px]">
+    <div className="flex flex-col md:grid md:grid-cols-3 gap-4 h-auto md:h-[600px]">
       {/* Contacts List */}
       <Card className="md:col-span-1">
         <CardHeader className="pb-2">
@@ -403,7 +403,7 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
           </Tabs>
         </CardHeader>
         <CardContent className="p-0">
-          <ScrollArea className="h-[420px]">
+          <ScrollArea className="h-[300px] md:h-[420px]">
             {contactsLoading ? (
               <div className="flex items-center justify-center py-8">
                 <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />

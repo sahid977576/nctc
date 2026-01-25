@@ -305,10 +305,10 @@ const AdminStudents = () => {
   return (
     <DashboardLayout role="admin" userName={profile?.full_name || "Admin"}>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-display font-bold">Students Management</h1>
-            <p className="text-muted-foreground">Manage all registered students and enrollments</p>
+            <h1 className="text-xl sm:text-2xl font-display font-bold">Students Management</h1>
+            <p className="text-sm text-muted-foreground">Manage all registered students and enrollments</p>
           </div>
         </div>
 
@@ -327,14 +327,14 @@ const AdminStudents = () => {
 
           <TabsContent value="students">
             <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center gap-2">
+              <CardHeader className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
                     <Users className="w-5 h-5" />
                     All Students ({filteredStudents.length})
                   </CardTitle>
                   {selectedStudents.size > 0 && (
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3">
                       <span className="text-sm text-muted-foreground">
                         {selectedStudents.size} selected
                       </span>
@@ -365,49 +365,51 @@ const AdminStudents = () => {
                 ) : filteredStudents.length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground">No students found</div>
                 ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-12">
-                          <Checkbox 
-                            checked={selectedStudents.size === filteredStudents.length && filteredStudents.length > 0}
-                            onCheckedChange={selectAllStudents}
-                          />
-                        </TableHead>
-                        <TableHead>Roll No</TableHead>
-                        <TableHead>Reg. No</TableHead>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Email</TableHead>
-                        <TableHead>Phone</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredStudents.map((student) => (
-                        <TableRow key={student.id} className={selectedStudents.has(student.id) ? "bg-muted/50" : ""}>
-                          <TableCell>
+                  <div className="overflow-x-auto -mx-4 sm:mx-0">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-12">
                             <Checkbox 
-                              checked={selectedStudents.has(student.id)}
-                              onCheckedChange={() => toggleSelectStudent(student.id)}
-                              disabled={!student.roll_number}
+                              checked={selectedStudents.size === filteredStudents.length && filteredStudents.length > 0}
+                              onCheckedChange={selectAllStudents}
                             />
-                          </TableCell>
-                          <TableCell className="font-mono">{student.roll_number || "N/A"}</TableCell>
-                          <TableCell className="font-mono text-xs">{student.registration_number || "N/A"}</TableCell>
-                          <TableCell className="font-medium">{student.full_name}</TableCell>
-                          <TableCell>{student.email || "N/A"}</TableCell>
-                          <TableCell>{student.phone || "N/A"}</TableCell>
-                          <TableCell><Badge className="bg-primary text-primary-foreground">Active</Badge></TableCell>
-                          <TableCell className="text-right space-x-1">
-                            <Button variant="ghost" size="sm" onClick={() => handleView(student)}><Eye className="w-4 h-4" /></Button>
-                            <Button variant="ghost" size="sm" onClick={() => handleEditOpen(student)}><Edit className="w-4 h-4" /></Button>
-                            <Button variant="ghost" size="sm" onClick={() => handleDeleteOpen(student)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
-                          </TableCell>
+                          </TableHead>
+                          <TableHead>Roll No</TableHead>
+                          <TableHead className="hidden sm:table-cell">Reg. No</TableHead>
+                          <TableHead>Name</TableHead>
+                          <TableHead className="hidden md:table-cell">Email</TableHead>
+                          <TableHead className="hidden lg:table-cell">Phone</TableHead>
+                          <TableHead className="hidden sm:table-cell">Status</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredStudents.map((student) => (
+                          <TableRow key={student.id} className={selectedStudents.has(student.id) ? "bg-muted/50" : ""}>
+                            <TableCell>
+                              <Checkbox 
+                                checked={selectedStudents.has(student.id)}
+                                onCheckedChange={() => toggleSelectStudent(student.id)}
+                                disabled={!student.roll_number}
+                              />
+                            </TableCell>
+                            <TableCell className="font-mono text-xs sm:text-sm">{student.roll_number || "N/A"}</TableCell>
+                            <TableCell className="hidden sm:table-cell font-mono text-xs">{student.registration_number || "N/A"}</TableCell>
+                            <TableCell className="font-medium">{student.full_name}</TableCell>
+                            <TableCell className="hidden md:table-cell">{student.email || "N/A"}</TableCell>
+                            <TableCell className="hidden lg:table-cell">{student.phone || "N/A"}</TableCell>
+                            <TableCell className="hidden sm:table-cell"><Badge className="bg-primary text-primary-foreground">Active</Badge></TableCell>
+                            <TableCell className="text-right space-x-1">
+                              <Button variant="ghost" size="sm" onClick={() => handleView(student)}><Eye className="w-4 h-4" /></Button>
+                              <Button variant="ghost" size="sm" onClick={() => handleEditOpen(student)}><Edit className="w-4 h-4" /></Button>
+                              <Button variant="ghost" size="sm" onClick={() => handleDeleteOpen(student)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
                 )}
               </CardContent>
             </Card>
@@ -420,30 +422,32 @@ const AdminStudents = () => {
                 {enrollments.length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground">No enrollments found</div>
                 ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Roll No</TableHead>
-                        <TableHead>Student Name</TableHead>
-                        <TableHead>Email</TableHead>
-                        <TableHead>Course</TableHead>
-                        <TableHead>Enrollment Date</TableHead>
-                        <TableHead>Status</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {enrollments.map((enrollment) => (
-                        <TableRow key={enrollment.id}>
-                          <TableCell className="font-mono">{enrollment.student?.roll_number || "N/A"}</TableCell>
-                          <TableCell className="font-medium">{enrollment.student?.full_name || "N/A"}</TableCell>
-                          <TableCell>{enrollment.student?.email || "N/A"}</TableCell>
-                          <TableCell>{enrollment.course?.title || "N/A"}</TableCell>
-                          <TableCell>{new Date(enrollment.enrollment_date).toLocaleDateString()}</TableCell>
-                          <TableCell>{getStatusBadge(enrollment.status)}</TableCell>
+                  <div className="overflow-x-auto -mx-4 sm:mx-0">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Roll No</TableHead>
+                          <TableHead>Student Name</TableHead>
+                          <TableHead className="hidden md:table-cell">Email</TableHead>
+                          <TableHead className="hidden sm:table-cell">Course</TableHead>
+                          <TableHead className="hidden lg:table-cell">Enrollment Date</TableHead>
+                          <TableHead>Status</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {enrollments.map((enrollment) => (
+                          <TableRow key={enrollment.id}>
+                            <TableCell className="font-mono text-xs sm:text-sm">{enrollment.student?.roll_number || "N/A"}</TableCell>
+                            <TableCell className="font-medium">{enrollment.student?.full_name || "N/A"}</TableCell>
+                            <TableCell className="hidden md:table-cell">{enrollment.student?.email || "N/A"}</TableCell>
+                            <TableCell className="hidden sm:table-cell">{enrollment.course?.title || "N/A"}</TableCell>
+                            <TableCell className="hidden lg:table-cell">{new Date(enrollment.enrollment_date).toLocaleDateString()}</TableCell>
+                            <TableCell>{getStatusBadge(enrollment.status)}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
                 )}
               </CardContent>
             </Card>

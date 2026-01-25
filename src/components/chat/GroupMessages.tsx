@@ -382,7 +382,7 @@ export function GroupMessages({ currentUserId, currentUserName, userRole }: Grou
   };
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 h-[600px]">
+    <div className="flex flex-col md:grid md:grid-cols-3 gap-4 h-auto md:h-[600px]">
       {/* Groups List */}
       <Card className="md:col-span-1">
         <CardHeader className="pb-2">
@@ -462,7 +462,7 @@ export function GroupMessages({ currentUserId, currentUserName, userRole }: Grou
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <ScrollArea className="h-[500px]">
+          <ScrollArea className="h-[300px] md:h-[500px]">
             {groupsLoading ? (
               <div className="flex items-center justify-center py-8">
                 <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />

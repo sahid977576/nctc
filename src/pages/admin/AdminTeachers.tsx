@@ -338,10 +338,10 @@ const AdminTeachers = () => {
     <DashboardLayout role="admin" userName={profile?.full_name || "Admin"}>
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-display font-bold">Teachers Management</h1>
-            <p className="text-muted-foreground">Manage all teachers</p>
+            <h1 className="text-xl sm:text-2xl font-display font-bold">Teachers Management</h1>
+            <p className="text-sm text-muted-foreground">Manage all teachers</p>
           </div>
           <Button onClick={() => setIsAddOpen(true)}>
             <Plus className="w-4 h-4 mr-2" />
@@ -385,60 +385,62 @@ const AdminTeachers = () => {
                 </Button>
               </div>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Phone</TableHead>
-                    <TableHead>Courses</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                {filteredTeachers.map((teacher) => {
-                    const teacherCourses = getTeacherCourses(teacher.id);
-                    return (
-                      <TableRow key={teacher.id}>
-                        <TableCell className="font-medium">{teacher.full_name}</TableCell>
-                        <TableCell>{teacher.email || "N/A"}</TableCell>
-                        <TableCell>{teacher.phone || "N/A"}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Badge variant="outline" className="gap-1">
-                              <BookOpen className="w-3 h-3" />
-                              {teacherCourses.length}
-                            </Badge>
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              className="h-6 px-2 text-xs"
-                              onClick={() => { setSelectedTeacher(teacher); setIsAssignCoursesOpen(true); }}
-                            >
-                              Manage
+              <div className="overflow-x-auto -mx-4 sm:mx-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead className="hidden md:table-cell">Email</TableHead>
+                      <TableHead className="hidden lg:table-cell">Phone</TableHead>
+                      <TableHead className="hidden sm:table-cell">Courses</TableHead>
+                      <TableHead className="hidden sm:table-cell">Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                  {filteredTeachers.map((teacher) => {
+                      const teacherCourses = getTeacherCourses(teacher.id);
+                      return (
+                        <TableRow key={teacher.id}>
+                          <TableCell className="font-medium">{teacher.full_name}</TableCell>
+                          <TableCell className="hidden md:table-cell">{teacher.email || "N/A"}</TableCell>
+                          <TableCell className="hidden lg:table-cell">{teacher.phone || "N/A"}</TableCell>
+                          <TableCell className="hidden sm:table-cell">
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline" className="gap-1">
+                                <BookOpen className="w-3 h-3" />
+                                {teacherCourses.length}
+                              </Badge>
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="h-6 px-2 text-xs"
+                                onClick={() => { setSelectedTeacher(teacher); setIsAssignCoursesOpen(true); }}
+                              >
+                                Manage
+                              </Button>
+                            </div>
+                          </TableCell>
+                          <TableCell className="hidden sm:table-cell">
+                            <Badge className="bg-green-500/10 text-green-600">Active</Badge>
+                          </TableCell>
+                          <TableCell className="text-right space-x-1">
+                            <Button variant="ghost" size="sm" onClick={() => handleView(teacher)}>
+                              <Eye className="w-4 h-4" />
                             </Button>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge className="bg-green-500/10 text-green-600">Active</Badge>
-                        </TableCell>
-                        <TableCell className="text-right space-x-1">
-                          <Button variant="ghost" size="sm" onClick={() => handleView(teacher)}>
-                            <Eye className="w-4 h-4" />
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={() => handleEditOpen(teacher)}>
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={() => { setSelectedTeacher(teacher); setIsDeleteOpen(true); }}>
-                            <Trash2 className="w-4 h-4 text-destructive" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+                            <Button variant="ghost" size="sm" onClick={() => handleEditOpen(teacher)}>
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => { setSelectedTeacher(teacher); setIsDeleteOpen(true); }}>
+                              <Trash2 className="w-4 h-4 text-destructive" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
             )}
           </CardContent>
         </Card>
