@@ -157,7 +157,7 @@ export function BroadcastMessage({ currentUserId, currentUserName }: BroadcastMe
         .select("id")
         .eq("created_by", currentUserId)
         .eq("group_type", recipientType)
-        .single();
+        .maybeSingle();
 
       if (existingGroup) {
         groupId = existingGroup.id;
@@ -172,13 +172,16 @@ export function BroadcastMessage({ currentUserId, currentUserName }: BroadcastMe
         const newMembers = profileIds.filter((id) => !existingMemberIds.has(id));
 
         if (newMembers.length > 0) {
-          await supabase.from("group_members").insert(
+          const { error: membersError } = await supabase.from("group_members").insert(
             newMembers.map((userId) => ({
               group_id: groupId,
               user_id: userId,
               role: "member",
             }))
           );
+          if (membersError) {
+            console.error("Error adding new members:", membersError);
+          }
         }
       } else {
         // Create new broadcast group
@@ -196,21 +199,32 @@ export function BroadcastMessage({ currentUserId, currentUserName }: BroadcastMe
         if (groupError) throw groupError;
         groupId = newGroup.id;
 
-        // Add admin as group admin
-        await supabase.from("group_members").insert({
+        // Add admin as group admin first
+        const { error: adminMemberError } = await supabase.from("group_members").insert({
           group_id: groupId,
           user_id: currentUserId,
           role: "admin",
         });
 
-        // Add all target users as members
-        await supabase.from("group_members").insert(
-          profileIds.map((userId) => ({
-            group_id: groupId,
-            user_id: userId,
-            role: "member",
-          }))
-        );
+        if (adminMemberError) {
+          console.error("Error adding admin as member:", adminMemberError);
+          throw adminMemberError;
+        }
+
+        // Add all target users as members (filter out the admin if they're in the list)
+        const membersToAdd = profileIds.filter(id => id !== currentUserId);
+        if (membersToAdd.length > 0) {
+          const { error: membersError } = await supabase.from("group_members").insert(
+            membersToAdd.map((userId) => ({
+              group_id: groupId,
+              user_id: userId,
+              role: "member",
+            }))
+          );
+          if (membersError) {
+            console.error("Error adding members:", membersError);
+          }
+        }
       }
 
       // Send the message
@@ -231,9 +245,9 @@ export function BroadcastMessage({ currentUserId, currentUserName }: BroadcastMe
       queryClient.invalidateQueries({ queryKey: ["recent-broadcasts"] });
       queryClient.invalidateQueries({ queryKey: ["message-groups"] });
     },
-    onError: (error) => {
-      toast.error("Failed to broadcast message");
-      console.error(error);
+    onError: (error: Error) => {
+      toast.error(`Failed to broadcast message: ${error.message}`);
+      console.error("Broadcast error:", error);
     },
   });
 
