@@ -16,32 +16,39 @@ interface PushPayload {
   icon?: string;
 }
 
-async function sendWebPush(
-  subscription: { endpoint: string; p256dh: string; auth: string },
-  payload: { title: string; body: string; url?: string; tag?: string; icon?: string }
-): Promise<boolean> {
+// Send push notification - the browser's push service will handle system notification
+async function sendPushNotification(
+  endpoint: string,
+  payload: string
+): Promise<{ success: boolean; statusCode?: number }> {
   try {
-    const payloadString = JSON.stringify(payload);
-
-    const response = await fetch(subscription.endpoint, {
+    // Send push to the browser's push service endpoint
+    // The service worker will receive this and show a system notification
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "TTL": "86400",
+        "TTL": "86400", // 24 hours time-to-live
+        "Urgency": "high", // High priority for immediate delivery
       },
-      body: payloadString,
+      body: payload,
     });
 
-    if (!response.ok && response.status !== 201) {
-      console.error(`Push failed with status ${response.status}`);
-      return false;
+    const statusCode = response.status;
+    
+    // 201 Created or 200 OK means success
+    if (statusCode === 201 || statusCode === 200) {
+      console.log(`Push notification sent successfully to endpoint`);
+      return { success: true, statusCode };
     }
 
-    console.log("Push notification sent successfully");
-    return true;
+    // Log detailed error for debugging
+    const errorBody = await response.text();
+    console.error(`Push failed with status ${statusCode}: ${errorBody}`);
+    return { success: false, statusCode };
   } catch (error) {
     console.error("Error sending push notification:", error);
-    return false;
+    return { success: false };
   }
 }
 
@@ -53,6 +60,7 @@ serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const { userId, userIds, title, body, url, tag, icon }: PushPayload = await req.json();
@@ -95,31 +103,39 @@ serve(async (req) => {
 
     console.log(`Found ${subscriptions.length} subscriptions for ${targetUserIds.length} users`);
 
-    const pushPayload = { 
-      title, 
-      body, 
-      url: url || "/", 
-      tag: tag || "notification",
-      icon: icon || "/favicon.ico"
-    };
-    
+    // Payload for the push notification - service worker will display as system notification
+    const pushPayload = JSON.stringify({
+      title,
+      body,
+      url: url || "/",
+      tag: tag || "nctc-notification",
+      icon: icon || "/favicon.ico",
+      // These flags tell the service worker to show as system notification with sound
+      requireInteraction: true,
+      silent: false,
+      timestamp: Date.now(),
+    });
+
     let sentCount = 0;
     const failedEndpoints: string[] = [];
 
     for (const sub of subscriptions) {
-      const success = await sendWebPush(
-        { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth },
-        pushPayload
-      );
-      
-      if (success) {
+      const result = await sendPushNotification(sub.endpoint, pushPayload);
+
+      if (result.success) {
         sentCount++;
       } else {
-        failedEndpoints.push(sub.endpoint);
+        // Mark expired/invalid subscriptions for removal (410 Gone, 404 Not Found)
+        if (result.statusCode === 410 || result.statusCode === 404) {
+          failedEndpoints.push(sub.endpoint);
+          console.log(`Marking subscription for removal (expired/invalid)`);
+        }
       }
     }
 
+    // Remove invalid subscriptions from database
     if (failedEndpoints.length > 0) {
+      console.log(`Removing ${failedEndpoints.length} invalid subscriptions`);
       await supabase
         .from("push_subscriptions")
         .delete()
@@ -127,11 +143,11 @@ serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ 
-        message: "Push notifications processed", 
+      JSON.stringify({
+        message: "Push notifications processed",
         sent: sentCount,
-        failed: failedEndpoints.length,
-        totalUsers: targetUserIds.length
+        failed: subscriptions.length - sentCount,
+        totalUsers: targetUserIds.length,
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
