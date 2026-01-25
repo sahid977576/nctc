@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Send, Paperclip, Search, Users, GraduationCap, UserCog, Shield, Forward, Mic, Play, Pause } from "lucide-react";
+import { Send, Paperclip, Search, Users, GraduationCap, UserCog, Shield, Forward, Mic, Play, Pause, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,7 @@ import { VoiceMessagePlayer } from "./VoiceMessagePlayer";
 import { ChatSearchPanel } from "./ChatSearchPanel";
 import { MessagePinButton } from "./MessagePinButton";
 import { PinnedMessagesPanel } from "./PinnedMessagesPanel";
+import { MessageDeleteButton } from "./MessageDeleteButton";
 
 interface AdminDirectMessagesProps {
   currentUserId: string;
@@ -577,6 +578,11 @@ export function AdminDirectMessages({ currentUserId, currentUserName }: AdminDir
                           >
                             <Forward className="w-3 h-3" />
                           </Button>
+                          <MessageDeleteButton
+                            messageId={msg.id}
+                            messageType="direct"
+                            isOwnMessage={isOwn}
+                          />
                         </div>
                         <div className="flex items-center gap-1 mt-1">
                           <span className="text-xs text-muted-foreground">
