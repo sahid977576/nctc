@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Send, Paperclip, Plus, Users, UsersRound, Settings, UserPlus, Search } from "lucide-react";
+import { Send, Paperclip, Plus, Users, UsersRound, Settings, UserPlus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,7 @@ import { MessageReactions } from "./MessageReactions";
 import { MessagePinButton } from "./MessagePinButton";
 import { PinnedMessagesPanel } from "./PinnedMessagesPanel";
 import { ChatSearchPanel } from "./ChatSearchPanel";
+import { MessageDeleteButton } from "./MessageDeleteButton";
 
 interface GroupMessagesProps {
   currentUserId: string;
@@ -644,6 +645,11 @@ export function GroupMessages({ currentUserId, currentUserName, userRole }: Grou
                             messageType="group"
                             conversationId={selectedGroup.id}
                             currentUserId={currentUserId}
+                          />
+                          <MessageDeleteButton
+                            messageId={msg.id}
+                            messageType="group"
+                            isOwnMessage={isOwn}
                           />
                         </div>
                         <span className="text-xs text-muted-foreground mt-1">

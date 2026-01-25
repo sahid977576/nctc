@@ -25,6 +25,7 @@ import { VoiceMessagePlayer } from "./VoiceMessagePlayer";
 import { ChatSearchPanel } from "./ChatSearchPanel";
 import { MessagePinButton } from "./MessagePinButton";
 import { PinnedMessagesPanel } from "./PinnedMessagesPanel";
+import { MessageDeleteButton } from "./MessageDeleteButton";
 
 interface DirectMessagesProps {
   currentUserId: string;
@@ -1004,6 +1005,11 @@ const DirectMessages = ({ currentUserId, currentUserName, userRole }: DirectMess
                         >
                           <Forward className="w-3 h-3" />
                         </Button>
+                        <MessageDeleteButton
+                          messageId={msg.id}
+                          messageType="direct"
+                          isOwnMessage={isOwn}
+                        />
                       </div>
                       <div
                         className={`flex items-center gap-1 text-xs text-muted-foreground mt-1 ${
