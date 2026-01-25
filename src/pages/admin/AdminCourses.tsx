@@ -159,10 +159,10 @@ const AdminCourses = () => {
   return (
     <DashboardLayout role="admin" userName={profile?.full_name || "Admin"}>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-display font-bold">Courses Management</h1>
-            <p className="text-muted-foreground">Manage all courses</p>
+            <h1 className="text-xl sm:text-2xl font-display font-bold">Courses Management</h1>
+            <p className="text-sm text-muted-foreground">Manage all courses</p>
           </div>
           <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
             <DialogTrigger asChild>
@@ -235,59 +235,61 @@ const AdminCourses = () => {
             ) : courses.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">No courses found. Create your first course!</div>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Title</TableHead>
-                    <TableHead>Duration</TableHead>
-                    <TableHead>Price</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {courses.map((course) => {
-                    const discount = getDiscountPercentage(course.price, course.offer_price);
-                    return (
-                      <TableRow key={course.id}>
-                        <TableCell className="font-medium">
-                          <div className="flex items-center gap-2">
-                            {course.title}
-                            {discount && (
-                              <Badge className="bg-green-500/10 text-green-600 border-green-500/20 text-xs">
-                                {discount}% OFF
-                              </Badge>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell>{course.duration_months} months</TableCell>
-                        <TableCell>
-                          {course.offer_price !== null ? (
-                            <div>
-                              <span className="text-muted-foreground line-through text-sm">₹{course.price?.toLocaleString()}</span>
-                              <span className="ml-2 font-semibold text-green-600">
-                                {course.offer_price === 0 ? "FREE" : `₹${course.offer_price?.toLocaleString()}`}
-                              </span>
+              <div className="overflow-x-auto -mx-4 sm:mx-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Title</TableHead>
+                      <TableHead className="hidden sm:table-cell">Duration</TableHead>
+                      <TableHead>Price</TableHead>
+                      <TableHead className="hidden sm:table-cell">Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {courses.map((course) => {
+                      const discount = getDiscountPercentage(course.price, course.offer_price);
+                      return (
+                        <TableRow key={course.id}>
+                          <TableCell className="font-medium">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                              <span className="truncate max-w-[120px] sm:max-w-none">{course.title}</span>
+                              {discount && (
+                                <Badge className="bg-green-500/10 text-green-600 border-green-500/20 text-xs w-fit">
+                                  {discount}% OFF
+                                </Badge>
+                              )}
                             </div>
-                          ) : (
-                            <span>₹{course.price?.toLocaleString()}</span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <Badge className={course.is_active ? "bg-green-500/10 text-green-600" : "bg-red-500/10 text-red-600"}>
-                            {course.is_active ? "Active" : "Inactive"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right space-x-1">
-                          <Button variant="ghost" size="sm" onClick={() => handleView(course)}><Eye className="w-4 h-4" /></Button>
-                          <Button variant="ghost" size="sm" onClick={() => handleEditOpen(course)}><Edit className="w-4 h-4" /></Button>
-                          <Button variant="ghost" size="sm" onClick={() => handleDeleteOpen(course)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+                          </TableCell>
+                          <TableCell className="hidden sm:table-cell">{course.duration_months} months</TableCell>
+                          <TableCell>
+                            {course.offer_price !== null ? (
+                              <div className="text-xs sm:text-sm">
+                                <span className="text-muted-foreground line-through text-xs hidden sm:inline">₹{course.price?.toLocaleString()}</span>
+                                <span className="sm:ml-2 font-semibold text-green-600">
+                                  {course.offer_price === 0 ? "FREE" : `₹${course.offer_price?.toLocaleString()}`}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-xs sm:text-sm">₹{course.price?.toLocaleString()}</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="hidden sm:table-cell">
+                            <Badge className={course.is_active ? "bg-green-500/10 text-green-600" : "bg-red-500/10 text-red-600"}>
+                              {course.is_active ? "Active" : "Inactive"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right space-x-1">
+                            <Button variant="ghost" size="sm" onClick={() => handleView(course)}><Eye className="w-4 h-4" /></Button>
+                            <Button variant="ghost" size="sm" onClick={() => handleEditOpen(course)}><Edit className="w-4 h-4" /></Button>
+                            <Button variant="ghost" size="sm" onClick={() => handleDeleteOpen(course)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
             )}
           </CardContent>
         </Card>

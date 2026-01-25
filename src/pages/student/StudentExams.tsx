@@ -303,12 +303,12 @@ const StudentExams = () => {
       <div className="space-y-6">
         {/* Header */}
         <div>
-          <h1 className="text-2xl font-bold text-foreground">My Exams</h1>
-          <p className="text-muted-foreground">Take exams for your enrolled courses</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-foreground">My Exams</h1>
+          <p className="text-sm text-muted-foreground">Take exams for your enrolled courses</p>
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
           <Card className="bg-gradient-to-br from-blue-500/10 to-blue-600/5 border-blue-500/20">
             <CardContent className="pt-6">
               <div className="flex items-center gap-4">

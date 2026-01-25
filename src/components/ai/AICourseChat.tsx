@@ -176,7 +176,7 @@ const AICourseChat = ({ courseId, courseName, studentId }: AICourseChatProps) =>
   }
 
   return (
-    <Card className="fixed bottom-6 right-6 w-[380px] h-[500px] shadow-xl z-50 flex flex-col">
+    <Card className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-[380px] h-[70vh] sm:h-[500px] max-h-[600px] shadow-xl z-50 flex flex-col">
       <CardHeader className="flex flex-row items-center justify-between py-3 px-4 border-b">
         <CardTitle className="flex items-center gap-2 text-base">
           <Bot className="w-5 h-5 text-primary" />
