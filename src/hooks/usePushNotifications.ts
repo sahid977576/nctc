@@ -2,9 +2,28 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
-// VAPID public key - must match the one used in edge function
-// This key is used to authenticate push subscriptions
-const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY || 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
+// Fetch the VAPID public key from the edge function
+async function fetchVapidPublicKey(): Promise<string | null> {
+  try {
+    // First try environment variable
+    const envKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
+    if (envKey) {
+      return envKey;
+    }
+
+    // Fallback: fetch from edge function
+    const { data, error } = await supabase.functions.invoke('get-vapid-key');
+    
+    if (error || !data?.vapidPublicKey) {
+      console.error('Failed to fetch VAPID key:', error);
+      return null;
+    }
+    return data.vapidPublicKey;
+  } catch (err) {
+    console.error('Error fetching VAPID key:', err);
+    return null;
+  }
+}
 
 function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
@@ -26,6 +45,7 @@ export function usePushNotifications() {
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [permission, setPermission] = useState<NotificationPermission>('default');
+  const [vapidKey, setVapidKey] = useState<string | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -36,6 +56,10 @@ export function usePushNotifications() {
         
         if (supported) {
           setPermission(Notification.permission);
+          
+          // Fetch the VAPID key from server/env
+          const key = await fetchVapidPublicKey();
+          setVapidKey(key);
           
           // Only check subscription if service worker is already registered
           const registration = await navigator.serviceWorker.getRegistration();
@@ -74,6 +98,15 @@ export function usePushNotifications() {
       return false;
     }
 
+    if (!vapidKey) {
+      toast({
+        title: "Configuration Error",
+        description: "Push notifications are not configured. Please contact admin.",
+        variant: "destructive"
+      });
+      return false;
+    }
+
     try {
       setIsLoading(true);
 
@@ -97,10 +130,16 @@ export function usePushNotifications() {
         await navigator.serviceWorker.ready;
       }
 
-      // Subscribe to push notifications
+      // Unsubscribe from existing subscription if any (to re-subscribe with correct key)
+      const existingSub = await registration.pushManager.getSubscription();
+      if (existingSub) {
+        await existingSub.unsubscribe();
+      }
+
+      // Subscribe to push notifications with the server's VAPID key
       const subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+        applicationServerKey: urlBase64ToUint8Array(vapidKey)
       });
 
       // Get the subscription keys
@@ -149,7 +188,7 @@ export function usePushNotifications() {
     } finally {
       setIsLoading(false);
     }
-  }, [isSupported, toast]);
+  }, [isSupported, vapidKey, toast]);
 
   const unsubscribe = useCallback(async () => {
     try {
