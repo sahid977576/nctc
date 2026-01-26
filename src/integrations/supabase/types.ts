@@ -1780,11 +1780,20 @@ export type Database = {
       generate_certificate_number: { Args: never; Returns: string }
       generate_marksheet_number: { Args: never; Returns: string }
       generate_roll_number: { Args: never; Returns: string }
+      get_profile_id: { Args: { _user_id: string }; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
+        Returns: boolean
+      }
+      is_group_admin: {
+        Args: { _group_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_group_member: {
+        Args: { _group_id: string; _user_id: string }
         Returns: boolean
       }
     }
