@@ -144,10 +144,29 @@ const Login = () => {
   return (
     <>
       <SEOHead
-        title="Login - NCTC | Student & Admin Portal"
-        description="Sign in to your NCTC account. Access your student dashboard, courses, certificates, and exam results. Admin and teacher login portal."
-        keywords="NCTC login, student login, admin login, computer training portal, student dashboard"
+        title="NCTC : LOGIN | Student & Admin Portal Access"
+        description="Sign in to NCTC - Access student dashboard, courses, certificates & exam results. Secure login for students, teachers & admins. 5000+ active users."
+        keywords="NCTC login, student login, admin login, teacher login, computer training portal, student dashboard, roll number login"
         canonicalPath="/login"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          "name": "NCTC Login Portal",
+          "description": "Secure login portal for NCTC students, teachers and administrators to access courses, certificates, and exam results.",
+          "url": "https://nctc.lovable.app/login",
+          "isPartOf": {
+            "@type": "WebSite",
+            "name": "NCTC - National Computer Training Centre",
+            "url": "https://nctc.lovable.app"
+          },
+          "breadcrumb": {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://nctc.lovable.app" },
+              { "@type": "ListItem", "position": 2, "name": "Login", "item": "https://nctc.lovable.app/login" }
+            ]
+          }
+        }}
       />
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-primary/5 p-4">
         {/* Background Elements */}

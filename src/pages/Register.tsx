@@ -134,10 +134,34 @@ const Register = () => {
   return (
     <>
       <SEOHead
-        title="Register - NCTC | Student Enrollment"
-        description="Register for computer courses at NCTC. Enroll in DCA, ADCA, Tally, Web Design, and more. Start your IT career with affordable professional training."
-        keywords="NCTC registration, student enrollment, computer course registration, DCA admission, ADCA enrollment"
+        title="NCTC : REGISTER | Enroll for Computer Courses"
+        description="Register at NCTC for DCA, ADCA, Tally, Web Design & Full Stack courses. Affordable fees, 98% placement rate, ISO certified. Start your IT career today!"
+        keywords="NCTC registration, student enrollment, computer course registration, DCA admission, ADCA enrollment, online registration, course enrollment"
         canonicalPath="/register"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          "name": "NCTC Student Registration",
+          "description": "Register for professional computer courses at NCTC. Enroll in DCA, ADCA, Tally, Web Design and Full Stack Development programs.",
+          "url": "https://nctc.lovable.app/register",
+          "isPartOf": {
+            "@type": "WebSite",
+            "name": "NCTC - National Computer Training Centre",
+            "url": "https://nctc.lovable.app"
+          },
+          "breadcrumb": {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://nctc.lovable.app" },
+              { "@type": "ListItem", "position": 2, "name": "Register", "item": "https://nctc.lovable.app/register" }
+            ]
+          },
+          "mainEntity": {
+            "@type": "Action",
+            "name": "Student Registration",
+            "description": "Enroll in computer training courses at NCTC"
+          }
+        }}
       />
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-student-bg via-background to-student-primary/5 p-4 py-12">
         {/* Background Elements */}
