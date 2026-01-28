@@ -86,7 +86,7 @@ const SEOHead = ({
 
     // Cleanup on unmount - restore defaults
     return () => {
-      document.title = "NCTC - National Computer Training Centre | Best Computer Courses in India";
+      document.title = "NCTC : HOME | Professional Computer Training & Courses";
       // Remove JSON-LD scripts
       if (jsonLd) {
         const schemas = Array.isArray(jsonLd) ? jsonLd : [jsonLd];

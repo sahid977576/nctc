@@ -177,11 +177,16 @@ const Index = () => {
     aiAssistantRef.current?.openChat();
   };
 
+  // Update document title for SEO
+  useEffect(() => {
+    document.title = "NCTC : HOME | Professional Computer Training & Courses";
+  }, []);
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar onOpenChat={handleOpenChat} />
       <PromoBanner />
-      <main>
+      <main role="main">
         <HeroSection />
         <Noticeboard />
         <CoursesSection />
