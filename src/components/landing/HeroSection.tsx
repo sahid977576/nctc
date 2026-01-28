@@ -22,7 +22,7 @@ const HeroSection = () => {
               Admissions Open for 2025
             </div>
             
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-tight">
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-tight min-h-[1.2em]">
               Shape Your{" "}
               <span className="text-gradient-hero">Digital Future</span>{" "}
               With Expert Training

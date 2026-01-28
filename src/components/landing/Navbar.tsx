@@ -16,8 +16,16 @@ const Navbar = ({ onOpenChat }: NavbarProps) => {
       <div className="container mx-auto px-4">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2 group">
-            <img src={nctcLogo} alt="NCTC Logo" className="w-10 h-10 rounded-xl object-cover shadow-md group-hover:shadow-glow transition-shadow duration-300" />
+          <Link to="/" className="flex items-center gap-2 group" aria-label="NCTC Home">
+            <img 
+              src={nctcLogo} 
+              alt="NCTC Logo" 
+              className="w-10 h-10 rounded-xl object-cover shadow-md group-hover:shadow-glow transition-shadow duration-300" 
+              width="40" 
+              height="40"
+              loading="eager"
+              decoding="async"
+            />
             <div className="flex flex-col">
               <span className="font-display font-bold text-lg leading-tight text-foreground">
                 NCTC
@@ -88,6 +96,8 @@ const Navbar = ({ onOpenChat }: NavbarProps) => {
             <button
               className="p-2 rounded-lg hover:bg-accent transition-colors"
               onClick={() => setIsOpen(!isOpen)}
+              aria-label={isOpen ? "Close menu" : "Open menu"}
+              aria-expanded={isOpen}
             >
               {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
