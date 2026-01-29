@@ -613,14 +613,16 @@ const AdminExams = () => {
                                 <CheckCircle className="w-4 h-4" />
                               </Button>
                             )}
-                            {exam.status === "published" && (
+                            {exam.status !== "closed" && (
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="text-yellow-500"
+                                className="text-orange-500 hover:text-orange-600 hover:bg-orange-50 gap-1"
                                 onClick={() => toggleExamStatus.mutate({ id: exam.id, status: "closed" })}
+                                title="Mark as Completed"
                               >
-                                <XCircle className="w-4 h-4" />
+                                <CheckCircle className="w-4 h-4" />
+                                Complete
                               </Button>
                             )}
                             <AlertDialog>
