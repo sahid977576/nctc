@@ -103,17 +103,44 @@ const AdminExams = () => {
   const { data: exams = [], isLoading } = useQuery({
     queryKey: ["admin-all-exams"],
     queryFn: async () => {
-      const { data, error } = await supabase
+      // Fetch exams with course info
+      const { data: examsData, error: examsError } = await supabase
         .from("exams")
         .select(`
           *,
-          courses (title, teacher_id, profiles:teacher_id(full_name)),
-          exam_submissions (id),
-          created_by_profile:created_by(full_name)
+          courses!inner (id, title, teacher_id),
+          exam_submissions (id)
         `)
         .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+      
+      if (examsError) throw examsError;
+      
+      // Fetch teacher profiles separately for better reliability
+      const teacherIds = [...new Set(examsData?.map(e => e.courses?.teacher_id).filter(Boolean))];
+      const createdByIds = [...new Set(examsData?.map(e => e.created_by).filter(Boolean))];
+      const allProfileIds = [...new Set([...teacherIds, ...createdByIds])];
+      
+      let profilesMap: Record<string, string> = {};
+      if (allProfileIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from("profiles")
+          .select("id, full_name")
+          .in("id", allProfileIds);
+        
+        profiles?.forEach(p => {
+          profilesMap[p.id] = p.full_name;
+        });
+      }
+      
+      // Map the data with profiles
+      return examsData?.map(exam => ({
+        ...exam,
+        courses: exam.courses ? {
+          ...exam.courses,
+          profiles: { full_name: profilesMap[exam.courses.teacher_id] || null }
+        } : null,
+        created_by_profile: exam.created_by ? { full_name: profilesMap[exam.created_by] || null } : null
+      })) || [];
     },
   });
 
