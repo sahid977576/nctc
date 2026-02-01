@@ -343,7 +343,7 @@ export const generateTeacherAuthorizationCertificate = async (
   // QR Code
   if (template.show_qr_code) {
     try {
-      const verificationUrl = `${window.location.origin}/verify?type=teacher-cert&id=${encodeURIComponent(data.certificateNumber)}`;
+      const verificationUrl = `${window.location.origin}/verify-teacher?emp=${encodeURIComponent(data.employeeId)}`;
       const qrCodeDataUrl = await QRCode.toDataURL(verificationUrl, {
         width: 200,
         margin: 1,

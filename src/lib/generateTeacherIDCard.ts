@@ -249,7 +249,7 @@ export const generateTeacherIDCard = async (data: TeacherIDCardData) => {
     const qrY = 18;
 
     try {
-      const verificationUrl = `${window.location.origin}/verify?type=teacher&id=${encodeURIComponent(data.employeeId)}`;
+      const verificationUrl = `${window.location.origin}/verify-teacher?emp=${encodeURIComponent(data.employeeId)}`;
       const qrCodeDataUrl = await QRCode.toDataURL(verificationUrl, {
         width: 200,
         margin: 1,

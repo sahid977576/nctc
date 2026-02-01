@@ -164,6 +164,11 @@ const Footer = () => {
                   Verify Student ID
                 </Link>
               </li>
+              <li>
+                <Link to="/verify-teacher" className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
+                  Verify Teacher
+                </Link>
+              </li>
             </ul>
           </div>
 
