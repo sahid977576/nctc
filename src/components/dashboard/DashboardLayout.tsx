@@ -50,6 +50,7 @@ const navigationItems = {
     { icon: Award, label: "Certificates", href: "/admin/certificates" },
     { icon: FileText, label: "Cert. Templates", href: "/admin/certificates/templates" },
     { icon: CreditCard, label: "ID Card Templates", href: "/admin/id-cards/templates" },
+    { icon: FileText, label: "Teacher Docs", href: "/admin/teacher-documents" },
     { icon: CreditCard, label: "Payments", href: "/admin/payments" },
     { icon: Video, label: "Live Classes", href: "/admin/live-classes" },
     { icon: MessageSquare, label: "Messages", href: "/admin/messages" },
@@ -68,6 +69,7 @@ const navigationItems = {
     { icon: Video, label: "Live Classes", href: "/teacher/live-classes" },
     { icon: MessageSquare, label: "Messages", href: "/teacher/messages" },
     { icon: Users, label: "Students", href: "/teacher/students" },
+    { icon: FileText, label: "My Documents", href: "/teacher/documents" },
     { icon: UserCircle, label: "Profile", href: "/teacher/profile" },
   ],
   student: [

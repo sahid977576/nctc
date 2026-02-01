@@ -4,6 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { Camera, Loader2 } from "lucide-react";
+import ImageCropDialog from "./ImageCropDialog";
 
 interface AvatarUploadProps {
   userId: string;
@@ -36,6 +37,8 @@ const AvatarUpload = ({
 }: AvatarUploadProps) => {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
+  const [showCropDialog, setShowCropDialog] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -62,17 +65,29 @@ const AvatarUpload = ({
       return;
     }
 
+    // Convert to data URL and open crop dialog
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setSelectedImage(reader.result as string);
+      setShowCropDialog(true);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCropComplete = async (croppedBlob: Blob) => {
     setIsUploading(true);
 
     try {
       // Generate unique file name
-      const fileExt = file.name.split(".").pop();
-      const fileName = `${userId}/avatar-${Date.now()}.${fileExt}`;
+      const fileName = `${userId}/avatar-${Date.now()}.jpg`;
 
-      // Upload to storage
+      // Upload cropped image to storage
       const { error: uploadError } = await supabase.storage
         .from("avatars")
-        .upload(fileName, file, { upsert: true });
+        .upload(fileName, croppedBlob, { 
+          upsert: true,
+          contentType: "image/jpeg"
+        });
 
       if (uploadError) throw uploadError;
 
@@ -106,6 +121,7 @@ const AvatarUpload = ({
       });
     } finally {
       setIsUploading(false);
+      setSelectedImage("");
       // Reset file input
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
@@ -143,6 +159,22 @@ const AvatarUpload = ({
         accept="image/*"
         onChange={handleFileSelect}
         className="hidden"
+      />
+
+      {/* Image Crop Dialog */}
+      <ImageCropDialog
+        open={showCropDialog}
+        onClose={() => {
+          setShowCropDialog(false);
+          setSelectedImage("");
+          if (fileInputRef.current) {
+            fileInputRef.current.value = "";
+          }
+        }}
+        imageSrc={selectedImage}
+        onCropComplete={handleCropComplete}
+        aspectRatio={35 / 45} // Passport photo ratio
+        title="Crop Your Profile Photo"
       />
     </div>
   );
