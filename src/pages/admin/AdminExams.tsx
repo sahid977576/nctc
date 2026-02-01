@@ -614,16 +614,36 @@ const AdminExams = () => {
                               </Button>
                             )}
                             {exam.status !== "closed" && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="text-orange-500 hover:text-orange-600 hover:bg-orange-50 gap-1"
-                                onClick={() => toggleExamStatus.mutate({ id: exam.id, status: "closed" })}
-                                title="Mark as Completed"
-                              >
-                                <CheckCircle className="w-4 h-4" />
-                                Complete
-                              </Button>
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="text-orange-500 hover:text-orange-600 hover:bg-orange-50 gap-1"
+                                    title="Mark as Completed"
+                                  >
+                                    <CheckCircle className="w-4 h-4" />
+                                    Complete
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Complete Exam?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      Are you sure you want to mark "{exam.title}" as completed? This will close the exam and prevent any further submissions from students.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction
+                                      onClick={() => toggleExamStatus.mutate({ id: exam.id, status: "closed" })}
+                                      className="bg-orange-500 text-white hover:bg-orange-600"
+                                    >
+                                      Complete Exam
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
                             )}
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
