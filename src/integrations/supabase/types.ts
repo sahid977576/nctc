@@ -1467,6 +1467,7 @@ export type Database = {
           created_at: string
           date_of_birth: string | null
           email: string | null
+          employee_id: string | null
           father_name: string | null
           full_name: string
           id: string
@@ -1485,6 +1486,7 @@ export type Database = {
           created_at?: string
           date_of_birth?: string | null
           email?: string | null
+          employee_id?: string | null
           father_name?: string | null
           full_name: string
           id?: string
@@ -1503,6 +1505,7 @@ export type Database = {
           created_at?: string
           date_of_birth?: string | null
           email?: string | null
+          employee_id?: string | null
           father_name?: string | null
           full_name?: string
           id?: string
@@ -1778,6 +1781,7 @@ export type Database = {
     }
     Functions: {
       generate_certificate_number: { Args: never; Returns: string }
+      generate_employee_id: { Args: never; Returns: string }
       generate_marksheet_number: { Args: never; Returns: string }
       generate_roll_number: { Args: never; Returns: string }
       get_profile_id: { Args: { _user_id: string }; Returns: string }

@@ -65,6 +65,7 @@ import TeacherDocuments from "./pages/teacher/TeacherDocuments";
 import VerifyCertificate from "./pages/VerifyCertificate";
 import VerifyMarksheet from "./pages/VerifyMarksheet";
 import VerifyStudent from "./pages/VerifyStudent";
+import VerifyTeacher from "./pages/VerifyTeacher";
 import Verify from "./pages/Verify";
 import Courses from "./pages/Courses";
 import About from "./pages/About";
@@ -91,6 +92,7 @@ const App = () => (
             <Route path="/verify-certificate" element={<VerifyCertificate />} />
             <Route path="/verify-marksheet" element={<VerifyMarksheet />} />
             <Route path="/verify-student" element={<VerifyStudent />} />
+            <Route path="/verify-teacher" element={<VerifyTeacher />} />
             {/* Public pages */}
             <Route path="/courses" element={<Courses />} />
             <Route path="/about" element={<About />} />

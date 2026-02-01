@@ -9,7 +9,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { 
   Award, Search, CheckCircle, XCircle, Calendar, BookOpen, User, 
-  GraduationCap, ArrowLeft, Shield, FileText, Hash, IdCard 
+  GraduationCap, ArrowLeft, Shield, FileText, Hash, IdCard, UserCheck,
+  Briefcase, Mail, Phone
 } from "lucide-react";
 import { format } from "date-fns";
 import QRScanner from "@/components/verification/QRScanner";
@@ -56,6 +57,20 @@ interface StudentData {
   enrollments: { status: string; courses: { title: string } }[];
 }
 
+// Teacher types
+interface TeacherData {
+  id: string;
+  full_name: string;
+  employee_id: string;
+  avatar_url: string | null;
+  email: string | null;
+  phone: string | null;
+  bio: string | null;
+  teacher_message: string | null;
+  created_at: string;
+  courses: { id: string; title: string; is_active: boolean }[];
+}
+
 const Verify = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<string>("certificate");
@@ -81,11 +96,19 @@ const Verify = () => {
   const [studentError, setStudentError] = useState<string | null>(null);
   const [studentSearched, setStudentSearched] = useState(false);
 
+  // Teacher state
+  const [employeeId, setEmployeeId] = useState("");
+  const [teacherResult, setTeacherResult] = useState<TeacherData | null>(null);
+  const [teacherSearching, setTeacherSearching] = useState(false);
+  const [teacherError, setTeacherError] = useState<string | null>(null);
+  const [teacherSearched, setTeacherSearched] = useState(false);
+
   // Handle URL params
   useEffect(() => {
     const cert = searchParams.get("cert");
     const marksheet = searchParams.get("marksheet");
     const roll = searchParams.get("roll");
+    const emp = searchParams.get("emp");
     const tab = searchParams.get("tab");
 
     if (cert) {
@@ -100,6 +123,10 @@ const Verify = () => {
       setActiveTab("student");
       setRollNumber(roll);
       searchStudent(roll);
+    } else if (emp) {
+      setActiveTab("teacher");
+      setEmployeeId(emp);
+      searchTeacher(emp);
     } else if (tab) {
       setActiveTab(tab);
     }
@@ -107,7 +134,7 @@ const Verify = () => {
 
   // Send verification notification
   const sendVerificationNotification = async (
-    type: "certificate" | "marksheet" | "student",
+    type: "certificate" | "marksheet" | "student" | "teacher",
     documentNumber: string,
     studentName: string,
     courseName?: string
@@ -299,6 +326,78 @@ const Verify = () => {
     }
   };
 
+  // Teacher search
+  const searchTeacher = async (empId: string) => {
+    if (!empId.trim()) {
+      setTeacherError("Please enter an employee ID");
+      return;
+    }
+    setTeacherSearching(true);
+    setTeacherError(null);
+    setTeacherResult(null);
+    setTeacherSearched(true);
+
+    try {
+      // First get the profile by employee_id
+      const { data: profileData, error: profileError } = await supabase
+        .from("profiles")
+        .select("id, user_id, full_name, employee_id, avatar_url, email, phone, bio, teacher_message, created_at")
+        .eq("employee_id", empId.trim().toUpperCase())
+        .maybeSingle();
+
+      if (profileError) throw profileError;
+
+      if (profileData) {
+        // Verify this user has teacher role
+        const { data: roleData } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", profileData.user_id)
+          .eq("role", "teacher")
+          .maybeSingle();
+
+        if (!roleData) {
+          setTeacherError("No teacher found with this employee ID");
+          return;
+        }
+
+        // Fetch courses taught by this teacher
+        const { data: coursesData } = await supabase
+          .from("courses")
+          .select("id, title, is_active")
+          .eq("teacher_id", profileData.id);
+
+        setTeacherResult({
+          id: profileData.id,
+          full_name: profileData.full_name,
+          employee_id: profileData.employee_id || "",
+          avatar_url: profileData.avatar_url,
+          email: profileData.email,
+          phone: profileData.phone,
+          bio: profileData.bio,
+          teacher_message: profileData.teacher_message,
+          created_at: profileData.created_at,
+          courses: coursesData || []
+        });
+
+        // Send notification for successful verification
+        sendVerificationNotification(
+          "teacher" as any,
+          profileData.employee_id || "",
+          profileData.full_name,
+          coursesData?.map(c => c.title).join(", ")
+        );
+      } else {
+        setTeacherError("No teacher found with this employee ID");
+      }
+    } catch (err: any) {
+      console.error("Verification error:", err);
+      setTeacherError("An error occurred during verification");
+    } finally {
+      setTeacherSearching(false);
+    }
+  };
+
   const getGrade = (percentage: number | null): string => {
     if (!percentage) return "N/A";
     if (percentage >= 90) return "A+";
@@ -344,13 +443,13 @@ const Verify = () => {
               Document Verification
             </h1>
             <p className="text-muted-foreground text-lg">
-              Verify the authenticity of NCTC certificates, marksheets, and student IDs
+              Verify the authenticity of NCTC certificates, marksheets, student IDs, and faculty credentials
             </p>
           </div>
 
           {/* Tabs */}
           <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-            <TabsList className="grid w-full grid-cols-3 mb-8">
+            <TabsList className="grid w-full grid-cols-4 mb-8">
               <TabsTrigger value="certificate" className="gap-2">
                 <Award className="w-4 h-4" />
                 <span className="hidden sm:inline">Certificate</span>
@@ -361,7 +460,11 @@ const Verify = () => {
               </TabsTrigger>
               <TabsTrigger value="student" className="gap-2">
                 <IdCard className="w-4 h-4" />
-                <span className="hidden sm:inline">Student ID</span>
+                <span className="hidden sm:inline">Student</span>
+              </TabsTrigger>
+              <TabsTrigger value="teacher" className="gap-2">
+                <UserCheck className="w-4 h-4" />
+                <span className="hidden sm:inline">Teacher</span>
               </TabsTrigger>
             </TabsList>
 
@@ -830,6 +933,174 @@ const Verify = () => {
                           <div>
                             <h3 className="font-semibold text-destructive">Verification Failed</h3>
                             <p className="text-sm text-muted-foreground">{studentError}</p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ) : null}
+                </>
+              )}
+            </TabsContent>
+
+            {/* Teacher Tab */}
+            <TabsContent value="teacher">
+              <Card className="mb-8 shadow-lg border-0">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <UserCheck className="w-5 h-5 text-teacher-primary" />
+                    Teacher Verification
+                  </CardTitle>
+                  <CardDescription>
+                    Enter the employee ID from the teacher's ID card or authorization certificate
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex gap-3">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                      <Input
+                        placeholder="e.g., NCTC-EMP-2026-1001"
+                        value={employeeId}
+                        onChange={(e) => setEmployeeId(e.target.value.toUpperCase())}
+                        onKeyDown={(e) => e.key === "Enter" && searchTeacher(employeeId)}
+                        className="pl-12 h-12"
+                      />
+                    </div>
+                    <Button 
+                      onClick={() => searchTeacher(employeeId)} 
+                      disabled={teacherSearching || !employeeId.trim()}
+                      className="h-12 px-6"
+                    >
+                      {teacherSearching ? (
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white" />
+                      ) : (
+                        "Verify"
+                      )}
+                    </Button>
+                  </div>
+                  <div className="flex justify-center">
+                    <QRScanner 
+                      onScanSuccess={(value) => {
+                        setEmployeeId(value.toUpperCase());
+                        searchTeacher(value);
+                      }}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+
+              {teacherSearched && (
+                <>
+                  {teacherResult ? (
+                    <Card className="shadow-lg border-0 overflow-hidden ring-2 ring-green-500/20">
+                      <div className="px-6 py-4 bg-gradient-to-r from-green-500 to-emerald-600">
+                        <div className="flex items-center justify-center gap-3 text-white">
+                          <CheckCircle className="w-6 h-6" />
+                          <span className="text-xl font-semibold">Teacher Verified</span>
+                        </div>
+                      </div>
+
+                      <CardContent className="pt-8 pb-6">
+                        <div className="flex flex-col items-center mb-8">
+                          <Avatar className="w-24 h-24 border-4 border-background shadow-xl mb-4">
+                            <AvatarImage src={teacherResult.avatar_url || undefined} alt={teacherResult.full_name} />
+                            <AvatarFallback className="text-3xl bg-gradient-to-br from-teacher-primary to-teacher-secondary text-white">
+                              {teacherResult.full_name.charAt(0).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <h2 className="text-2xl font-bold mb-2">{teacherResult.full_name}</h2>
+                          <Badge variant="secondary" className="bg-teacher-primary/10 text-teacher-primary border-0">
+                            <UserCheck className="w-3 h-3 mr-1" />
+                            Verified Faculty
+                          </Badge>
+                        </div>
+
+                        <div className="grid md:grid-cols-2 gap-6 mb-6">
+                          <div className="flex items-start gap-4 p-4 rounded-xl bg-muted/50">
+                            <div className="p-2 rounded-lg bg-teacher-primary/10">
+                              <Briefcase className="w-5 h-5 text-teacher-primary" />
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">Employee ID</p>
+                              <p className="font-mono font-semibold">{teacherResult.employee_id}</p>
+                            </div>
+                          </div>
+
+                          {teacherResult.email && (
+                            <div className="flex items-start gap-4 p-4 rounded-xl bg-muted/50">
+                              <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/30">
+                                <Mail className="w-5 h-5 text-blue-600" />
+                              </div>
+                              <div>
+                                <p className="text-sm text-muted-foreground">Email</p>
+                                <p className="font-semibold truncate">{teacherResult.email}</p>
+                              </div>
+                            </div>
+                          )}
+
+                          {teacherResult.phone && (
+                            <div className="flex items-start gap-4 p-4 rounded-xl bg-muted/50">
+                              <div className="p-2 rounded-lg bg-green-100 dark:bg-green-900/30">
+                                <Phone className="w-5 h-5 text-green-600" />
+                              </div>
+                              <div>
+                                <p className="text-sm text-muted-foreground">Phone</p>
+                                <p className="font-semibold">{teacherResult.phone}</p>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="flex items-start gap-4 p-4 rounded-xl bg-muted/50">
+                            <div className="p-2 rounded-lg bg-amber-100 dark:bg-amber-900/30">
+                              <Calendar className="w-5 h-5 text-amber-600" />
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">Joined NCTC</p>
+                              <p className="font-semibold">{format(new Date(teacherResult.created_at), "MMMM d, yyyy")}</p>
+                            </div>
+                          </div>
+                        </div>
+
+                        {teacherResult.courses.length > 0 && (
+                          <div className="p-4 rounded-xl bg-muted/50 mb-4">
+                            <p className="text-sm text-muted-foreground mb-3 flex items-center gap-1">
+                              <BookOpen className="w-4 h-4" /> Courses Teaching
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              {teacherResult.courses.map((course) => (
+                                <Badge 
+                                  key={course.id} 
+                                  variant={course.is_active ? "default" : "secondary"}
+                                  className="gap-1"
+                                >
+                                  <GraduationCap className="w-3 h-3" />
+                                  {course.title}
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {teacherResult.bio && (
+                          <div className="p-4 rounded-xl bg-muted/50">
+                            <p className="text-sm text-muted-foreground mb-2 flex items-center gap-1">
+                              <User className="w-4 h-4" /> About
+                            </p>
+                            <p className="text-sm">{teacherResult.bio}</p>
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  ) : teacherError ? (
+                    <Card className="border-destructive/50 bg-destructive/5 shadow-lg">
+                      <CardContent className="pt-6">
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-12 rounded-full bg-destructive/20 flex items-center justify-center">
+                            <XCircle className="w-6 h-6 text-destructive" />
+                          </div>
+                          <div>
+                            <h3 className="font-semibold text-destructive">Verification Failed</h3>
+                            <p className="text-sm text-muted-foreground">{teacherError}</p>
                           </div>
                         </div>
                       </CardContent>
