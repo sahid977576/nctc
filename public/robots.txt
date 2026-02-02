@@ -1,8 +1,8 @@
 # NCTC - National Computer Training Centre
-# https://nctc.lovable.app
+# https://nctc.in.net
 
 # Sitemap location
-Sitemap: https://nctc.lovable.app/sitemap.xml
+Sitemap: https://nctc.in.net/sitemap.xml
 
 # Google
 User-agent: Googlebot
@@ -56,4 +56,4 @@ Disallow: /teacher/
 Disallow: /profile-setup
 
 # Host
-Host: https://nctc.lovable.app
+Host: https://nctc.in.net
