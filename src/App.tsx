@@ -31,6 +31,7 @@ import AdminBanners from "./pages/admin/AdminBanners";
 import AdminNoticeboard from "./pages/admin/AdminNoticeboard";
 import AdminMessages from "./pages/admin/AdminMessages";
 import AdminTeacherDocuments from "./pages/admin/AdminTeacherDocuments";
+import AdminMyDocuments from "./pages/admin/AdminMyDocuments";
 // Student pages
 import StudentDashboard from "./pages/student/StudentDashboard";
 import StudentCourses from "./pages/student/StudentCourses";
@@ -66,6 +67,7 @@ import VerifyCertificate from "./pages/VerifyCertificate";
 import VerifyMarksheet from "./pages/VerifyMarksheet";
 import VerifyStudent from "./pages/VerifyStudent";
 import VerifyTeacher from "./pages/VerifyTeacher";
+import VerifyAdmin from "./pages/VerifyAdmin";
 import Verify from "./pages/Verify";
 import Courses from "./pages/Courses";
 import About from "./pages/About";
@@ -93,6 +95,7 @@ const App = () => (
             <Route path="/verify-marksheet" element={<VerifyMarksheet />} />
             <Route path="/verify-student" element={<VerifyStudent />} />
             <Route path="/verify-teacher" element={<VerifyTeacher />} />
+            <Route path="/verify-admin" element={<VerifyAdmin />} />
             {/* Public pages */}
             <Route path="/courses" element={<Courses />} />
             <Route path="/about" element={<About />} />
@@ -118,6 +121,7 @@ const App = () => (
             <Route path="/admin/noticeboard" element={<AdminNoticeboard />} />
             <Route path="/admin/messages" element={<AdminMessages />} />
             <Route path="/admin/teacher-documents" element={<AdminTeacherDocuments />} />
+            <Route path="/admin/my-documents" element={<AdminMyDocuments />} />
             {/* Student Routes */}
             <Route path="/student" element={<StudentDashboard />} />
             <Route path="/student/courses" element={<StudentCourses />} />
