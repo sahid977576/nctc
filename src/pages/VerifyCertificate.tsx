@@ -114,13 +114,35 @@ const VerifyCertificate = () => {
     }
   };
 
+  // JSON-LD for Certificate Verification page
+  const verifyCertificateJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Certificate Verification - NCTC",
+    "description": "Verify certificate authenticity issued by National Computer Training Centre",
+    "url": "https://nctc.lovable.app/verify-certificate",
+    "mainEntity": {
+      "@type": "Service",
+      "name": "Certificate Verification Service",
+      "description": "Online verification of course completion certificates and credentials",
+      "provider": {
+        "@type": "EducationalOrganization",
+        "name": "NCTC - National Computer Training Centre",
+        "url": "https://nctc.lovable.app"
+      },
+      "serviceType": "Document Verification",
+      "areaServed": "IN"
+    }
+  };
+
   return (
     <>
       <SEOHead
-        title="Verify Certificate - NCTC | Certificate Authentication"
-        description="Verify the authenticity of NCTC certificates. Enter the certificate number or scan QR code to confirm genuine certificates issued by National Computer Training Centre."
-        keywords="verify certificate, NCTC certificate verification, certificate authentication, genuine certificate check"
-        canonicalPath="/verify/certificate"
+        title="Verify Certificate - NCTC | Certificate Authentication Portal"
+        description="Verify NCTC certificate authenticity instantly. Enter certificate number or scan QR code to validate course completion certificates. Free online verification service."
+        keywords="verify certificate, NCTC certificate verification, certificate authentication, genuine certificate check, course certificate validation, NCTC certificate number"
+        canonicalPath="/verify-certificate"
+        jsonLd={verifyCertificateJsonLd}
       />
       <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-orange-50">
         {/* Header */}

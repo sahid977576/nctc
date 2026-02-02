@@ -169,13 +169,50 @@ const Contact = () => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
+  // JSON-LD for Contact page with LocalBusiness and FAQPage schema
+  const contactJsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "ContactPage",
+      "name": "Contact NCTC - National Computer Training Centre",
+      "description": "Contact information and inquiry form for NCTC computer training institute",
+      "url": "https://nctc.lovable.app/contact",
+      "mainEntity": {
+        "@type": "EducationalOrganization",
+        "name": "NCTC - National Computer Training Centre",
+        "url": "https://nctc.lovable.app",
+        "telephone": contactInfo.phone1,
+        "email": contactInfo.email,
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": contactInfo.address,
+          "addressCountry": "IN"
+        },
+        "openingHours": `${contactInfo.workingDays} ${contactInfo.workingHours}`
+      }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": faqItems.map(item => ({
+        "@type": "Question",
+        "name": item.question,
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": item.answer
+        }
+      }))
+    }
+  ];
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <SEOHead
-        title="Contact Us - NCTC | National Computer Training Centre"
-        description="Contact NCTC for admissions, course inquiries, and support. Call +91 7488315530 or email nctcon6@gmail.com. Visit us at our training center."
-        keywords="contact NCTC, computer training admission, NCTC phone number, NCTC address, computer course inquiry, NCTC email"
+        title="Contact Us - NCTC | Admissions & Course Inquiry | National Computer Training Centre"
+        description="Contact NCTC for admissions, course inquiries, and support. Call +91 7488315530 or email nctcon6@gmail.com. Get answers to FAQs about DCA, ADCA, Tally courses."
+        keywords="contact NCTC, computer training admission, NCTC phone number, NCTC address, computer course inquiry, NCTC email, DCA admission, ADCA admission, Tally course admission"
         canonicalPath="/contact"
+        jsonLd={contactJsonLd}
       />
       <Navbar onOpenChat={handleOpenChat} />
       

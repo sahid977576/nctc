@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import QRScanner from "@/components/verification/QRScanner";
+import SEOHead from "@/components/SEOHead";
 import nctcLogo from "@/assets/nctc-logo.png";
 
 // Certificate types and search
@@ -414,8 +415,91 @@ const Verify = () => {
     setSearchParams({ tab: value });
   };
 
+  // JSON-LD for unified Verification portal
+  const verifyPageJsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      "name": "Document Verification Portal - NCTC",
+      "description": "Unified verification portal for certificates, marksheets, student IDs, and faculty credentials",
+      "url": "https://nctc.lovable.app/verify",
+      "mainEntity": {
+        "@type": "Service",
+        "name": "Document Verification Services",
+        "description": "Online verification of certificates, marksheets, student IDs, and faculty credentials issued by NCTC",
+        "provider": {
+          "@type": "EducationalOrganization",
+          "name": "NCTC - National Computer Training Centre",
+          "url": "https://nctc.lovable.app"
+        },
+        "serviceType": "Document Verification",
+        "areaServed": "IN",
+        "hasOfferCatalog": {
+          "@type": "OfferCatalog",
+          "name": "Verification Services",
+          "itemListElement": [
+            {
+              "@type": "Offer",
+              "itemOffered": {
+                "@type": "Service",
+                "name": "Certificate Verification"
+              }
+            },
+            {
+              "@type": "Offer",
+              "itemOffered": {
+                "@type": "Service",
+                "name": "Marksheet Verification"
+              }
+            },
+            {
+              "@type": "Offer",
+              "itemOffered": {
+                "@type": "Service",
+                "name": "Student ID Verification"
+              }
+            },
+            {
+              "@type": "Offer",
+              "itemOffered": {
+                "@type": "Service",
+                "name": "Teacher ID Verification"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://nctc.lovable.app"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Verify Documents",
+          "item": "https://nctc.lovable.app/verify"
+        }
+      ]
+    }
+  ];
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background">
+    <>
+      <SEOHead
+        title="Document Verification Portal - NCTC | Verify Certificates, Marksheets & IDs"
+        description="Verify NCTC documents instantly. Authenticate certificates, marksheets, student IDs, and faculty credentials. Free online verification with QR scanner support."
+        keywords="NCTC verification, verify certificate, verify marksheet, verify student ID, verify teacher ID, document authentication, credential verification"
+        canonicalPath="/verify"
+        jsonLd={verifyPageJsonLd}
+      />
+      <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background">
       {/* Header */}
       <header className="border-b bg-background/80 backdrop-blur-sm sticky top-0 z-50">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
@@ -1123,6 +1207,7 @@ const Verify = () => {
         </div>
       </main>
     </div>
+    </>
   );
 };
 
