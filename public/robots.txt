@@ -1,14 +1,59 @@
+# NCTC - National Computer Training Centre
+# https://nctc.lovable.app
+
+# Sitemap location
+Sitemap: https://nctc.lovable.app/sitemap.xml
+
+# Google
 User-agent: Googlebot
 Allow: /
+Crawl-delay: 1
 
+# Bing
 User-agent: Bingbot
 Allow: /
+Crawl-delay: 1
 
+# Yandex
+User-agent: Yandex
+Allow: /
+Crawl-delay: 2
+
+# DuckDuckGo
+User-agent: DuckDuckBot
+Allow: /
+
+# Baidu
+User-agent: Baiduspider
+Allow: /
+Crawl-delay: 2
+
+# Social Media Crawlers
 User-agent: Twitterbot
 Allow: /
 
 User-agent: facebookexternalhit
 Allow: /
 
+User-agent: LinkedInBot
+Allow: /
+
+User-agent: Pinterest
+Allow: /
+
+User-agent: WhatsApp
+Allow: /
+
+# All other bots
 User-agent: *
 Allow: /
+Crawl-delay: 2
+
+# Disallow admin and private areas from indexing
+Disallow: /admin/
+Disallow: /student/
+Disallow: /teacher/
+Disallow: /profile-setup
+
+# Host
+Host: https://nctc.lovable.app
