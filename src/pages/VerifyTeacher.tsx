@@ -142,13 +142,35 @@ const VerifyTeacher = () => {
     }
   }, []);
 
+  // JSON-LD for Teacher Verification page
+  const verifyTeacherJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Teacher Verification - NCTC",
+    "description": "Verify faculty employment status at National Computer Training Centre",
+    "url": "https://nctc.lovable.app/verify-teacher",
+    "mainEntity": {
+      "@type": "Service",
+      "name": "Faculty Verification Service",
+      "description": "Online verification of teacher identity cards and employment status",
+      "provider": {
+        "@type": "EducationalOrganization",
+        "name": "NCTC - National Computer Training Centre",
+        "url": "https://nctc.lovable.app"
+      },
+      "serviceType": "Employment Verification",
+      "areaServed": "IN"
+    }
+  };
+
   return (
     <>
       <SEOHead
-        title="Verify Teacher - NCTC | Faculty Verification"
-        description="Verify the employment status of NCTC faculty members. Enter the employee ID or scan QR code to confirm genuine teacher IDs issued by National Computer Training Centre."
-        keywords="verify teacher, NCTC faculty verification, teacher ID check, employee verification"
-        canonicalPath="/verify/teacher"
+        title="Verify Teacher ID - NCTC | Faculty Employment Verification Portal"
+        description="Verify NCTC faculty employment status instantly. Enter employee ID or scan QR code to authenticate teacher credentials issued by National Computer Training Centre. Free verification."
+        keywords="verify teacher ID, NCTC faculty verification, teacher ID check, employee verification, faculty identity verification, NCTC employee ID, teacher credentials"
+        canonicalPath="/verify-teacher"
+        jsonLd={verifyTeacherJsonLd}
       />
       <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background overflow-hidden">
         {/* Animated Background Elements */}

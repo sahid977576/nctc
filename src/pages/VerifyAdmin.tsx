@@ -114,13 +114,35 @@ const VerifyAdmin = () => {
     }
   }, []);
 
+  // JSON-LD for Admin Verification page
+  const verifyAdminJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Administrator Verification - NCTC",
+    "description": "Verify administrator identity at National Computer Training Centre",
+    "url": "https://nctc.lovable.app/verify-admin",
+    "mainEntity": {
+      "@type": "Service",
+      "name": "Administrator Verification Service",
+      "description": "Online verification of administrator identity cards and credentials",
+      "provider": {
+        "@type": "EducationalOrganization",
+        "name": "NCTC - National Computer Training Centre",
+        "url": "https://nctc.lovable.app"
+      },
+      "serviceType": "Identity Verification",
+      "areaServed": "IN"
+    }
+  };
+
   return (
     <>
       <SEOHead
-        title="Verify Admin - NCTC | Administrator Verification"
-        description="Verify the identity of NCTC administrators. Enter the admin ID or scan QR code to confirm genuine administrator credentials."
-        keywords="verify admin, NCTC admin verification, administrator ID check"
+        title="Verify Admin ID - NCTC | Administrator Verification Portal"
+        description="Verify NCTC administrator credentials instantly. Enter admin ID or scan QR code to authenticate administrator identity. Free online verification service."
+        keywords="verify admin ID, NCTC admin verification, administrator ID check, admin identity verification, NCTC administrator credentials"
         canonicalPath="/verify-admin"
+        jsonLd={verifyAdminJsonLd}
       />
       <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background overflow-hidden">
         {/* Animated Background Elements */}

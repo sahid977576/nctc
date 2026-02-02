@@ -123,13 +123,35 @@ const VerifyStudent = () => {
     }
   });
 
+  // JSON-LD for Student Verification page
+  const verifyStudentJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Student ID Verification - NCTC",
+    "description": "Verify student enrollment status at National Computer Training Centre",
+    "url": "https://nctc.lovable.app/verify-student",
+    "mainEntity": {
+      "@type": "Service",
+      "name": "Student Verification Service",
+      "description": "Online verification of student identity cards and enrollment status",
+      "provider": {
+        "@type": "EducationalOrganization",
+        "name": "NCTC - National Computer Training Centre",
+        "url": "https://nctc.lovable.app"
+      },
+      "serviceType": "Identity Verification",
+      "areaServed": "IN"
+    }
+  };
+
   return (
     <>
       <SEOHead
-        title="Verify Student - NCTC | Student ID Verification"
-        description="Verify the enrollment status of NCTC students. Enter the roll number or scan QR code to confirm genuine student IDs issued by National Computer Training Centre."
-        keywords="verify student, NCTC student verification, student ID check, enrollment verification"
-        canonicalPath="/verify/student"
+        title="Verify Student ID - NCTC | Student Enrollment Verification Portal"
+        description="Verify NCTC student enrollment status instantly. Enter roll number or scan QR code to authenticate student IDs issued by National Computer Training Centre. Free verification service."
+        keywords="verify student ID, NCTC student verification, student ID check, enrollment verification, roll number verification, student identity verification, NCTC roll number"
+        canonicalPath="/verify-student"
+        jsonLd={verifyStudentJsonLd}
       />
       <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background">
         {/* Header */}

@@ -138,13 +138,35 @@ const VerifyMarksheet = () => {
     return "F";
   };
 
+  // JSON-LD for Marksheet Verification page
+  const verifyMarksheetJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Marksheet Verification - NCTC",
+    "description": "Verify exam marksheet authenticity issued by National Computer Training Centre",
+    "url": "https://nctc.lovable.app/verify-marksheet",
+    "mainEntity": {
+      "@type": "Service",
+      "name": "Marksheet Verification Service",
+      "description": "Online verification of exam results and academic marksheets",
+      "provider": {
+        "@type": "EducationalOrganization",
+        "name": "NCTC - National Computer Training Centre",
+        "url": "https://nctc.lovable.app"
+      },
+      "serviceType": "Academic Verification",
+      "areaServed": "IN"
+    }
+  };
+
   return (
     <>
       <SEOHead
-        title="Verify Marksheet - NCTC | Marksheet Authentication"
-        description="Verify the authenticity of NCTC exam marksheets. Enter the marksheet number or scan QR code to confirm genuine results issued by National Computer Training Centre."
-        keywords="verify marksheet, NCTC marksheet verification, exam result verification, marksheet authentication"
-        canonicalPath="/verify/marksheet"
+        title="Verify Marksheet - NCTC | Exam Results Verification Portal"
+        description="Verify NCTC exam marksheet authenticity instantly. Enter marksheet number or scan QR code to validate exam results. Free online academic verification service."
+        keywords="verify marksheet, NCTC marksheet verification, exam result verification, marksheet authentication, academic result check, NCTC exam results"
+        canonicalPath="/verify-marksheet"
+        jsonLd={verifyMarksheetJsonLd}
       />
       <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50">
         <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
