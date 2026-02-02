@@ -51,6 +51,7 @@ const navigationItems = {
     { icon: FileText, label: "Cert. Templates", href: "/admin/certificates/templates" },
     { icon: CreditCard, label: "ID Card Templates", href: "/admin/id-cards/templates" },
     { icon: FileText, label: "Teacher Docs", href: "/admin/teacher-documents" },
+    { icon: FileText, label: "My Documents", href: "/admin/my-documents" },
     { icon: CreditCard, label: "Payments", href: "/admin/payments" },
     { icon: Video, label: "Live Classes", href: "/admin/live-classes" },
     { icon: MessageSquare, label: "Messages", href: "/admin/messages" },

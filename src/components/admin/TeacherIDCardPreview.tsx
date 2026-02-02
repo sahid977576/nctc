@@ -64,7 +64,7 @@ const TeacherIDCardPreview = ({
         style={{ backgroundColor: t.primaryColor }}
       >
         <span className="text-[7px] font-bold tracking-wide">{t.headerText}</span>
-        <span className="text-[9px] font-bold mt-0.5">FACULTY IDENTITY CARD</span>
+        <span className="text-[9px] font-bold mt-0.5">TEACHER IDENTITY CARD</span>
       </div>
 
       {/* Content */}

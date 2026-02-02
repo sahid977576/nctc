@@ -242,7 +242,7 @@ export const generateTeacherAuthorizationCertificate = async (
 
   doc.setFontSize(16);
   doc.setFont(template.font_family, "normal");
-  doc.text("FACULTY MEMBER", pageWidth / 2, 62, { align: "center" });
+  doc.text("TEACHER", pageWidth / 2, 62, { align: "center" });
 
   // Decorative line
   doc.setDrawColor(...secondaryRgb);
@@ -300,7 +300,7 @@ export const generateTeacherAuthorizationCertificate = async (
   doc.setTextColor(...textColor);
   doc.setFontSize(12);
   let yPos = 122;
-  doc.text("is hereby authorized to serve as a faculty member at the", pageWidth / 2 - 20, yPos, { align: "center" });
+  doc.text("is hereby authorized to serve as a Teacher at the", pageWidth / 2 - 20, yPos, { align: "center" });
   yPos += 7;
   doc.setFont(template.font_family, "bold");
   doc.text("National Computer Training Center (NCTC)", pageWidth / 2 - 20, yPos, { align: "center" });

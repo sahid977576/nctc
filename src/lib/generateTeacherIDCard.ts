@@ -145,7 +145,7 @@ export const generateTeacherIDCard = async (data: TeacherIDCardData) => {
   doc.text(template.header_text, cardWidth / 2, 5, { align: "center" });
   
   doc.setFontSize(10);
-  doc.text("FACULTY IDENTITY CARD", cardWidth / 2, 11, { align: "center" });
+  doc.text("TEACHER IDENTITY CARD", cardWidth / 2, 11, { align: "center" });
 
   // Photo
   const photoX = 5;
