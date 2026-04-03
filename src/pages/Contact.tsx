@@ -86,6 +86,7 @@ const Contact = () => {
     workingDays: "Monday - Saturday",
     workingHours: "9:00 AM - 6:00 PM",
   });
+  const [mapEmbedUrl, setMapEmbedUrl] = useState("");
 
   const handleOpenChat = () => {
     aiAssistantRef.current?.openChat();
