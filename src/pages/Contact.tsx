@@ -79,7 +79,7 @@ const Contact = () => {
   });
   const [contactInfo, setContactInfo] = useState<ContactInfo>({
     name: "National Computer Training Centre",
-    email: "nctcon6@gmail.com",
+    email: "sahidaktar468@gmail.com",
     phone1: "+91 7488315530",
     phone2: "+91 3512224464",
     address: "Kumbira, Monnapara , Baishnabnagar , Malda ,  West Bengal - 732201",
