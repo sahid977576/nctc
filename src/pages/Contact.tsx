@@ -393,6 +393,26 @@ const Contact = () => {
           </div>
         </section>
 
+        {/* Google Maps */}
+        {mapEmbedUrl && (
+          <section className="py-8">
+            <div className="container mx-auto px-4">
+              <div className="rounded-xl overflow-hidden border shadow-sm">
+                <iframe
+                  src={mapEmbedUrl}
+                  width="100%"
+                  height="400"
+                  style={{ border: 0 }}
+                  allowFullScreen
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  title="NCTC Location on Google Maps"
+                />
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* FAQ Section */}
         <section id="faq" className="py-16 bg-muted/30">
           <div className="container mx-auto px-4">
