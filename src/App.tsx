@@ -32,7 +32,6 @@ import AdminNoticeboard from "./pages/admin/AdminNoticeboard";
 import AdminMessages from "./pages/admin/AdminMessages";
 import AdminTeacherDocuments from "./pages/admin/AdminTeacherDocuments";
 import AdminMyDocuments from "./pages/admin/AdminMyDocuments";
-import AdminFooterSettings from "./pages/admin/AdminFooterSettings";
 // Student pages
 import StudentDashboard from "./pages/student/StudentDashboard";
 import StudentCourses from "./pages/student/StudentCourses";
@@ -73,6 +72,10 @@ import Verify from "./pages/Verify";
 import Courses from "./pages/Courses";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
+import Privecy from "./pages/privecy";
+import Term from "./pages/term";
+import Refund from "./pages/refund";
+import Cancelletion from "./pages/cancelletion";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -101,6 +104,10 @@ const App = () => (
             <Route path="/courses" element={<Courses />} />
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
+            <Route path="/privecy" element={<Privecy />} />
+            <Route path="/term" element={<Term />} />
+            <Route path="/refund" element={<Refund />} />
+            <Route path="/cancelletion" element={<Cancelletion />} />
             {/* Admin Routes */}
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/students" element={<AdminStudents />} />
@@ -123,7 +130,6 @@ const App = () => (
             <Route path="/admin/messages" element={<AdminMessages />} />
             <Route path="/admin/teacher-documents" element={<AdminTeacherDocuments />} />
             <Route path="/admin/my-documents" element={<AdminMyDocuments />} />
-            <Route path="/admin/footer-settings" element={<AdminFooterSettings />} />
             {/* Student Routes */}
             <Route path="/student" element={<StudentDashboard />} />
             <Route path="/student/courses" element={<StudentCourses />} />
