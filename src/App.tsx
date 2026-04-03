@@ -32,6 +32,7 @@ import AdminNoticeboard from "./pages/admin/AdminNoticeboard";
 import AdminMessages from "./pages/admin/AdminMessages";
 import AdminTeacherDocuments from "./pages/admin/AdminTeacherDocuments";
 import AdminMyDocuments from "./pages/admin/AdminMyDocuments";
+import AdminFooterSettings from "./pages/admin/AdminFooterSettings";
 // Student pages
 import StudentDashboard from "./pages/student/StudentDashboard";
 import StudentCourses from "./pages/student/StudentCourses";
