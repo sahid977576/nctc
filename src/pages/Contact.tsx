@@ -114,6 +114,7 @@ const Contact = () => {
             if (item.setting_key === "institute_address" && item.setting_value) newInfo.address = item.setting_value;
             if (item.setting_key === "institute_working_days" && item.setting_value) newInfo.workingDays = item.setting_value;
             if (item.setting_key === "institute_working_hours" && item.setting_value) newInfo.workingHours = item.setting_value;
+            if (item.setting_key === "footer_map_embed_url" && item.setting_value) setMapEmbedUrl(item.setting_value);
           });
           setContactInfo(newInfo);
         }
