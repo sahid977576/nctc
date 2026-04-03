@@ -49,10 +49,10 @@ const defaultPopularCourses: FooterLink[] = [
 const Footer = () => {
   const [instituteInfo, setInstituteInfo] = useState<InstituteInfo>({
     name: "National Computer Training Centre",
-    email: "nctcon6@gmail.com",
+    email: "sahidaktar468@gmail.com",
     phone1: "+91 7488315530",
     phone2: "+91 3512224464",
-    address: "Main Road, City Center, Your City, State - 000000",
+    address: "Kumbira, Monnapara , Baishnabnagar , Malda ,  West Bengal - 732201",
     workingDays: "Monday - Saturday",
     workingHours: "9:00 AM - 6:00 PM",
   });
