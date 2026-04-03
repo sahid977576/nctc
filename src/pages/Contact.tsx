@@ -100,7 +100,8 @@ const Contact = () => {
           .select("setting_key, setting_value")
           .in("setting_key", [
             "institute_name", "institute_email", "institute_phone1", "institute_phone2",
-            "institute_address", "institute_working_days", "institute_working_hours"
+            "institute_address", "institute_working_days", "institute_working_hours",
+            "footer_map_embed_url"
           ]);
 
         if (data && data.length > 0) {
