@@ -21,7 +21,7 @@ interface StructuredDataSettings {
 const Index = () => {
   const [settings, setSettings] = useState<StructuredDataSettings>({
     name: "NCTC - National Computer Training Centre",
-    email: "nctcon6@gmail.com",
+    email: "sahidaktar468@gmail.com",
     phone1: "+91-7488315530",
     phone2: "",
     address: ""
@@ -200,3 +200,4 @@ const Index = () => {
 };
 
 export default Index;
+
