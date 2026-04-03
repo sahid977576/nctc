@@ -32,6 +32,7 @@ import AdminNoticeboard from "./pages/admin/AdminNoticeboard";
 import AdminMessages from "./pages/admin/AdminMessages";
 import AdminTeacherDocuments from "./pages/admin/AdminTeacherDocuments";
 import AdminMyDocuments from "./pages/admin/AdminMyDocuments";
+import AdminFooterSettings from "./pages/admin/AdminFooterSettings";
 // Student pages
 import StudentDashboard from "./pages/student/StudentDashboard";
 import StudentCourses from "./pages/student/StudentCourses";
@@ -122,6 +123,7 @@ const App = () => (
             <Route path="/admin/messages" element={<AdminMessages />} />
             <Route path="/admin/teacher-documents" element={<AdminTeacherDocuments />} />
             <Route path="/admin/my-documents" element={<AdminMyDocuments />} />
+            <Route path="/admin/footer-settings" element={<AdminFooterSettings />} />
             {/* Student Routes */}
             <Route path="/student" element={<StudentDashboard />} />
             <Route path="/student/courses" element={<StudentCourses />} />

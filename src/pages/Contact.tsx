@@ -86,6 +86,7 @@ const Contact = () => {
     workingDays: "Monday - Saturday",
     workingHours: "9:00 AM - 6:00 PM",
   });
+  const [mapEmbedUrl, setMapEmbedUrl] = useState("");
 
   const handleOpenChat = () => {
     aiAssistantRef.current?.openChat();
@@ -99,7 +100,8 @@ const Contact = () => {
           .select("setting_key, setting_value")
           .in("setting_key", [
             "institute_name", "institute_email", "institute_phone1", "institute_phone2",
-            "institute_address", "institute_working_days", "institute_working_hours"
+            "institute_address", "institute_working_days", "institute_working_hours",
+            "footer_map_embed_url"
           ]);
 
         if (data && data.length > 0) {
@@ -112,6 +114,7 @@ const Contact = () => {
             if (item.setting_key === "institute_address" && item.setting_value) newInfo.address = item.setting_value;
             if (item.setting_key === "institute_working_days" && item.setting_value) newInfo.workingDays = item.setting_value;
             if (item.setting_key === "institute_working_hours" && item.setting_value) newInfo.workingHours = item.setting_value;
+            if (item.setting_key === "footer_map_embed_url" && item.setting_value) setMapEmbedUrl(item.setting_value);
           });
           setContactInfo(newInfo);
         }
@@ -389,6 +392,26 @@ const Contact = () => {
             </div>
           </div>
         </section>
+
+        {/* Google Maps */}
+        {mapEmbedUrl && (
+          <section className="py-8">
+            <div className="container mx-auto px-4">
+              <div className="rounded-xl overflow-hidden border shadow-sm">
+                <iframe
+                  src={mapEmbedUrl}
+                  width="100%"
+                  height="400"
+                  style={{ border: 0 }}
+                  allowFullScreen
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  title="NCTC Location on Google Maps"
+                />
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* FAQ Section */}
         <section id="faq" className="py-16 bg-muted/30">

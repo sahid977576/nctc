@@ -20,6 +20,32 @@ interface SocialLinks {
   linkedin: string;
 }
 
+interface FooterLink {
+  id: string;
+  name: string;
+  url: string;
+}
+
+const defaultQuickLinks: FooterLink[] = [
+  { id: "1", name: "About Us", url: "/about" },
+  { id: "2", name: "Our Courses", url: "/courses" },
+  { id: "3", name: "Contact", url: "/contact" },
+  { id: "4", name: "Verify Certificate", url: "/verify-certificate" },
+  { id: "5", name: "Verify Marksheet", url: "/verify-marksheet" },
+  { id: "6", name: "Verify Student ID", url: "/verify-student" },
+  { id: "7", name: "Verify Teacher", url: "/verify-teacher" },
+  { id: "8", name: "Verify Admin", url: "/verify-admin" },
+];
+
+const defaultPopularCourses: FooterLink[] = [
+  { id: "1", name: "Full Stack Development", url: "/courses" },
+  { id: "2", name: "DCA", url: "/courses" },
+  { id: "3", name: "ADCA", url: "/courses" },
+  { id: "4", name: "Web Design", url: "/courses" },
+  { id: "5", name: "Graphic Design", url: "/courses" },
+  { id: "6", name: "Tally Prime", url: "/courses" },
+];
+
 const Footer = () => {
   const [instituteInfo, setInstituteInfo] = useState<InstituteInfo>({
     name: "National Computer Training Centre",
@@ -38,8 +64,15 @@ const Footer = () => {
     linkedin: "",
   });
 
+  const [footerDescription, setFooterDescription] = useState(
+    "Empowering students with cutting-edge technology skills since 2010. Your gateway to a successful IT career."
+  );
+  const [copyrightText, setCopyrightText] = useState("");
+  const [quickLinks, setQuickLinks] = useState<FooterLink[]>(defaultQuickLinks);
+  const [popularCourses, setPopularCourses] = useState<FooterLink[]>(defaultPopularCourses);
+
   useEffect(() => {
-    const loadInstituteInfo = async () => {
+    const loadFooterData = async () => {
       try {
         const { data } = await supabase
           .from("payment_settings")
@@ -47,35 +80,48 @@ const Footer = () => {
           .in("setting_key", [
             "institute_name", "institute_email", "institute_phone1", "institute_phone2",
             "institute_address", "institute_working_days", "institute_working_hours",
-            "social_facebook", "social_twitter", "social_instagram", "social_linkedin"
+            "social_facebook", "social_twitter", "social_instagram", "social_linkedin",
+            "footer_description", "footer_copyright", "footer_quick_links", "footer_popular_courses"
           ]);
 
         if (data && data.length > 0) {
           const newInfo = { ...instituteInfo };
           const newSocial = { ...socialLinks };
           data.forEach((item) => {
-            if (item.setting_key === "institute_name" && item.setting_value) newInfo.name = item.setting_value;
-            if (item.setting_key === "institute_email" && item.setting_value) newInfo.email = item.setting_value;
-            if (item.setting_key === "institute_phone1" && item.setting_value) newInfo.phone1 = item.setting_value;
-            if (item.setting_key === "institute_phone2" && item.setting_value) newInfo.phone2 = item.setting_value;
-            if (item.setting_key === "institute_address" && item.setting_value) newInfo.address = item.setting_value;
-            if (item.setting_key === "institute_working_days" && item.setting_value) newInfo.workingDays = item.setting_value;
-            if (item.setting_key === "institute_working_hours" && item.setting_value) newInfo.workingHours = item.setting_value;
-            if (item.setting_key === "social_facebook") newSocial.facebook = item.setting_value || "";
-            if (item.setting_key === "social_twitter") newSocial.twitter = item.setting_value || "";
-            if (item.setting_key === "social_instagram") newSocial.instagram = item.setting_value || "";
-            if (item.setting_key === "social_linkedin") newSocial.linkedin = item.setting_value || "";
+            switch (item.setting_key) {
+              case "institute_name": if (item.setting_value) newInfo.name = item.setting_value; break;
+              case "institute_email": if (item.setting_value) newInfo.email = item.setting_value; break;
+              case "institute_phone1": if (item.setting_value) newInfo.phone1 = item.setting_value; break;
+              case "institute_phone2": if (item.setting_value) newInfo.phone2 = item.setting_value; break;
+              case "institute_address": if (item.setting_value) newInfo.address = item.setting_value; break;
+              case "institute_working_days": if (item.setting_value) newInfo.workingDays = item.setting_value; break;
+              case "institute_working_hours": if (item.setting_value) newInfo.workingHours = item.setting_value; break;
+              case "social_facebook": newSocial.facebook = item.setting_value || ""; break;
+              case "social_twitter": newSocial.twitter = item.setting_value || ""; break;
+              case "social_instagram": newSocial.instagram = item.setting_value || ""; break;
+              case "social_linkedin": newSocial.linkedin = item.setting_value || ""; break;
+              case "footer_description": if (item.setting_value) setFooterDescription(item.setting_value); break;
+              case "footer_copyright": if (item.setting_value) setCopyrightText(item.setting_value); break;
+              case "footer_quick_links":
+                try { setQuickLinks(JSON.parse(item.setting_value)); } catch {}
+                break;
+              case "footer_popular_courses":
+                try { setPopularCourses(JSON.parse(item.setting_value)); } catch {}
+                break;
+            }
           });
           setInstituteInfo(newInfo);
           setSocialLinks(newSocial);
         }
       } catch (error) {
-        console.error("Error loading institute info:", error);
+        console.error("Error loading footer data:", error);
       }
     };
 
-    loadInstituteInfo();
+    loadFooterData();
   }, []);
+
+  const isExternal = (url: string) => url.startsWith("http");
 
   return (
     <footer className="bg-admin-bg text-primary-foreground">
@@ -93,8 +139,7 @@ const Footer = () => {
               </div>
             </Link>
             <p className="text-primary-foreground/70 leading-relaxed">
-              Empowering students with cutting-edge technology skills since 2010. 
-              Your gateway to a successful IT career.
+              {footerDescription}
             </p>
             <div className="flex gap-4">
               {[
@@ -102,10 +147,8 @@ const Footer = () => {
                 { Icon: Twitter, url: socialLinks.twitter, label: "Twitter" },
                 { Icon: Instagram, url: socialLinks.instagram, label: "Instagram" },
                 { Icon: Linkedin, url: socialLinks.linkedin, label: "LinkedIn" },
-              ].map(({ Icon, url, label }, i) => {
-                // Ensure URL has protocol
+              ].map(({ Icon, url, label }) => {
                 const formattedUrl = url && !url.startsWith('http') ? `https://${url}` : url;
-                
                 if (url && url.trim()) {
                   return (
                     <a
@@ -114,17 +157,12 @@ const Footer = () => {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Visit our ${label} page`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        window.open(formattedUrl, '_blank', 'noopener,noreferrer');
-                      }}
-                      className="w-10 h-10 rounded-lg bg-white/10 hover:bg-white/20 hover:scale-110 flex items-center justify-center transition-all duration-200 cursor-pointer z-10"
+                      className="w-10 h-10 rounded-lg bg-white/10 hover:bg-white/20 hover:scale-110 flex items-center justify-center transition-all duration-200 cursor-pointer"
                     >
                       <Icon className="w-5 h-5" />
                     </a>
                   );
                 }
-                
                 return (
                   <span
                     key={label}
@@ -142,50 +180,37 @@ const Footer = () => {
           <div>
             <h4 className="font-display font-bold text-lg mb-6">Quick Links</h4>
             <ul className="space-y-3">
-              {["About Us", "Our Courses", "Admissions", "Placements", "Gallery", "Contact"].map((link) => (
-                <li key={link}>
-                  <a href="#" className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
-                    {link}
-                  </a>
+              {quickLinks.filter(l => l.name.trim()).map((link) => (
+                <li key={link.id}>
+                  {isExternal(link.url) ? (
+                    <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
+                      {link.name}
+                    </a>
+                  ) : (
+                    <Link to={link.url || "#"} className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
+                      {link.name}
+                    </Link>
+                  )}
                 </li>
               ))}
-              <li>
-                <Link to="/verify-certificate" className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
-                  Verify Certificate
-                </Link>
-              </li>
-              <li>
-                <Link to="/verify-marksheet" className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
-                  Verify Marksheet
-                </Link>
-              </li>
-              <li>
-                <Link to="/verify-student" className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
-                  Verify Student ID
-                </Link>
-              </li>
-              <li>
-                <Link to="/verify-teacher" className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
-                  Verify Teacher
-                </Link>
-              </li>
-              <li>
-                <Link to="/verify-admin" className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
-                  Verify Admin
-                </Link>
-              </li>
             </ul>
           </div>
 
-          {/* Courses */}
+          {/* Popular Courses */}
           <div>
             <h4 className="font-display font-bold text-lg mb-6">Popular Courses</h4>
             <ul className="space-y-3">
-              {["Full Stack Development", "DCA", "ADCA", "Web Design", "Graphic Design", "Tally Prime"].map((course) => (
-                <li key={course}>
-                  <a href="#" className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
-                    {course}
-                  </a>
+              {popularCourses.filter(c => c.name.trim()).map((course) => (
+                <li key={course.id}>
+                  {isExternal(course.url) ? (
+                    <a href={course.url} target="_blank" rel="noopener noreferrer" className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
+                      {course.name}
+                    </a>
+                  ) : (
+                    <Link to={course.url || "/courses"} className="text-primary-foreground/70 hover:text-primary-foreground transition-colors">
+                      {course.name}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -197,9 +222,7 @@ const Footer = () => {
             <ul className="space-y-4">
               <li className="flex items-start gap-3">
                 <MapPin className="w-5 h-5 text-primary mt-0.5 shrink-0" />
-                <span className="text-primary-foreground/70">
-                  {instituteInfo.address}
-                </span>
+                <span className="text-primary-foreground/70">{instituteInfo.address}</span>
               </li>
               <li className="flex items-center gap-3">
                 <Phone className="w-5 h-5 text-primary shrink-0" />
@@ -232,7 +255,7 @@ const Footer = () => {
         {/* Bottom Bar */}
         <div className="border-t border-white/10 mt-12 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4">
           <p className="text-primary-foreground/60 text-sm">
-            © {new Date().getFullYear()} {instituteInfo.name}. All rights reserved.
+            {copyrightText || `© ${new Date().getFullYear()} ${instituteInfo.name}. All rights reserved.`}
           </p>
           <div className="flex gap-6 text-sm">
             <a href="#" className="text-primary-foreground/60 hover:text-primary-foreground transition-colors">
