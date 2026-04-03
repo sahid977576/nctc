@@ -1199,8 +1199,8 @@ const Verify = () => {
           <div className="mt-8 text-center text-muted-foreground text-sm">
             <p>
               If you need assistance, please contact{" "}
-              <a href="mailto:sahidaktar468@gmail.com" className="text-primary hover:underline">
-                sahidaktar468@gmail.com
+              <a href="mailto:nctcon6@gmail.com" className="text-primary hover:underline">
+                nctcon6@gmail.com
               </a>
             </p>
           </div>
@@ -1212,4 +1212,3 @@ const Verify = () => {
 };
 
 export default Verify;
-
