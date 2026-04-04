@@ -68,7 +68,7 @@ const AdminPaymentSettings = () => {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-display font-bold">Payment Settings</h1>
-          <p className="text-muted-foreground">Configure Razorpay payment gateway settings</p>
+          <p className="text-muted-foreground">Configure Cashfree payment gateway settings</p>
         </div>
 
         {isLoading ? (
