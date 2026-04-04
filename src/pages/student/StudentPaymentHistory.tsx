@@ -302,16 +302,16 @@ const StudentPaymentHistory = () => {
                         </TableCell>
                         <TableCell>{getStatusBadge(payment.status)}</TableCell>
                         <TableCell>
-                          {payment.razorpay_payment_id ? (
+                          {payment.cashfree_payment_id ? (
                             <div className="flex items-center gap-1">
                               <code className="text-xs bg-muted px-2 py-1 rounded">
-                                {payment.razorpay_payment_id.substring(0, 12)}...
+                                {payment.cashfree_payment_id.substring(0, 12)}...
                               </code>
                               <Button
                                 variant="ghost"
                                 size="icon"
                                 className="h-6 w-6"
-                                onClick={() => copyToClipboard(payment.razorpay_payment_id!, "Payment ID")}
+                                onClick={() => copyToClipboard(payment.cashfree_payment_id!, "Payment ID")}
                               >
                                 <Copy className="w-3 h-3" />
                               </Button>
@@ -321,16 +321,16 @@ const StudentPaymentHistory = () => {
                           )}
                         </TableCell>
                         <TableCell>
-                          {payment.razorpay_order_id ? (
+                          {payment.cashfree_order_id ? (
                             <div className="flex items-center gap-1">
                               <code className="text-xs bg-muted px-2 py-1 rounded">
-                                {payment.razorpay_order_id.substring(0, 12)}...
+                                {payment.cashfree_order_id.substring(0, 12)}...
                               </code>
                               <Button
                                 variant="ghost"
                                 size="icon"
                                 className="h-6 w-6"
-                                onClick={() => copyToClipboard(payment.razorpay_order_id!, "Order ID")}
+                                onClick={() => copyToClipboard(payment.cashfree_order_id!, "Order ID")}
                               >
                                 <Copy className="w-3 h-3" />
                               </Button>
