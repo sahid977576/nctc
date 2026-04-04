@@ -6,8 +6,8 @@ interface PaymentRecord {
   amount: number;
   status: string;
   payment_date: string;
-  razorpay_payment_id: string | null;
-  razorpay_order_id: string | null;
+  cashfree_payment_id: string | null;
+  cashfree_order_id: string | null;
   courseName: string;
 }
 
@@ -222,7 +222,7 @@ export const generatePaymentStatementPDF = async (data: StatementData) => {
 
     doc.setTextColor(100, 100, 100);
     doc.setFont("helvetica", "normal");
-    const txnId = payment.razorpay_payment_id || payment.razorpay_order_id || "-";
+    const txnId = payment.cashfree_payment_id || payment.cashfree_order_id || "-";
     const displayTxnId = txnId.length > 15 ? txnId.substring(0, 12) + "..." : txnId;
     doc.text(displayTxnId, 160, yPos + 5.5);
 

@@ -20,7 +20,7 @@ interface Payment {
   amount: number;
   status: string;
   payment_date: string;
-  razorpay_payment_id: string | null;
+  cashfree_payment_id: string | null;
   enrollment: {
     course: {
       title: string;
@@ -48,7 +48,7 @@ const StudentPayments = () => {
           amount,
           status,
           payment_date,
-          razorpay_payment_id,
+          cashfree_payment_id,
           enrollment:enrollments (
             course:courses (title)
           )
@@ -125,7 +125,6 @@ const StudentPayments = () => {
           </Button>
         </div>
 
-        {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card className="bg-gradient-to-br from-green-500/10 to-green-600/5 border-green-500/20">
             <CardContent className="pt-6">
@@ -170,7 +169,6 @@ const StudentPayments = () => {
           </Card>
         </div>
 
-        {/* Payments Table */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -209,7 +207,7 @@ const StudentPayments = () => {
                           {payment.enrollment?.course?.title || "N/A"}
                         </TableCell>
                         <TableCell className="font-mono text-sm">
-                          {payment.razorpay_payment_id || payment.id.slice(0, 8)}
+                          {payment.cashfree_payment_id || payment.id.slice(0, 8)}
                         </TableCell>
                         <TableCell className="font-semibold">
                           ₹{payment.amount.toLocaleString()}

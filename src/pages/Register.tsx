@@ -108,14 +108,33 @@ const Register = () => {
         throw new Error(data.error);
       }
 
-      toast({
-        title: "Registration Successful! 🎉",
-        description: `Your Roll Number is ${data.rollNumber}. Please save it for login.`,
-      });
+      if (data.isFreeEnrollment) {
+        toast({
+          title: "Registration Successful! 🎉",
+          description: `Your Roll Number is ${data.rollNumber}. Your enrollment is now active!`,
+        });
+        setTimeout(() => navigate("/login"), 3000);
+      } else {
+        // For paid courses, auto-login and redirect to courses page for payment
+        const { error: loginError } = await supabase.auth.signInWithPassword({
+          email: formData.email,
+          password: formData.password,
+        });
 
-      // Redirect to login after short delay
-      setTimeout(() => navigate("/login"), 3000);
-
+        if (loginError) {
+          toast({
+            title: "Registration Successful! 🎉",
+            description: `Your Roll Number is ${data.rollNumber}. Please login and complete payment.`,
+          });
+          setTimeout(() => navigate("/login"), 3000);
+        } else {
+          toast({
+            title: "Registration Successful! 🎉",
+            description: `Your Roll Number is ${data.rollNumber}. Redirecting to complete payment...`,
+          });
+          setTimeout(() => navigate("/student/courses"), 1500);
+        }
+      }
     } catch (error: any) {
       toast({
         title: "Registration Failed",

@@ -1,20 +1,11 @@
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { createHmac } from "node:crypto";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-interface VerifyRequest {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-  enrollment_id: string;
-}
-
-const handler = async (req: Request): Promise<Response> => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -24,7 +15,6 @@ const handler = async (req: Request): Promise<Response> => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Get payment mode from settings
     const { data: settingsData } = await supabase
       .from("payment_settings")
       .select("setting_value")
@@ -32,57 +22,86 @@ const handler = async (req: Request): Promise<Response> => {
       .single();
 
     const isLiveMode = settingsData?.setting_value === "live";
-    const keySecret = isLiveMode 
-      ? Deno.env.get("RAZORPAY_LIVE_KEY_SECRET") 
-      : Deno.env.get("RAZORPAY_TEST_KEY_SECRET");
 
-    if (!keySecret) {
-      throw new Error("Razorpay secret not configured");
+    const appId = isLiveMode
+      ? Deno.env.get("CASHFREE_PROD_APP_ID")
+      : Deno.env.get("CASHFREE_TEST_APP_ID");
+    const secretKey = isLiveMode
+      ? Deno.env.get("CASHFREE_PROD_SECRET_KEY")
+      : Deno.env.get("CASHFREE_TEST_SECRET_KEY");
+
+    if (!appId || !secretKey) {
+      throw new Error("Cashfree credentials not configured");
     }
 
-    const { 
-      razorpay_order_id, 
-      razorpay_payment_id, 
-      razorpay_signature,
-      enrollment_id 
-    }: VerifyRequest = await req.json();
+    const { orderId, enrollmentId } = await req.json();
 
-    // Verify signature
-    const body = razorpay_order_id + "|" + razorpay_payment_id;
-    const expectedSignature = createHmac("sha256", keySecret)
-      .update(body)
-      .digest("hex");
+    const baseUrl = isLiveMode
+      ? "https://api.cashfree.com"
+      : "https://sandbox.cashfree.com";
 
-    const isValid = expectedSignature === razorpay_signature;
+    // Verify order status with Cashfree
+    const verifyResponse = await fetch(`${baseUrl}/pg/orders/${orderId}`, {
+      method: "GET",
+      headers: {
+        "x-client-id": appId,
+        "x-client-secret": secretKey,
+        "x-api-version": "2023-08-01",
+      },
+    });
 
-    if (!isValid) {
-      // Update payment as failed
+    if (!verifyResponse.ok) {
+      throw new Error("Failed to verify order with Cashfree");
+    }
+
+    const orderData = await verifyResponse.json();
+    const isPaid = orderData.order_status === "PAID";
+
+    if (!isPaid) {
       await supabase
         .from("payments")
         .update({ status: "failed" })
-        .eq("enrollment_id", enrollment_id);
+        .eq("enrollment_id", enrollmentId);
 
       return new Response(
-        JSON.stringify({ success: false, error: "Invalid payment signature" }),
+        JSON.stringify({ success: false, error: "Payment not completed", status: orderData.order_status }),
         { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } }
       );
+    }
+
+    // Get payment details
+    const paymentsResponse = await fetch(`${baseUrl}/pg/orders/${orderId}/payments`, {
+      method: "GET",
+      headers: {
+        "x-client-id": appId,
+        "x-client-secret": secretKey,
+        "x-api-version": "2023-08-01",
+      },
+    });
+
+    let cashfreePaymentId = null;
+    if (paymentsResponse.ok) {
+      const paymentsData = await paymentsResponse.json();
+      if (paymentsData.length > 0) {
+        cashfreePaymentId = String(paymentsData[0].cf_payment_id);
+      }
     }
 
     // Update payment as successful
     await supabase
       .from("payments")
-      .update({ 
+      .update({
         status: "success",
-        razorpay_payment_id,
-        payment_date: new Date().toISOString()
+        cashfree_payment_id: cashfreePaymentId,
+        payment_date: new Date().toISOString(),
       })
-      .eq("enrollment_id", enrollment_id);
+      .eq("enrollment_id", enrollmentId);
 
     // Update enrollment status to active
     await supabase
       .from("enrollments")
       .update({ status: "active" })
-      .eq("id", enrollment_id);
+      .eq("id", enrollmentId);
 
     // Get enrollment details for email notification
     const { data: enrollment } = await supabase
@@ -92,17 +111,16 @@ const handler = async (req: Request): Promise<Response> => {
         student:profiles!enrollments_student_id_fkey(full_name, email, roll_number),
         course:courses!enrollments_course_id_fkey(title, price, offer_price)
       `)
-      .eq("id", enrollment_id)
+      .eq("id", enrollmentId)
       .single();
 
-    // Get payment amount
     const { data: payment } = await supabase
       .from("payments")
       .select("amount")
-      .eq("enrollment_id", enrollment_id)
+      .eq("enrollment_id", enrollmentId)
       .single();
 
-    // Send enrollment confirmation email to student
+    // Send enrollment confirmation email
     if (enrollment?.student?.email) {
       try {
         await fetch(`${supabaseUrl}/functions/v1/send-enrollment-email`, {
@@ -118,12 +136,10 @@ const handler = async (req: Request): Promise<Response> => {
             enrollmentDate: enrollment.enrollment_date,
           }),
         });
-        console.log("Enrollment email sent to student");
       } catch (emailError) {
         console.error("Failed to send enrollment email:", emailError);
       }
 
-      // Send admin notification for enrollment
       try {
         await fetch(`${supabaseUrl}/functions/v1/send-admin-notification`, {
           method: "POST",
@@ -140,7 +156,6 @@ const handler = async (req: Request): Promise<Response> => {
             amount: payment?.amount || enrollment.course.offer_price || enrollment.course.price,
           }),
         });
-        console.log("Admin notification sent for enrollment");
       } catch (notifyError) {
         console.error("Failed to send admin notification:", notifyError);
       }
@@ -157,6 +172,4 @@ const handler = async (req: Request): Promise<Response> => {
       { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
     );
   }
-};
-
-serve(handler);
+});

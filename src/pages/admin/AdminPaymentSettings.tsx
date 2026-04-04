@@ -68,7 +68,7 @@ const AdminPaymentSettings = () => {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-display font-bold">Payment Settings</h1>
-          <p className="text-muted-foreground">Configure Razorpay payment gateway settings</p>
+          <p className="text-muted-foreground">Configure Cashfree payment gateway settings</p>
         </div>
 
         {isLoading ? (
@@ -210,7 +210,7 @@ const AdminPaymentSettings = () => {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 mt-0.5 text-green-500 flex-shrink-0" />
-                    <span>All payment verifications are done server-side using Razorpay's signature verification.</span>
+                    <span>All payment verifications are done server-side using Cashfree's order verification.</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 mt-0.5 text-green-500 flex-shrink-0" />

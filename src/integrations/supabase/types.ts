@@ -1388,32 +1388,32 @@ export type Database = {
       payments: {
         Row: {
           amount: number
+          cashfree_order_id: string | null
+          cashfree_payment_id: string | null
           created_at: string
           enrollment_id: string
           id: string
           payment_date: string
-          razorpay_order_id: string | null
-          razorpay_payment_id: string | null
           status: Database["public"]["Enums"]["payment_status"]
         }
         Insert: {
           amount: number
+          cashfree_order_id?: string | null
+          cashfree_payment_id?: string | null
           created_at?: string
           enrollment_id: string
           id?: string
           payment_date?: string
-          razorpay_order_id?: string | null
-          razorpay_payment_id?: string | null
           status?: Database["public"]["Enums"]["payment_status"]
         }
         Update: {
           amount?: number
+          cashfree_order_id?: string | null
+          cashfree_payment_id?: string | null
           created_at?: string
           enrollment_id?: string
           id?: string
           payment_date?: string
-          razorpay_order_id?: string | null
-          razorpay_payment_id?: string | null
           status?: Database["public"]["Enums"]["payment_status"]
         }
         Relationships: [

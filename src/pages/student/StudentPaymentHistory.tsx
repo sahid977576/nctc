@@ -30,8 +30,8 @@ interface Payment {
   amount: number;
   status: string;
   payment_date: string;
-  razorpay_order_id: string | null;
-  razorpay_payment_id: string | null;
+  cashfree_order_id: string | null;
+  cashfree_payment_id: string | null;
   created_at: string;
   enrollment: {
     id: string;
@@ -64,8 +64,8 @@ const StudentPaymentHistory = () => {
           amount,
           status,
           payment_date,
-          razorpay_order_id,
-          razorpay_payment_id,
+          cashfree_order_id,
+          cashfree_payment_id,
           created_at,
           enrollment:enrollments!payments_enrollment_id_fkey (
             id,
@@ -120,8 +120,8 @@ const StudentPaymentHistory = () => {
     const query = searchQuery.toLowerCase();
     return (
       payment.enrollment?.course?.title?.toLowerCase().includes(query) ||
-      payment.razorpay_payment_id?.toLowerCase().includes(query) ||
-      payment.razorpay_order_id?.toLowerCase().includes(query)
+      payment.cashfree_payment_id?.toLowerCase().includes(query) ||
+      payment.cashfree_order_id?.toLowerCase().includes(query)
     );
   });
 
@@ -141,8 +141,8 @@ const StudentPaymentHistory = () => {
         amount: p.amount,
         status: p.status,
         payment_date: p.payment_date,
-        razorpay_payment_id: p.razorpay_payment_id,
-        razorpay_order_id: p.razorpay_order_id,
+        cashfree_payment_id: p.cashfree_payment_id,
+        cashfree_order_id: p.cashfree_order_id,
         courseName: p.enrollment?.course?.title || "Unknown Course",
       })),
       generatedDate: new Date(),
@@ -302,16 +302,16 @@ const StudentPaymentHistory = () => {
                         </TableCell>
                         <TableCell>{getStatusBadge(payment.status)}</TableCell>
                         <TableCell>
-                          {payment.razorpay_payment_id ? (
+                          {payment.cashfree_payment_id ? (
                             <div className="flex items-center gap-1">
                               <code className="text-xs bg-muted px-2 py-1 rounded">
-                                {payment.razorpay_payment_id.substring(0, 12)}...
+                                {payment.cashfree_payment_id.substring(0, 12)}...
                               </code>
                               <Button
                                 variant="ghost"
                                 size="icon"
                                 className="h-6 w-6"
-                                onClick={() => copyToClipboard(payment.razorpay_payment_id!, "Payment ID")}
+                                onClick={() => copyToClipboard(payment.cashfree_payment_id!, "Payment ID")}
                               >
                                 <Copy className="w-3 h-3" />
                               </Button>
@@ -321,16 +321,16 @@ const StudentPaymentHistory = () => {
                           )}
                         </TableCell>
                         <TableCell>
-                          {payment.razorpay_order_id ? (
+                          {payment.cashfree_order_id ? (
                             <div className="flex items-center gap-1">
                               <code className="text-xs bg-muted px-2 py-1 rounded">
-                                {payment.razorpay_order_id.substring(0, 12)}...
+                                {payment.cashfree_order_id.substring(0, 12)}...
                               </code>
                               <Button
                                 variant="ghost"
                                 size="icon"
                                 className="h-6 w-6"
-                                onClick={() => copyToClipboard(payment.razorpay_order_id!, "Order ID")}
+                                onClick={() => copyToClipboard(payment.cashfree_order_id!, "Order ID")}
                               >
                                 <Copy className="w-3 h-3" />
                               </Button>
@@ -380,18 +380,18 @@ const StudentPaymentHistory = () => {
                     <span className="text-muted-foreground">Amount</span>
                     <span className="font-semibold">₹{payment.amount.toLocaleString()}</span>
                   </div>
-                  {payment.razorpay_payment_id && (
+                  {payment.cashfree_payment_id && (
                     <div className="flex justify-between items-center">
                       <span className="text-muted-foreground">Payment ID</span>
                       <div className="flex items-center gap-1">
                         <code className="text-xs bg-muted px-2 py-1 rounded">
-                          {payment.razorpay_payment_id.substring(0, 10)}...
+                          {payment.cashfree_payment_id.substring(0, 10)}...
                         </code>
                         <Button
                           variant="ghost"
                           size="icon"
                           className="h-6 w-6"
-                          onClick={() => copyToClipboard(payment.razorpay_payment_id!, "Payment ID")}
+                          onClick={() => copyToClipboard(payment.cashfree_payment_id!, "Payment ID")}
                         >
                           <Copy className="w-3 h-3" />
                         </Button>
