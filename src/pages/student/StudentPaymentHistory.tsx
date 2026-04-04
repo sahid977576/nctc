@@ -30,8 +30,8 @@ interface Payment {
   amount: number;
   status: string;
   payment_date: string;
-  razorpay_order_id: string | null;
-  razorpay_payment_id: string | null;
+  cashfree_order_id: string | null;
+  cashfree_payment_id: string | null;
   created_at: string;
   enrollment: {
     id: string;
