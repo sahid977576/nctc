@@ -16,8 +16,8 @@ interface Payment {
   amount: number;
   status: string;
   payment_date: string;
-  razorpay_payment_id: string | null;
-  razorpay_order_id: string | null;
+  cashfree_payment_id: string | null;
+  cashfree_order_id: string | null;
   enrollment: {
     student: { full_name: string } | null;
     course: { title: string } | null;
@@ -45,8 +45,8 @@ const AdminPayments = () => {
           amount,
           status,
           payment_date,
-          razorpay_payment_id,
-          razorpay_order_id,
+          cashfree_payment_id,
+          cashfree_order_id,
           enrollment:enrollments!payments_enrollment_id_fkey (
             student:profiles!enrollments_student_id_fkey (full_name),
             course:courses!enrollments_course_id_fkey (title)
@@ -55,17 +55,15 @@ const AdminPayments = () => {
         .order("payment_date", { ascending: false });
 
       if (error) throw error;
-      setPayments(data || []);
+      setPayments((data as unknown as Payment[]) || []);
     } catch (error) {
       console.error("Error fetching payments:", error);
-      // Fallback query without explicit FK names
       const { data } = await supabase
         .from("payments")
         .select("*")
         .order("payment_date", { ascending: false });
       
       if (data) {
-        // Fetch related data separately
         const enrichedPayments = await Promise.all(
           data.map(async (payment) => {
             const { data: enrollment } = await supabase
@@ -99,7 +97,7 @@ const AdminPayments = () => {
             };
           })
         );
-        setPayments(enrichedPayments);
+        setPayments(enrichedPayments as unknown as Payment[]);
       }
     } finally {
       setIsLoading(false);
@@ -116,7 +114,6 @@ const AdminPayments = () => {
 
       if (error) throw error;
 
-      // If status is success, also update the enrollment status to active
       if (newStatus === "success") {
         const payment = payments.find(p => p.id === paymentId);
         if (payment) {
@@ -284,7 +281,7 @@ const AdminPayments = () => {
                         <TableCell className="hidden sm:table-cell">{payment.enrollment?.course?.title || "N/A"}</TableCell>
                         <TableCell className="font-semibold">₹{payment.amount.toLocaleString()}</TableCell>
                         <TableCell className="hidden lg:table-cell font-mono text-xs">
-                          {payment.razorpay_payment_id || payment.razorpay_order_id || "-"}
+                          {payment.cashfree_payment_id || payment.cashfree_order_id || "-"}
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">{getStatusBadge(payment.status)}</TableCell>
                         <TableCell className="text-right">
