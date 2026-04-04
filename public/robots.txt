@@ -2,7 +2,7 @@
 # https://nctc.in.net
 
 # Sitemap location
-Sitemap: https://nctc.in.net/sitemap.xml
+Sitemap: https://nctc.in.net/nctcmap.xml
 
 # Google
 User-agent: Googlebot
