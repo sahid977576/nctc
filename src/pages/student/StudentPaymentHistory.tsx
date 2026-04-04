@@ -380,18 +380,18 @@ const StudentPaymentHistory = () => {
                     <span className="text-muted-foreground">Amount</span>
                     <span className="font-semibold">₹{payment.amount.toLocaleString()}</span>
                   </div>
-                  {payment.razorpay_payment_id && (
+                  {payment.cashfree_payment_id && (
                     <div className="flex justify-between items-center">
                       <span className="text-muted-foreground">Payment ID</span>
                       <div className="flex items-center gap-1">
                         <code className="text-xs bg-muted px-2 py-1 rounded">
-                          {payment.razorpay_payment_id.substring(0, 10)}...
+                          {payment.cashfree_payment_id.substring(0, 10)}...
                         </code>
                         <Button
                           variant="ghost"
                           size="icon"
                           className="h-6 w-6"
-                          onClick={() => copyToClipboard(payment.razorpay_payment_id!, "Payment ID")}
+                          onClick={() => copyToClipboard(payment.cashfree_payment_id!, "Payment ID")}
                         >
                           <Copy className="w-3 h-3" />
                         </Button>
