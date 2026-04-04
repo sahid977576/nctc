@@ -120,8 +120,8 @@ const StudentPaymentHistory = () => {
     const query = searchQuery.toLowerCase();
     return (
       payment.enrollment?.course?.title?.toLowerCase().includes(query) ||
-      payment.razorpay_payment_id?.toLowerCase().includes(query) ||
-      payment.razorpay_order_id?.toLowerCase().includes(query)
+      payment.cashfree_payment_id?.toLowerCase().includes(query) ||
+      payment.cashfree_order_id?.toLowerCase().includes(query)
     );
   });
 
