@@ -29,7 +29,7 @@ import NoticeboardWidget from "@/components/dashboard/NoticeboardWidget";
 
 declare global {
   interface Window {
-    Razorpay: any;
+    Cashfree: any;
   }
 }
 
