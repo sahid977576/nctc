@@ -56,15 +56,15 @@ const StudentDashboard = () => {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [selectedCourse, setSelectedCourse] = useState("");
   const [isLoading, setIsLoading] = useState(true);
-  const [razorpayLoaded, setRazorpayLoaded] = useState(false);
+  const [cashfreeLoaded, setCashfreeLoaded] = useState(false);
   const [processingPayment, setProcessingPayment] = useState(false);
 
-  // Load Razorpay script
+  // Load Cashfree script
   useEffect(() => {
     const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
     script.async = true;
-    script.onload = () => setRazorpayLoaded(true);
+    script.onload = () => setCashfreeLoaded(true);
     document.body.appendChild(script);
 
     return () => {
