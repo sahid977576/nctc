@@ -131,6 +131,7 @@ const App = () => (
             <Route path="/admin/messages" element={<AdminMessages />} />
             <Route path="/admin/teacher-documents" element={<AdminTeacherDocuments />} />
             <Route path="/admin/my-documents" element={<AdminMyDocuments />} />
+            <Route path="/admin/support-tickets" element={<AdminSupportTickets />} />
             {/* Student Routes */}
             <Route path="/student" element={<StudentDashboard />} />
             <Route path="/student/courses" element={<StudentCourses />} />
