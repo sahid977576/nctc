@@ -29,7 +29,7 @@ import NoticeboardWidget from "@/components/dashboard/NoticeboardWidget";
 
 declare global {
   interface Window {
-    Razorpay: any;
+    Cashfree: any;
   }
 }
 
@@ -56,15 +56,15 @@ const StudentDashboard = () => {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [selectedCourse, setSelectedCourse] = useState("");
   const [isLoading, setIsLoading] = useState(true);
-  const [razorpayLoaded, setRazorpayLoaded] = useState(false);
+  const [cashfreeLoaded, setCashfreeLoaded] = useState(false);
   const [processingPayment, setProcessingPayment] = useState(false);
 
-  // Load Razorpay script
+  // Load Cashfree script
   useEffect(() => {
     const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
     script.async = true;
-    script.onload = () => setRazorpayLoaded(true);
+    script.onload = () => setCashfreeLoaded(true);
     document.body.appendChild(script);
 
     return () => {
@@ -143,6 +143,27 @@ const StudentDashboard = () => {
     const effectivePrice = getEffectivePrice(course);
 
     try {
+      // Check for existing enrollment first
+      const { data: existingEnrollment } = await supabase
+        .from("enrollments")
+        .select("id, status")
+        .eq("student_id", profile.id)
+        .eq("course_id", selectedCourse)
+        .maybeSingle();
+
+      if (existingEnrollment) {
+        if (existingEnrollment.status === "active") {
+          toast({ title: "Already enrolled", description: "You are already enrolled in this course." });
+          return;
+        }
+        if (existingEnrollment.status === "pending_payment") {
+          toast({ title: "Pending Payment", description: "You already have a pending enrollment. Please complete payment." });
+          fetchData();
+          setSelectedCourse("");
+          return;
+        }
+      }
+
       // For free courses, enroll directly as active
       if (effectivePrice === 0) {
         const { error } = await supabase.from("enrollments").insert({
@@ -189,7 +210,7 @@ const StudentDashboard = () => {
   };
 
   const handlePayNow = async (enrollment: Enrollment) => {
-    if (!profile?.id || !razorpayLoaded) {
+    if (!profile?.id || !cashfreeLoaded) {
       toast({
         title: "Payment Not Ready",
         description: "Please wait for payment gateway to load.",
@@ -202,86 +223,71 @@ const StudentDashboard = () => {
     const effectivePrice = getEffectivePrice(enrollment.course);
 
     try {
-      // Create payment record
-      const { error: paymentError } = await supabase
+      // Check if there's already a pending payment
+      const { data: existingPayment } = await supabase
         .from("payments")
-        .insert({
-          enrollment_id: enrollment.id,
-          amount: effectivePrice,
-          status: "pending",
-        });
+        .select("id")
+        .eq("enrollment_id", enrollment.id)
+        .eq("status", "pending")
+        .maybeSingle();
 
-      if (paymentError) throw paymentError;
+      if (!existingPayment) {
+        const { error: paymentError } = await supabase
+          .from("payments")
+          .insert({
+            enrollment_id: enrollment.id,
+            amount: effectivePrice,
+            status: "pending",
+          });
+        if (paymentError) throw paymentError;
+      }
 
-      // Create Razorpay order
-      const { data: orderData, error: orderError } = await supabase.functions.invoke('create-razorpay-order', {
+      // Create Cashfree order
+      const { data: orderData, error: orderError } = await supabase.functions.invoke('create-cashfree-order', {
         body: {
           amount: effectivePrice,
           enrollmentId: enrollment.id,
+          customerName: profile.full_name,
+          customerEmail: profile.email,
+          customerPhone: profile.phone || "9999999999",
         },
       });
 
       if (orderError) throw orderError;
 
-      // Open Razorpay checkout
-      const options = {
-        key: orderData.keyId,
-        amount: orderData.amount,
-        currency: orderData.currency,
-        name: "NCTC",
-        description: `Enrollment for ${enrollment.course.title}`,
-        order_id: orderData.orderId,
-        handler: async (response: any) => {
-          try {
-            // Verify payment
-            const { error: verifyError } = await supabase.functions.invoke('verify-razorpay-payment', {
-              body: {
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-                enrollment_id: enrollment.id,
-              },
-            });
+      const cashfree = window.Cashfree({
+        mode: orderData.mode === "production" ? "production" : "sandbox",
+      });
 
-            if (verifyError) throw verifyError;
+      const result = await cashfree.checkout({
+        paymentSessionId: orderData.paymentSessionId,
+        redirectTarget: "_modal",
+      });
 
-            toast({
-              title: "Payment Successful!",
-              description: "Your enrollment is now active.",
-            });
-
-            fetchData();
-          } catch (error: any) {
-            console.error("Payment verification failed:", error);
-            toast({
-              title: "Payment verification failed",
-              description: error.message,
-              variant: "destructive",
-            });
-          }
-        },
-        prefill: {
-          name: profile.full_name,
-          email: profile.email,
-          contact: profile.phone || "",
-        },
-        theme: {
-          color: "#1e3a5f",
-        },
-        modal: {
-          ondismiss: () => {
-            setProcessingPayment(false);
-            toast({
-              title: "Payment cancelled",
-              description: "You can complete the payment later.",
-              variant: "destructive",
-            });
+      if (result.error) {
+        toast({
+          title: "Payment cancelled",
+          description: "You can complete the payment later.",
+          variant: "destructive",
+        });
+      } else if (result.paymentDetails) {
+        // Verify payment
+        const { error: verifyError } = await supabase.functions.invoke('verify-cashfree-payment', {
+          body: {
+            orderId: orderData.orderId,
+            enrollmentId: enrollment.id,
           },
-        },
-      };
+        });
 
-      const razorpay = new window.Razorpay(options);
-      razorpay.open();
+        if (verifyError) throw verifyError;
+
+        toast({
+          title: "Payment Successful!",
+          description: "Your enrollment is now active.",
+        });
+
+        fetchData();
+      }
     } catch (error: any) {
       console.error("Error processing payment:", error);
       toast({
@@ -554,13 +560,13 @@ const StudentDashboard = () => {
                   ) : (
                     <>
                       <CreditCard className="w-5 h-5 mr-2" />
-                      Pay Now via Razorpay
+                      Pay Now
                     </>
                   )}
                 </Button>
 
                 <p className="text-xs text-center text-muted-foreground mt-4">
-                  <IndianRupee className="w-3 h-3 inline" /> Secure payment powered by Razorpay
+                  <IndianRupee className="w-3 h-3 inline" /> Secure payment powered by Cashfree
                 </p>
               </div>
             </CardContent>
@@ -655,7 +661,7 @@ const StudentDashboard = () => {
 
                     {getEffectivePrice(selectedCourseData) > 0 && (
                       <p className="text-xs text-center text-muted-foreground mt-4">
-                        <IndianRupee className="w-3 h-3 inline" /> Secure payment powered by Razorpay
+                        <IndianRupee className="w-3 h-3 inline" /> Secure payment powered by Cashfree
                       </p>
                     )}
                   </div>

@@ -120,18 +120,40 @@ const StudentCourses = () => {
     try {
       const enrollmentDate = new Date().toISOString();
       
-      const { data: enrollment, error: enrollmentError } = await supabase
+      // Check for existing enrollment first
+      const { data: existingEnrollment } = await supabase
         .from("enrollments")
-        .insert({
-          student_id: profile.id,
-          course_id: course.id,
-          status: effectivePrice === 0 ? "active" : "pending_payment",
-          enrollment_date: enrollmentDate,
-        })
-        .select()
-        .single();
+        .select("id, status")
+        .eq("student_id", profile.id)
+        .eq("course_id", course.id)
+        .maybeSingle();
 
-      if (enrollmentError) throw enrollmentError;
+      let enrollment;
+
+      if (existingEnrollment) {
+        // Reuse existing enrollment
+        if (existingEnrollment.status === "active") {
+          toast({ title: "Already enrolled", description: "You are already enrolled in this course." });
+          setEnrollingCourseId(null);
+          return;
+        }
+        enrollment = existingEnrollment;
+      } else {
+        // Create new enrollment
+        const { data: newEnrollment, error: enrollmentError } = await supabase
+          .from("enrollments")
+          .insert({
+            student_id: profile.id,
+            course_id: course.id,
+            status: effectivePrice === 0 ? "active" : "pending_payment",
+            enrollment_date: enrollmentDate,
+          })
+          .select()
+          .single();
+
+        if (enrollmentError) throw enrollmentError;
+        enrollment = newEnrollment;
+      }
 
       if (effectivePrice === 0) {
         await supabase.functions.invoke('send-enrollment-email', {
