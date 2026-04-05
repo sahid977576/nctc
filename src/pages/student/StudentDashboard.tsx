@@ -560,13 +560,13 @@ const StudentDashboard = () => {
                   ) : (
                     <>
                       <CreditCard className="w-5 h-5 mr-2" />
-                      Pay Now via Razorpay
+                      Pay Now
                     </>
                   )}
                 </Button>
 
                 <p className="text-xs text-center text-muted-foreground mt-4">
-                  <IndianRupee className="w-3 h-3 inline" /> Secure payment powered by Razorpay
+                  <IndianRupee className="w-3 h-3 inline" /> Secure payment powered by Cashfree
                 </p>
               </div>
             </CardContent>
@@ -661,7 +661,7 @@ const StudentDashboard = () => {
 
                     {getEffectivePrice(selectedCourseData) > 0 && (
                       <p className="text-xs text-center text-muted-foreground mt-4">
-                        <IndianRupee className="w-3 h-3 inline" /> Secure payment powered by Razorpay
+                        <IndianRupee className="w-3 h-3 inline" /> Secure payment powered by Cashfree
                       </p>
                     )}
                   </div>
