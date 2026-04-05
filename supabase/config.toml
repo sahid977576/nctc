@@ -56,3 +56,9 @@ verify_jwt = false
 
 [functions.ai-notice-writer]
 verify_jwt = false
+
+[functions.create-support-ticket]
+verify_jwt = false
+
+[functions.send-ticket-response]
+verify_jwt = false

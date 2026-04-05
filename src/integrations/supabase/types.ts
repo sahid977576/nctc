@@ -1655,6 +1655,71 @@ export type Database = {
           },
         ]
       }
+      support_tickets: {
+        Row: {
+          admin_notes: string | null
+          admin_response: string | null
+          conversation_history: Json | null
+          created_at: string
+          description: string
+          id: string
+          priority: string
+          responded_at: string | null
+          responded_by: string | null
+          status: string
+          subject: string
+          ticket_number: string
+          updated_at: string
+          user_email: string
+          user_name: string
+          user_phone: string | null
+        }
+        Insert: {
+          admin_notes?: string | null
+          admin_response?: string | null
+          conversation_history?: Json | null
+          created_at?: string
+          description: string
+          id?: string
+          priority?: string
+          responded_at?: string | null
+          responded_by?: string | null
+          status?: string
+          subject: string
+          ticket_number: string
+          updated_at?: string
+          user_email: string
+          user_name: string
+          user_phone?: string | null
+        }
+        Update: {
+          admin_notes?: string | null
+          admin_response?: string | null
+          conversation_history?: Json | null
+          created_at?: string
+          description?: string
+          id?: string
+          priority?: string
+          responded_at?: string | null
+          responded_by?: string | null
+          status?: string
+          subject?: string
+          ticket_number?: string
+          updated_at?: string
+          user_email?: string
+          user_name?: string
+          user_phone?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_tickets_responded_by_fkey"
+            columns: ["responded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       typing_indicators: {
         Row: {
           conversation_with: string
@@ -1784,6 +1849,7 @@ export type Database = {
       generate_employee_id: { Args: never; Returns: string }
       generate_marksheet_number: { Args: never; Returns: string }
       generate_roll_number: { Args: never; Returns: string }
+      generate_ticket_number: { Args: never; Returns: string }
       get_profile_id: { Args: { _user_id: string }; Returns: string }
       has_role: {
         Args: {
