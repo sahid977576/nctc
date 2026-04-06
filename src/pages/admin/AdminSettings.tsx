@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
@@ -8,8 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, Bell, Shield, Building, Loader2, Key, Phone, Clock, Share2, Facebook, Twitter, Instagram, Linkedin } from "lucide-react";
+import { Settings, Bell, Shield, Building, Loader2, Key, Phone, Clock, Share2, Facebook, Twitter, Instagram, Linkedin, User, Camera, Upload } from "lucide-react";
 
 interface InstituteSettings {
   name: string;
@@ -43,6 +45,14 @@ const AdminSettings = () => {
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
   const [passwordForm, setPasswordForm] = useState({ current: "", new: "", confirm: "" });
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [adminName, setAdminName] = useState("");
+  const [adminBio, setAdminBio] = useState("");
+  const [adminPhone, setAdminPhone] = useState("");
+  const [adminEmail, setAdminEmail] = useState("");
+  const [adminAvatar, setAdminAvatar] = useState<string | null>(null);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
   const [instituteSettings, setInstituteSettings] = useState<InstituteSettings>({
     name: "National Computer Training Centre",
@@ -76,7 +86,74 @@ const AdminSettings = () => {
 
   useEffect(() => {
     loadSettings();
-  }, []);
+    if (profile) {
+      setAdminName(profile.full_name || "");
+      setAdminBio((profile as any).bio || "");
+      setAdminPhone(profile.phone || "");
+      setAdminEmail(profile.email || "");
+      setAdminAvatar(profile.avatar_url || null);
+    }
+  }, [profile]);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !profile) return;
+
+    setIsUploadingAvatar(true);
+    try {
+      const fileExt = file.name.split('.').pop();
+      const filePath = `${profile.user_id}/avatar.${fileExt}`;
+      
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(filePath);
+
+      const avatarUrl = urlData.publicUrl + `?t=${Date.now()}`;
+      
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({ avatar_url: avatarUrl })
+        .eq('id', profile.id);
+
+      if (updateError) throw updateError;
+      
+      setAdminAvatar(avatarUrl);
+      toast({ title: "Profile photo updated successfully!" });
+    } catch (error: any) {
+      toast({ title: "Error uploading photo", description: error.message, variant: "destructive" });
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
+  const handleSaveProfile = async () => {
+    if (!profile) return;
+    setIsSavingProfile(true);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          full_name: adminName,
+          bio: adminBio,
+          phone: adminPhone,
+          email: adminEmail,
+        })
+        .eq('id', profile.id);
+
+      if (error) throw error;
+      toast({ title: "Profile updated", description: "Your profile has been updated successfully." });
+    } catch (error: any) {
+      toast({ title: "Error saving profile", description: error.message, variant: "destructive" });
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
 
   const loadSettings = async () => {
     setIsLoading(true);
@@ -312,6 +389,102 @@ const AdminSettings = () => {
         <h1 className="text-2xl font-display font-bold">Settings</h1>
 
         <div className="grid gap-6">
+          {/* Admin Profile Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <User className="w-5 h-5" />
+                Admin Profile
+              </CardTitle>
+              <CardDescription>Update your name, photo, and personal details</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex flex-col sm:flex-row items-center gap-6">
+                <div className="relative group">
+                  <Avatar className="w-24 h-24 border-4 border-muted">
+                    <AvatarImage src={adminAvatar || undefined} alt={adminName} />
+                    <AvatarFallback className="text-2xl bg-primary/10 text-primary">
+                      {adminName?.charAt(0)?.toUpperCase() || "A"}
+                    </AvatarFallback>
+                  </Avatar>
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploadingAvatar}
+                    className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                  >
+                    {isUploadingAvatar ? (
+                      <Loader2 className="w-6 h-6 text-white animate-spin" />
+                    ) : (
+                      <Camera className="w-6 h-6 text-white" />
+                    )}
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleAvatarUpload}
+                  />
+                </div>
+                <div className="flex-1 space-y-1 text-center sm:text-left">
+                  <h3 className="text-xl font-bold">{adminName || "Admin"}</h3>
+                  <p className="text-sm text-muted-foreground">Administrator</p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploadingAvatar}
+                  >
+                    <Upload className="w-4 h-4 mr-2" />
+                    {isUploadingAvatar ? "Uploading..." : "Change Photo"}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Full Name</Label>
+                  <Input
+                    value={adminName}
+                    onChange={(e) => setAdminName(e.target.value)}
+                    placeholder="Enter your full name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Email</Label>
+                  <Input
+                    value={adminEmail}
+                    onChange={(e) => setAdminEmail(e.target.value)}
+                    placeholder="Enter your email"
+                  />
+                </div>
+              </div>
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Phone</Label>
+                  <Input
+                    value={adminPhone}
+                    onChange={(e) => setAdminPhone(e.target.value)}
+                    placeholder="Enter your phone number"
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Bio</Label>
+                <Textarea
+                  value={adminBio}
+                  onChange={(e) => setAdminBio(e.target.value)}
+                  placeholder="Write a short bio about yourself"
+                  rows={3}
+                />
+              </div>
+              <Button onClick={handleSaveProfile} disabled={isSavingProfile}>
+                {isSavingProfile && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                Save Profile
+              </Button>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
