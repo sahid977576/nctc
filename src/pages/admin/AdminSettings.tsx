@@ -389,6 +389,102 @@ const AdminSettings = () => {
         <h1 className="text-2xl font-display font-bold">Settings</h1>
 
         <div className="grid gap-6">
+          {/* Admin Profile Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <User className="w-5 h-5" />
+                Admin Profile
+              </CardTitle>
+              <CardDescription>Update your name, photo, and personal details</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex flex-col sm:flex-row items-center gap-6">
+                <div className="relative group">
+                  <Avatar className="w-24 h-24 border-4 border-muted">
+                    <AvatarImage src={adminAvatar || undefined} alt={adminName} />
+                    <AvatarFallback className="text-2xl bg-primary/10 text-primary">
+                      {adminName?.charAt(0)?.toUpperCase() || "A"}
+                    </AvatarFallback>
+                  </Avatar>
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploadingAvatar}
+                    className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                  >
+                    {isUploadingAvatar ? (
+                      <Loader2 className="w-6 h-6 text-white animate-spin" />
+                    ) : (
+                      <Camera className="w-6 h-6 text-white" />
+                    )}
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleAvatarUpload}
+                  />
+                </div>
+                <div className="flex-1 space-y-1 text-center sm:text-left">
+                  <h3 className="text-xl font-bold">{adminName || "Admin"}</h3>
+                  <p className="text-sm text-muted-foreground">Administrator</p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploadingAvatar}
+                  >
+                    <Upload className="w-4 h-4 mr-2" />
+                    {isUploadingAvatar ? "Uploading..." : "Change Photo"}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Full Name</Label>
+                  <Input
+                    value={adminName}
+                    onChange={(e) => setAdminName(e.target.value)}
+                    placeholder="Enter your full name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Email</Label>
+                  <Input
+                    value={adminEmail}
+                    onChange={(e) => setAdminEmail(e.target.value)}
+                    placeholder="Enter your email"
+                  />
+                </div>
+              </div>
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Phone</Label>
+                  <Input
+                    value={adminPhone}
+                    onChange={(e) => setAdminPhone(e.target.value)}
+                    placeholder="Enter your phone number"
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Bio</Label>
+                <Textarea
+                  value={adminBio}
+                  onChange={(e) => setAdminBio(e.target.value)}
+                  placeholder="Write a short bio about yourself"
+                  rows={3}
+                />
+              </div>
+              <Button onClick={handleSaveProfile} disabled={isSavingProfile}>
+                {isSavingProfile && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                Save Profile
+              </Button>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
