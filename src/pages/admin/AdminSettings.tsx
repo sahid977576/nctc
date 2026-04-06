@@ -53,7 +53,6 @@ const AdminSettings = () => {
   const [adminAvatar, setAdminAvatar] = useState<string | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
-  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   const [instituteSettings, setInstituteSettings] = useState<InstituteSettings>({
     name: "National Computer Training Centre",
