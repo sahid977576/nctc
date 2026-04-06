@@ -205,7 +205,7 @@ const VerifyAdmin = () => {
                 <div className="flex gap-2">
                   <div className="relative flex-1">
                     <Input
-                      placeholder="Enter Admin ID (e.g., NCTC-ADM-2026-0001)"
+                      placeholder="Enter Admin ID (e.g., NCTC-EMP-2026-1002)"
                       value={adminId}
                       onChange={(e) => setAdminId(e.target.value.toUpperCase())}
                       onKeyDown={(e) => e.key === "Enter" && handleVerify()}
