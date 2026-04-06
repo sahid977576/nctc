@@ -86,7 +86,74 @@ const AdminSettings = () => {
 
   useEffect(() => {
     loadSettings();
-  }, []);
+    if (profile) {
+      setAdminName(profile.full_name || "");
+      setAdminBio((profile as any).bio || "");
+      setAdminPhone(profile.phone || "");
+      setAdminEmail(profile.email || "");
+      setAdminAvatar(profile.avatar_url || null);
+    }
+  }, [profile]);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !profile) return;
+
+    setIsUploadingAvatar(true);
+    try {
+      const fileExt = file.name.split('.').pop();
+      const filePath = `${profile.user_id}/avatar.${fileExt}`;
+      
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(filePath);
+
+      const avatarUrl = urlData.publicUrl + `?t=${Date.now()}`;
+      
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({ avatar_url: avatarUrl })
+        .eq('id', profile.id);
+
+      if (updateError) throw updateError;
+      
+      setAdminAvatar(avatarUrl);
+      toast({ title: "Profile photo updated successfully!" });
+    } catch (error: any) {
+      toast({ title: "Error uploading photo", description: error.message, variant: "destructive" });
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
+  const handleSaveProfile = async () => {
+    if (!profile) return;
+    setIsSavingProfile(true);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          full_name: adminName,
+          bio: adminBio,
+          phone: adminPhone,
+          email: adminEmail,
+        })
+        .eq('id', profile.id);
+
+      if (error) throw error;
+      toast({ title: "Profile updated", description: "Your profile has been updated successfully." });
+    } catch (error: any) {
+      toast({ title: "Error saving profile", description: error.message, variant: "destructive" });
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
 
   const loadSettings = async () => {
     setIsLoading(true);
