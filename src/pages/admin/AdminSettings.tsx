@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
@@ -8,8 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, Bell, Shield, Building, Loader2, Key, Phone, Clock, Share2, Facebook, Twitter, Instagram, Linkedin } from "lucide-react";
+import { Settings, Bell, Shield, Building, Loader2, Key, Phone, Clock, Share2, Facebook, Twitter, Instagram, Linkedin, User, Camera, Upload } from "lucide-react";
 
 interface InstituteSettings {
   name: string;
