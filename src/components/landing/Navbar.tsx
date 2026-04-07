@@ -56,6 +56,10 @@ const Navbar = ({ onOpenChat }: NavbarProps) => {
               <Shield className="w-4 h-4" />
               Verify
             </Link>
+            <Link to="/ticket-status" className="flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-primary transition-colors">
+              <Ticket className="w-4 h-4" />
+              Support
+            </Link>
           </div>
 
           {/* Auth Buttons + AI Chat */}
