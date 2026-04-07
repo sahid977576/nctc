@@ -41,6 +41,7 @@ Deno.serve(async (req) => {
     const courseId = body.courseId;
     const username = body.username;
     const role = body.role || 'student';
+    const referralCode = body.referralCode;
 
     if (!email || !password || !fullName) {
       return new Response(
