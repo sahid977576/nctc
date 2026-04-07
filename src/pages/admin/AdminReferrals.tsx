@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -13,9 +14,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, Gift, Users, Plus, Pencil, Trash2, Trophy, TrendingUp, BarChart3 } from "lucide-react";
+import { Settings, Gift, Users, Plus, Pencil, Trash2, TrendingUp, BarChart3 } from "lucide-react";
 
 const AdminReferrals = () => {
+  const { profile } = useAuth();
   const { toast } = useToast();
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [rewards, setRewards] = useState<any[]>([]);
@@ -87,11 +89,10 @@ const AdminReferrals = () => {
   const totalConfirmed = referrals.filter((r) => r.status === "confirmed").length;
 
   return (
-    <DashboardLayout>
+    <DashboardLayout role="admin" userName={profile?.full_name || "Admin"}>
       <div className="space-y-6">
         <div><h1 className="text-2xl font-display font-bold">Referral Management</h1><p className="text-muted-foreground">Manage referral system, rewards, and tracking</p></div>
 
-        {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Card><CardContent className="pt-6 text-center"><Users className="w-8 h-8 mx-auto text-primary mb-2" /><p className="text-2xl font-bold">{referrals.length}</p><p className="text-xs text-muted-foreground">Total Referrals</p></CardContent></Card>
           <Card><CardContent className="pt-6 text-center"><TrendingUp className="w-8 h-8 mx-auto text-green-500 mb-2" /><p className="text-2xl font-bold">{totalConfirmed}</p><p className="text-xs text-muted-foreground">Confirmed</p></CardContent></Card>
@@ -102,7 +103,6 @@ const AdminReferrals = () => {
         <Tabs defaultValue="settings">
           <TabsList><TabsTrigger value="settings"><Settings className="w-4 h-4 mr-1" /> Settings</TabsTrigger><TabsTrigger value="rewards"><Gift className="w-4 h-4 mr-1" /> Rewards</TabsTrigger><TabsTrigger value="tracking"><Users className="w-4 h-4 mr-1" /> Tracking</TabsTrigger></TabsList>
 
-          {/* Settings Tab */}
           <TabsContent value="settings" className="mt-4">
             <Card>
               <CardHeader><CardTitle>Referral Settings</CardTitle></CardHeader>
@@ -119,7 +119,6 @@ const AdminReferrals = () => {
             </Card>
           </TabsContent>
 
-          {/* Rewards Tab */}
           <TabsContent value="rewards" className="mt-4">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
@@ -152,7 +151,7 @@ const AdminReferrals = () => {
                       {r.image_url && <img src={r.image_url} alt={r.title} className="w-full h-24 object-cover rounded-lg mb-2" />}
                       <h4 className="font-semibold">{r.title}</h4>
                       <p className="text-xs text-muted-foreground">{r.description}</p>
-                      <div className="flex items-center gap-2 mt-2">
+                      <div className="flex items-center gap-2 mt-2 flex-wrap">
                         <Badge variant="outline">{r.reward_type}</Badge>
                         <Badge variant="outline">{r.condition_count} referrals</Badge>
                         <Badge variant="outline">{r.target_role}</Badge>
@@ -168,7 +167,6 @@ const AdminReferrals = () => {
             </Card>
           </TabsContent>
 
-          {/* Tracking Tab */}
           <TabsContent value="tracking" className="mt-4">
             <Card>
               <CardHeader>
@@ -195,7 +193,7 @@ const AdminReferrals = () => {
                         <TableCell>{(ref.referrer as any)?.full_name || "N/A"}</TableCell>
                         <TableCell>{(ref.referred as any)?.full_name || "N/A"}</TableCell>
                         <TableCell><Badge variant="outline">{ref.referrer_role}</Badge></TableCell>
-                        <TableCell><Badge className={ref.status === "confirmed" ? "bg-green-500" : "bg-yellow-500"}>{ref.status}</Badge></TableCell>
+                        <TableCell><Badge variant={ref.status === "confirmed" ? "default" : "secondary"}>{ref.status}</Badge></TableCell>
                         <TableCell>{new Date(ref.created_at).toLocaleDateString("en-IN")}</TableCell>
                       </TableRow>
                     ))}

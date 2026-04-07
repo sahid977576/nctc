@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -38,9 +38,8 @@ const TeacherReferrals = () => {
     setRewards(rewardsRes.data || []);
     setUserRewards(userRewardsRes.data || []);
 
-    // Leaderboard - top referrers among teachers
     const { data: allRefs } = await supabase.from("referrals").select("referrer_id").eq("referrer_role", "teacher").eq("status", "confirmed");
-    if (allRefs) {
+    if (allRefs && allRefs.length > 0) {
       const counts: Record<string, number> = {};
       allRefs.forEach((r) => { counts[r.referrer_id] = (counts[r.referrer_id] || 0) + 1; });
       const topIds = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10);
@@ -65,7 +64,7 @@ const TeacherReferrals = () => {
   const confirmedCount = referrals.filter((r) => r.status === "confirmed").length;
 
   return (
-    <DashboardLayout>
+    <DashboardLayout role="teacher" userName={profile?.full_name || "Teacher"} userSubtitle={profile?.employee_id || ""}>
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-display font-bold">Refer Students</h1>
@@ -78,7 +77,6 @@ const TeacherReferrals = () => {
           <Card><CardContent className="pt-6 text-center"><Gift className="w-8 h-8 mx-auto text-amber-500 mb-2" /><p className="text-2xl font-bold">{userRewards.filter((r) => r.status === "unlocked").length}</p><p className="text-xs text-muted-foreground">Rewards Earned</p></CardContent></Card>
         </div>
 
-        {/* Referral Link */}
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><Share2 className="w-5 h-5" /> Your Referral Link</CardTitle></CardHeader>
           <CardContent className="space-y-4">
@@ -87,15 +85,12 @@ const TeacherReferrals = () => {
               <Button onClick={copyLink} variant="outline"><Copy className="w-4 h-4" /></Button>
             </div>
             <Badge variant="outline" className="font-mono text-lg px-4 py-1">{referralCode}</Badge>
-            <div className="flex gap-2">
-              <Button onClick={shareWhatsApp} variant="outline" className="bg-green-50 hover:bg-green-100 text-green-700 border-green-200">
-                <ExternalLink className="w-4 h-4 mr-2" /> Share on WhatsApp
-              </Button>
-            </div>
+            <Button onClick={shareWhatsApp} variant="outline">
+              <ExternalLink className="w-4 h-4 mr-2" /> Share on WhatsApp
+            </Button>
           </CardContent>
         </Card>
 
-        {/* Rewards */}
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><Gift className="w-5 h-5" /> Teacher Rewards</CardTitle></CardHeader>
           <CardContent>
@@ -103,13 +98,13 @@ const TeacherReferrals = () => {
               {rewards.map((reward) => {
                 const isUnlocked = confirmedCount >= reward.condition_count;
                 return (
-                  <div key={reward.id} className={`rounded-xl border p-4 ${isUnlocked ? "border-green-300 bg-green-50/50 dark:bg-green-950/20" : "opacity-60"}`}>
+                  <div key={reward.id} className={`rounded-xl border p-4 ${isUnlocked ? "border-primary/50 bg-primary/5" : "opacity-60"}`}>
                     {reward.image_url && <img src={reward.image_url} alt={reward.title} className="w-full h-32 object-cover rounded-lg mb-3" />}
                     <h4 className="font-semibold">{reward.title}</h4>
                     {reward.description && <p className="text-xs text-muted-foreground mt-1">{reward.description}</p>}
                     <div className="flex items-center justify-between mt-3">
                       <span className="text-xs text-muted-foreground">{reward.condition_count} referrals</span>
-                      {isUnlocked ? <Badge className="bg-green-500"><Unlock className="w-3 h-3 mr-1" /> Unlocked</Badge> : <Badge variant="outline"><Lock className="w-3 h-3 mr-1" /> {reward.condition_count - confirmedCount} more</Badge>}
+                      {isUnlocked ? <Badge><Unlock className="w-3 h-3 mr-1" /> Unlocked</Badge> : <Badge variant="outline"><Lock className="w-3 h-3 mr-1" /> {reward.condition_count - confirmedCount} more</Badge>}
                     </div>
                     <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden"><div className="h-full bg-primary rounded-full" style={{ width: `${Math.min(100, (confirmedCount / reward.condition_count) * 100)}%` }} /></div>
                   </div>
@@ -119,7 +114,6 @@ const TeacherReferrals = () => {
           </CardContent>
         </Card>
 
-        {/* Leaderboard */}
         {leaderboard.length > 0 && (
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2"><Trophy className="w-5 h-5 text-amber-500" /> Top Referrers</CardTitle></CardHeader>
@@ -128,7 +122,7 @@ const TeacherReferrals = () => {
                 {leaderboard.map((entry, i) => (
                   <div key={i} className="flex items-center justify-between p-3 rounded-lg border">
                     <div className="flex items-center gap-3">
-                      <span className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${i === 0 ? "bg-amber-100 text-amber-700" : i === 1 ? "bg-gray-100 text-gray-700" : "bg-orange-100 text-orange-700"}`}>{i + 1}</span>
+                      <span className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${i === 0 ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"}`}>{i + 1}</span>
                       <span className="font-medium">{entry.full_name || "Teacher"}</span>
                     </div>
                     <Badge variant="outline">{entry.count} referrals</Badge>
@@ -139,7 +133,6 @@ const TeacherReferrals = () => {
           </Card>
         )}
 
-        {/* Referral History */}
         <Card>
           <CardHeader><CardTitle>Referral History</CardTitle></CardHeader>
           <CardContent>
@@ -153,7 +146,7 @@ const TeacherReferrals = () => {
                       <p className="font-medium">{(ref.referred as any)?.full_name || "Student"}</p>
                       <p className="text-xs text-muted-foreground">{new Date(ref.created_at).toLocaleDateString("en-IN")}</p>
                     </div>
-                    <Badge className={ref.status === "confirmed" ? "bg-green-500" : "bg-yellow-500"}>{ref.status}</Badge>
+                    <Badge variant={ref.status === "confirmed" ? "default" : "secondary"}>{ref.status}</Badge>
                   </div>
                 ))}
               </div>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +12,7 @@ import { Monitor, Smartphone, Tablet, Download, Search, AlertTriangle } from "lu
 import jsPDF from "jspdf";
 
 const AdminLoginActivity = () => {
+  const { profile } = useAuth();
   const [logs, setLogs] = useState<any[]>([]);
   const [filteredLogs, setFilteredLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,7 +68,7 @@ const AdminLoginActivity = () => {
 
     let y = 30;
     doc.setFontSize(7);
-    const headers = ["User", "Email", "IP", "Device", "Browser", "OS", "Location", "Time", "New Device", "New IP"];
+    const headers = ["User", "Email", "IP", "Device", "Browser", "OS", "Location", "Time", "New Dev", "New IP"];
     headers.forEach((h, i) => doc.text(h, 14 + i * 28, y));
     y += 6;
 
@@ -105,9 +107,9 @@ const AdminLoginActivity = () => {
   };
 
   return (
-    <DashboardLayout>
+    <DashboardLayout role="admin" userName={profile?.full_name || "Admin"}>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-4">
           <div><h1 className="text-2xl font-display font-bold">Login Activity</h1><p className="text-muted-foreground">Monitor user login history and security</p></div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={exportPDF}><Download className="w-4 h-4 mr-1" /> PDF</Button>
@@ -121,7 +123,7 @@ const AdminLoginActivity = () => {
         </div>
 
         <Card>
-          <CardContent className="p-0">
+          <CardContent className="p-0 overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -146,9 +148,9 @@ const AdminLoginActivity = () => {
                     <TableCell className="text-xs">{log.location || "Unknown"}</TableCell>
                     <TableCell className="text-xs">{new Date(log.login_time).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</TableCell>
                     <TableCell>
-                      <div className="flex gap-1">
-                        {log.is_new_device && <Badge variant="outline" className="text-amber-600 border-amber-300 text-[10px]"><AlertTriangle className="w-3 h-3 mr-0.5" />New Device</Badge>}
-                        {log.is_new_ip && <Badge variant="outline" className="text-red-600 border-red-300 text-[10px]"><AlertTriangle className="w-3 h-3 mr-0.5" />New IP</Badge>}
+                      <div className="flex gap-1 flex-wrap">
+                        {log.is_new_device && <Badge variant="outline" className="text-[10px]"><AlertTriangle className="w-3 h-3 mr-0.5" />New Device</Badge>}
+                        {log.is_new_ip && <Badge variant="outline" className="text-[10px]"><AlertTriangle className="w-3 h-3 mr-0.5" />New IP</Badge>}
                       </div>
                     </TableCell>
                   </TableRow>

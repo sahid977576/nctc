@@ -28,7 +28,8 @@ import {
   Video,
   MessageSquare,
   Brain,
-  Mail
+  Mail,
+  Monitor
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
