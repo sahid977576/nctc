@@ -75,6 +75,7 @@ const navigationItems = {
     { icon: MessageSquare, label: "Messages", href: "/teacher/messages" },
     { icon: Users, label: "Students", href: "/teacher/students" },
     { icon: FileText, label: "My Documents", href: "/teacher/documents" },
+    { icon: Users, label: "Refer Students", href: "/teacher/referrals" },
     { icon: UserCircle, label: "Profile", href: "/teacher/profile" },
   ],
   student: [
