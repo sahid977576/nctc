@@ -14,6 +14,7 @@ interface RegisterRequest {
   courseId?: string;
   username?: string;
   role?: 'student' | 'teacher';
+  referralCode?: string;
 }
 
 Deno.serve(async (req) => {
