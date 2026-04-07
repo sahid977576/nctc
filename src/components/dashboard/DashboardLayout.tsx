@@ -91,6 +91,7 @@ const navigationItems = {
     { icon: Award, label: "Certificates", href: "/student/certificates" },
     { icon: CreditCard, label: "Payments", href: "/student/payments" },
     { icon: Receipt, label: "Payment History", href: "/student/payment-history" },
+    { icon: Users, label: "My Referrals", href: "/student/referrals" },
     { icon: UserCircle, label: "Profile", href: "/student/profile" },
   ],
 };
