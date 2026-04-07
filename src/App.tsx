@@ -175,6 +175,7 @@ const App = () => (
             <Route path="/teacher/live-classes/attendance" element={<LiveClassAttendance />} />
             <Route path="/teacher/messages" element={<TeacherMessages />} />
             <Route path="/teacher/documents" element={<TeacherDocuments />} />
+            <Route path="/teacher/referrals" element={<TeacherReferrals />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
