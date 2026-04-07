@@ -59,6 +59,8 @@ const navigationItems = {
     { icon: Bell, label: "Noticeboard", href: "/admin/noticeboard" },
     { icon: Mail, label: "Contact Messages", href: "/admin/contact-submissions" },
     { icon: MessageSquare, label: "Support Tickets", href: "/admin/support-tickets" },
+    { icon: Users, label: "Referrals", href: "/admin/referrals" },
+    { icon: Monitor, label: "Login Activity", href: "/admin/login-activity" },
     { icon: ImageIcon, label: "Avatars", href: "/admin/avatars" },
     { icon: FileText, label: "Footer & Contact", href: "/admin/footer-settings" },
     { icon: Settings, label: "Settings", href: "/admin/settings" },
