@@ -1091,6 +1091,59 @@ export type Database = {
         }
         Relationships: []
       }
+      login_logs: {
+        Row: {
+          browser: string | null
+          device: string | null
+          id: string
+          ip_address: string | null
+          is_first_today: boolean
+          is_new_device: boolean
+          is_new_ip: boolean
+          location: string | null
+          login_time: string
+          os: string | null
+          profile_id: string | null
+          user_id: string
+        }
+        Insert: {
+          browser?: string | null
+          device?: string | null
+          id?: string
+          ip_address?: string | null
+          is_first_today?: boolean
+          is_new_device?: boolean
+          is_new_ip?: boolean
+          location?: string | null
+          login_time?: string
+          os?: string | null
+          profile_id?: string | null
+          user_id: string
+        }
+        Update: {
+          browser?: string | null
+          device?: string | null
+          id?: string
+          ip_address?: string | null
+          is_first_today?: boolean
+          is_new_device?: boolean
+          is_new_ip?: boolean
+          location?: string | null
+          login_time?: string
+          os?: string | null
+          profile_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "login_logs_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       meeting_participants: {
         Row: {
           audio_enabled: boolean
@@ -1472,6 +1525,8 @@ export type Database = {
           full_name: string
           id: string
           phone: string | null
+          referral_code: string | null
+          referred_by: string | null
           registration_number: string | null
           roll_number: string | null
           study_reminders_enabled: boolean | null
@@ -1491,6 +1546,8 @@ export type Database = {
           full_name: string
           id?: string
           phone?: string | null
+          referral_code?: string | null
+          referred_by?: string | null
           registration_number?: string | null
           roll_number?: string | null
           study_reminders_enabled?: boolean | null
@@ -1510,6 +1567,8 @@ export type Database = {
           full_name?: string
           id?: string
           phone?: string | null
+          referral_code?: string | null
+          referred_by?: string | null
           registration_number?: string | null
           roll_number?: string | null
           study_reminders_enabled?: boolean | null
@@ -1518,7 +1577,15 @@ export type Database = {
           user_id?: string
           username?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_referred_by_fkey"
+            columns: ["referred_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       push_subscriptions: {
         Row: {
@@ -1549,6 +1616,114 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      referral_rewards: {
+        Row: {
+          condition_count: number
+          created_at: string
+          description: string | null
+          id: string
+          image_url: string | null
+          is_active: boolean
+          reward_type: string
+          target_role: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          condition_count?: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          reward_type?: string
+          target_role?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          condition_count?: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          reward_type?: string
+          target_role?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      referral_settings: {
+        Row: {
+          created_at: string
+          id: string
+          setting_key: string
+          setting_value: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          setting_key: string
+          setting_value: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          setting_key?: string
+          setting_value?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      referrals: {
+        Row: {
+          created_at: string
+          id: string
+          referred_user_id: string
+          referrer_id: string
+          referrer_role: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          referred_user_id: string
+          referrer_id: string
+          referrer_role?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          referred_user_id?: string
+          referrer_id?: string
+          referrer_role?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referrals_referred_user_id_fkey"
+            columns: ["referred_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referrals_referrer_id_fkey"
+            columns: ["referrer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       student_progress: {
         Row: {
@@ -1779,6 +1954,48 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      user_referral_rewards: {
+        Row: {
+          created_at: string
+          id: string
+          reward_id: string
+          status: string
+          unlocked_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          reward_id: string
+          status?: string
+          unlocked_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          reward_id?: string
+          status?: string
+          unlocked_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_referral_rewards_reward_id_fkey"
+            columns: ["reward_id"]
+            isOneToOne: false
+            referencedRelation: "referral_rewards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_referral_rewards_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {

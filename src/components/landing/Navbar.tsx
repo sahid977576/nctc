@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Menu, X, Shield, MessageCircle } from "lucide-react";
+import { Menu, X, Shield, MessageCircle, Ticket } from "lucide-react";
 import nctcLogo from "@/assets/nctc-logo.png";
 
 interface NavbarProps {
@@ -55,6 +55,10 @@ const Navbar = ({ onOpenChat }: NavbarProps) => {
             <Link to="/verify" className="flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-primary transition-colors">
               <Shield className="w-4 h-4" />
               Verify
+            </Link>
+            <Link to="/ticket-status" className="flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-primary transition-colors">
+              <Ticket className="w-4 h-4" />
+              Support
             </Link>
           </div>
 
@@ -122,6 +126,9 @@ const Navbar = ({ onOpenChat }: NavbarProps) => {
               </Link>
               <Link to="/verify" className="px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-accent rounded-lg transition-colors flex items-center gap-2">
                 <Shield className="w-4 h-4" /> Verify Documents
+              </Link>
+              <Link to="/ticket-status" className="px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-accent rounded-lg transition-colors flex items-center gap-2">
+                <Ticket className="w-4 h-4" /> Support Ticket
               </Link>
               
               <div className="flex flex-col gap-2 pt-3 border-t border-border/50">

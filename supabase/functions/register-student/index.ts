@@ -14,6 +14,7 @@ interface RegisterRequest {
   courseId?: string;
   username?: string;
   role?: 'student' | 'teacher';
+  referralCode?: string;
 }
 
 Deno.serve(async (req) => {
@@ -40,6 +41,7 @@ Deno.serve(async (req) => {
     const courseId = body.courseId;
     const username = body.username;
     const role = body.role || 'student';
+    const referralCode = body.referralCode;
 
     if (!email || !password || !fullName) {
       return new Response(
@@ -114,7 +116,40 @@ Deno.serve(async (req) => {
 
     const profileId = profileData.id;
 
-    // 4. Assign role
+    // 4. Handle referral if code provided
+    if (referralCode) {
+      const { data: referrer } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("referral_code", referralCode.toUpperCase())
+        .maybeSingle();
+      
+      if (referrer) {
+        // Update referred_by
+        await supabase.from("profiles").update({ referred_by: referrer.id }).eq("id", profileId);
+        
+        // Get referrer's role
+        const { data: referrerRoles } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", (await supabase.from("profiles").select("user_id").eq("id", referrer.id).single()).data?.user_id || "")
+          .maybeSingle();
+        
+        const referrerRole = referrerRoles?.role || "student";
+        
+        // Create referral record
+        await supabase.from("referrals").insert({
+          referrer_id: referrer.id,
+          referred_user_id: profileId,
+          referrer_role: referrerRole,
+          status: "confirmed",
+        });
+        
+        console.log("Referral recorded for code:", referralCode);
+      }
+    }
+
+    // 5. Assign role
     const { error: roleError } = await supabase.from("user_roles").insert({
       user_id: userId,
       role: role,

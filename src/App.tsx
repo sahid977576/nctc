@@ -77,6 +77,11 @@ import Privecy from "./pages/privecy";
 import Term from "./pages/term";
 import Refund from "./pages/refund";
 import Cancelletion from "./pages/cancelletion";
+import TicketStatus from "./pages/TicketStatus";
+import StudentReferrals from "./pages/student/StudentReferrals";
+import TeacherReferrals from "./pages/teacher/TeacherReferrals";
+import AdminReferrals from "./pages/admin/AdminReferrals";
+import AdminLoginActivity from "./pages/admin/AdminLoginActivity";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -109,6 +114,7 @@ const App = () => (
             <Route path="/term" element={<Term />} />
             <Route path="/refund" element={<Refund />} />
             <Route path="/cancelletion" element={<Cancelletion />} />
+            <Route path="/ticket-status" element={<TicketStatus />} />
             {/* Admin Routes */}
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/students" element={<AdminStudents />} />
@@ -132,6 +138,8 @@ const App = () => (
             <Route path="/admin/teacher-documents" element={<AdminTeacherDocuments />} />
             <Route path="/admin/my-documents" element={<AdminMyDocuments />} />
             <Route path="/admin/support-tickets" element={<AdminSupportTickets />} />
+            <Route path="/admin/referrals" element={<AdminReferrals />} />
+            <Route path="/admin/login-activity" element={<AdminLoginActivity />} />
             {/* Student Routes */}
             <Route path="/student" element={<StudentDashboard />} />
             <Route path="/student/courses" element={<StudentCourses />} />
@@ -150,6 +158,7 @@ const App = () => (
             <Route path="/student/messages" element={<StudentMessages />} />
             <Route path="/student/analytics" element={<StudentAnalytics />} />
             <Route path="/student/study-plan" element={<StudentStudyPlan />} />
+            <Route path="/student/referrals" element={<StudentReferrals />} />
             {/* Teacher Routes */}
             <Route path="/teacher" element={<TeacherDashboard />} />
             <Route path="/teacher/courses" element={<TeacherCourses />} />
@@ -166,6 +175,7 @@ const App = () => (
             <Route path="/teacher/live-classes/attendance" element={<LiveClassAttendance />} />
             <Route path="/teacher/messages" element={<TeacherMessages />} />
             <Route path="/teacher/documents" element={<TeacherDocuments />} />
+            <Route path="/teacher/referrals" element={<TeacherReferrals />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

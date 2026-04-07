@@ -28,7 +28,8 @@ import {
   Video,
   MessageSquare,
   Brain,
-  Mail
+  Mail,
+  Monitor
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +60,8 @@ const navigationItems = {
     { icon: Bell, label: "Noticeboard", href: "/admin/noticeboard" },
     { icon: Mail, label: "Contact Messages", href: "/admin/contact-submissions" },
     { icon: MessageSquare, label: "Support Tickets", href: "/admin/support-tickets" },
+    { icon: Users, label: "Referrals", href: "/admin/referrals" },
+    { icon: Monitor, label: "Login Activity", href: "/admin/login-activity" },
     { icon: ImageIcon, label: "Avatars", href: "/admin/avatars" },
     { icon: FileText, label: "Footer & Contact", href: "/admin/footer-settings" },
     { icon: Settings, label: "Settings", href: "/admin/settings" },
@@ -73,6 +76,7 @@ const navigationItems = {
     { icon: MessageSquare, label: "Messages", href: "/teacher/messages" },
     { icon: Users, label: "Students", href: "/teacher/students" },
     { icon: FileText, label: "My Documents", href: "/teacher/documents" },
+    { icon: Users, label: "Refer Students", href: "/teacher/referrals" },
     { icon: UserCircle, label: "Profile", href: "/teacher/profile" },
   ],
   student: [
@@ -88,6 +92,7 @@ const navigationItems = {
     { icon: Award, label: "Certificates", href: "/student/certificates" },
     { icon: CreditCard, label: "Payments", href: "/student/payments" },
     { icon: Receipt, label: "Payment History", href: "/student/payment-history" },
+    { icon: Users, label: "My Referrals", href: "/student/referrals" },
     { icon: UserCircle, label: "Profile", href: "/student/profile" },
   ],
 };
