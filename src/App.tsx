@@ -77,6 +77,11 @@ import Privecy from "./pages/privecy";
 import Term from "./pages/term";
 import Refund from "./pages/refund";
 import Cancelletion from "./pages/cancelletion";
+import TicketStatus from "./pages/TicketStatus";
+import StudentReferrals from "./pages/student/StudentReferrals";
+import TeacherReferrals from "./pages/teacher/TeacherReferrals";
+import AdminReferrals from "./pages/admin/AdminReferrals";
+import AdminLoginActivity from "./pages/admin/AdminLoginActivity";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
