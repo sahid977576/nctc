@@ -64,7 +64,7 @@ const TeacherReferrals = () => {
   const confirmedCount = referrals.filter((r) => r.status === "confirmed").length;
 
   return (
-    <DashboardLayout role="teacher" userName={profile?.full_name || "Teacher"} userSubtitle={profile?.employee_id || ""}>
+    <DashboardLayout role="teacher" userName={profile?.full_name || "Teacher"} userSubtitle="">
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-display font-bold">Refer Students</h1>
