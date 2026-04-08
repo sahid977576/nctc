@@ -1,6 +1,19 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+
+const CommissionRow = ({ course, existing, onSave }: { course: any; existing: any; onSave: (courseId: string, amount: string) => void }) => {
+  const [localVal, setLocalVal] = useState(existing?.commission_amount?.toString() || "0");
+  useEffect(() => { setLocalVal(existing?.commission_amount?.toString() || "0"); }, [existing]);
+  return (
+    <TableRow>
+      <TableCell className="font-medium">{course.title}</TableCell>
+      <TableCell>₹{course.price?.toLocaleString()}</TableCell>
+      <TableCell><Input type="number" className="w-28" value={localVal} onChange={(e) => setLocalVal(e.target.value)} /></TableCell>
+      <TableCell><Button size="sm" variant="outline" onClick={() => onSave(course.id, localVal)}>Save</Button></TableCell>
+    </TableRow>
+  );
+};
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,7 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, Gift, Users, Plus, Pencil, Trash2, TrendingUp, BarChart3 } from "lucide-react";
+import { Settings, Gift, Users, Plus, Pencil, Trash2, TrendingUp, BarChart3, DollarSign } from "lucide-react";
 
 const AdminReferrals = () => {
   const { profile } = useAuth();
@@ -22,6 +35,8 @@ const AdminReferrals = () => {
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [rewards, setRewards] = useState<any[]>([]);
   const [referrals, setReferrals] = useState<any[]>([]);
+  const [courses, setCourses] = useState<any[]>([]);
+  const [commissions, setCommissions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [rewardDialog, setRewardDialog] = useState(false);
   const [editingReward, setEditingReward] = useState<any>(null);
@@ -33,16 +48,20 @@ const AdminReferrals = () => {
 
   const fetchAll = async () => {
     setLoading(true);
-    const [sRes, rRes, refRes] = await Promise.all([
+    const [sRes, rRes, refRes, cRes, comRes] = await Promise.all([
       supabase.from("referral_settings").select("*"),
       supabase.from("referral_rewards").select("*").order("condition_count"),
       supabase.from("referrals").select("*, referrer:referrer_id(full_name, email), referred:referred_user_id(full_name, email)").order("created_at", { ascending: false }),
+      supabase.from("courses").select("id, title, price").eq("is_active", true),
+      supabase.from("referral_course_commissions").select("*, course:course_id(title)"),
     ]);
     const s: Record<string, string> = {};
     (sRes.data || []).forEach((r: any) => { s[r.setting_key] = r.setting_value; });
     setSettings(s);
     setRewards(rRes.data || []);
     setReferrals(refRes.data || []);
+    setCourses(cRes.data || []);
+    setCommissions(comRes.data || []);
     setLoading(false);
   };
 
@@ -80,6 +99,18 @@ const AdminReferrals = () => {
     setRewardDialog(true);
   };
 
+  const saveCommission = async (courseId: string, amount: string) => {
+    const numAmount = parseFloat(amount) || 0;
+    const existing = commissions.find((c) => c.course_id === courseId);
+    if (existing) {
+      await supabase.from("referral_course_commissions").update({ commission_amount: numAmount }).eq("id", existing.id);
+    } else {
+      await supabase.from("referral_course_commissions").insert({ course_id: courseId, commission_amount: numAmount });
+    }
+    fetchAll();
+    toast({ title: "Commission Updated" });
+  };
+
   const filteredReferrals = referrals.filter((r) => {
     if (filterRole !== "all" && r.referrer_role !== filterRole) return false;
     if (filterStatus !== "all" && r.status !== filterStatus) return false;
@@ -91,7 +122,7 @@ const AdminReferrals = () => {
   return (
     <DashboardLayout role="admin" userName={profile?.full_name || "Admin"}>
       <div className="space-y-6">
-        <div><h1 className="text-2xl font-display font-bold">Referral Management</h1><p className="text-muted-foreground">Manage referral system, rewards, and tracking</p></div>
+        <div><h1 className="text-2xl font-display font-bold">Referral Management</h1><p className="text-muted-foreground">Manage referral system, rewards, commissions, and tracking</p></div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Card><CardContent className="pt-6 text-center"><Users className="w-8 h-8 mx-auto text-primary mb-2" /><p className="text-2xl font-bold">{referrals.length}</p><p className="text-xs text-muted-foreground">Total Referrals</p></CardContent></Card>
@@ -101,7 +132,12 @@ const AdminReferrals = () => {
         </div>
 
         <Tabs defaultValue="settings">
-          <TabsList><TabsTrigger value="settings"><Settings className="w-4 h-4 mr-1" /> Settings</TabsTrigger><TabsTrigger value="rewards"><Gift className="w-4 h-4 mr-1" /> Rewards</TabsTrigger><TabsTrigger value="tracking"><Users className="w-4 h-4 mr-1" /> Tracking</TabsTrigger></TabsList>
+          <TabsList className="flex-wrap">
+            <TabsTrigger value="settings"><Settings className="w-4 h-4 mr-1" /> Settings</TabsTrigger>
+            <TabsTrigger value="rewards"><Gift className="w-4 h-4 mr-1" /> Rewards</TabsTrigger>
+            <TabsTrigger value="commissions"><DollarSign className="w-4 h-4 mr-1" /> Commissions</TabsTrigger>
+            <TabsTrigger value="tracking"><Users className="w-4 h-4 mr-1" /> Tracking</TabsTrigger>
+          </TabsList>
 
           <TabsContent value="settings" className="mt-4">
             <Card>
@@ -111,6 +147,32 @@ const AdminReferrals = () => {
                   <div><Label className="text-base">Enable Referral System</Label><p className="text-sm text-muted-foreground">Turn the referral system on or off</p></div>
                   <Switch checked={settings.referral_enabled !== "false"} onCheckedChange={(v) => updateSetting("referral_enabled", v.toString())} />
                 </div>
+                <div className="flex items-center justify-between p-4 rounded-lg border">
+                  <div><Label className="text-base">Enable Referral Discount</Label><p className="text-sm text-muted-foreground">Give discount to referred users on first enrollment</p></div>
+                  <Switch checked={settings.referral_discount_enabled === "true"} onCheckedChange={(v) => updateSetting("referral_discount_enabled", v.toString())} />
+                </div>
+                {settings.referral_discount_enabled === "true" && (
+                  <div className="grid sm:grid-cols-3 gap-4 p-4 rounded-lg border">
+                    <div className="space-y-2">
+                      <Label>Discount Type</Label>
+                      <Select value={settings.referral_discount_type || "percentage"} onValueChange={(v) => updateSetting("referral_discount_type", v)}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="percentage">Percentage (%)</SelectItem>
+                          <SelectItem value="fixed">Fixed Amount (₹)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Discount Value</Label>
+                      <Input type="number" value={settings.referral_discount_value || ""} onChange={(e) => setSettings((p) => ({ ...p, referral_discount_value: e.target.value }))} onBlur={() => updateSetting("referral_discount_value", settings.referral_discount_value || "0")} placeholder={settings.referral_discount_type === "fixed" ? "₹500" : "10%"} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Max Discount (₹)</Label>
+                      <Input type="number" value={settings.referral_discount_max || ""} onChange={(e) => setSettings((p) => ({ ...p, referral_discount_max: e.target.value }))} onBlur={() => updateSetting("referral_discount_max", settings.referral_discount_max || "0")} placeholder="Optional max limit" />
+                    </div>
+                  </div>
+                )}
                 <div className="space-y-2">
                   <Label>Referral Message</Label>
                   <Textarea value={settings.referral_message || ""} onChange={(e) => setSettings((p) => ({ ...p, referral_message: e.target.value }))} onBlur={() => updateSetting("referral_message", settings.referral_message || "")} />
@@ -132,7 +194,17 @@ const AdminReferrals = () => {
                       <div><Label>Description</Label><Textarea value={rewardForm.description} onChange={(e) => setRewardForm((p) => ({ ...p, description: e.target.value }))} /></div>
                       <div><Label>Image URL</Label><Input value={rewardForm.image_url} onChange={(e) => setRewardForm((p) => ({ ...p, image_url: e.target.value }))} placeholder="https://..." /></div>
                       <div className="grid grid-cols-2 gap-4">
-                        <div><Label>Reward Type</Label><Select value={rewardForm.reward_type} onValueChange={(v) => setRewardForm((p) => ({ ...p, reward_type: v }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="gift">Gift</SelectItem><SelectItem value="cash">Cash</SelectItem><SelectItem value="points">Points</SelectItem></SelectContent></Select></div>
+                        <div><Label>Reward Type</Label>
+                          <Select value={rewardForm.reward_type} onValueChange={(v) => setRewardForm((p) => ({ ...p, reward_type: v }))}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="gift">🎁 Gift (Object)</SelectItem>
+                              <SelectItem value="cash">💰 Cash</SelectItem>
+                              <SelectItem value="digital">🎫 Digital (Coupon/Upgrade)</SelectItem>
+                              <SelectItem value="points">⭐ Points</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
                         <div><Label>Referrals Needed</Label><Input type="number" min={1} value={rewardForm.condition_count} onChange={(e) => setRewardForm((p) => ({ ...p, condition_count: parseInt(e.target.value) || 1 }))} /></div>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
@@ -152,7 +224,7 @@ const AdminReferrals = () => {
                       <h4 className="font-semibold">{r.title}</h4>
                       <p className="text-xs text-muted-foreground">{r.description}</p>
                       <div className="flex items-center gap-2 mt-2 flex-wrap">
-                        <Badge variant="outline">{r.reward_type}</Badge>
+                        <Badge variant="outline">{r.reward_type === "cash" ? "💰 Cash" : r.reward_type === "gift" ? "🎁 Gift" : r.reward_type === "digital" ? "🎫 Digital" : "⭐ Points"}</Badge>
                         <Badge variant="outline">{r.condition_count} referrals</Badge>
                         <Badge variant="outline">{r.target_role}</Badge>
                       </div>
@@ -162,7 +234,35 @@ const AdminReferrals = () => {
                       </div>
                     </div>
                   ))}
+                  {rewards.length === 0 && <p className="text-muted-foreground col-span-full text-center py-8">No rewards created yet.</p>}
                 </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="commissions" className="mt-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><DollarSign className="w-5 h-5" /> Course-wise Commission Settings</CardTitle>
+                <CardDescription>Set referral commission amount for each course</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Course</TableHead>
+                      <TableHead>Price</TableHead>
+                      <TableHead>Commission (₹)</TableHead>
+                      <TableHead>Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {courses.map((course) => {
+                      const existing = commissions.find((c: any) => c.course_id === course.id);
+                      return <CommissionRow key={course.id} course={course} existing={existing} onSave={saveCommission} />;
+                    })}
+                  </TableBody>
+                </Table>
               </CardContent>
             </Card>
           </TabsContent>

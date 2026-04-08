@@ -1617,6 +1617,41 @@ export type Database = {
         }
         Relationships: []
       }
+      referral_course_commissions: {
+        Row: {
+          commission_amount: number
+          commission_type: string
+          course_id: string
+          created_at: string
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          commission_amount?: number
+          commission_type?: string
+          course_id: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          commission_amount?: number
+          commission_type?: string
+          course_id?: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referral_course_commissions_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: true
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       referral_rewards: {
         Row: {
           condition_count: number
@@ -1682,7 +1717,9 @@ export type Database = {
       }
       referrals: {
         Row: {
+          course_id: string | null
           created_at: string
+          discount_applied: boolean | null
           id: string
           referred_user_id: string
           referrer_id: string
@@ -1691,7 +1728,9 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          course_id?: string | null
           created_at?: string
+          discount_applied?: boolean | null
           id?: string
           referred_user_id: string
           referrer_id: string
@@ -1700,7 +1739,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          course_id?: string | null
           created_at?: string
+          discount_applied?: boolean | null
           id?: string
           referred_user_id?: string
           referrer_id?: string
@@ -1709,6 +1750,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "referrals_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "referrals_referred_user_id_fkey"
             columns: ["referred_user_id"]

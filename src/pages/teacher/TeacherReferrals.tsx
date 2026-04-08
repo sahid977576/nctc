@@ -6,8 +6,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Copy, Users, Gift, Share2, Lock, Unlock, CheckCircle2, ExternalLink, Trophy } from "lucide-react";
+
+const BASE_URL = "https://nctc.in.net";
 
 const TeacherReferrals = () => {
   const { profile } = useAuth();
@@ -17,9 +20,18 @@ const TeacherReferrals = () => {
   const [rewards, setRewards] = useState<any[]>([]);
   const [userRewards, setUserRewards] = useState<any[]>([]);
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
+  const [courses, setCourses] = useState<any[]>([]);
+  const [selectedCourse, setSelectedCourse] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const referralLink = `https://www.nctc.in.net/register?ref=${referralCode}`;
+  const getReferralLink = () => {
+    let link = `${BASE_URL}/register?ref=${referralCode}`;
+    if (selectedCourse) {
+      const course = courses.find((c) => c.id === selectedCourse);
+      if (course) link += `&course=${encodeURIComponent(course.title)}`;
+    }
+    return link;
+  };
 
   useEffect(() => {
     if (profile?.id) fetchData();
@@ -27,16 +39,18 @@ const TeacherReferrals = () => {
 
   const fetchData = async () => {
     setLoading(true);
-    const [profileRes, referralsRes, rewardsRes, userRewardsRes] = await Promise.all([
+    const [profileRes, referralsRes, rewardsRes, userRewardsRes, coursesRes] = await Promise.all([
       supabase.from("profiles").select("referral_code").eq("id", profile!.id).single(),
       supabase.from("referrals").select("*, referred:referred_user_id(full_name, email, created_at)").eq("referrer_id", profile!.id),
       supabase.from("referral_rewards").select("*").eq("is_active", true).or("target_role.eq.all,target_role.eq.teacher"),
       supabase.from("user_referral_rewards").select("*, reward:reward_id(title, description, image_url, condition_count)").eq("user_id", profile!.id),
+      supabase.from("courses").select("id, title").eq("is_active", true),
     ]);
     setReferralCode(profileRes.data?.referral_code || "");
     setReferrals(referralsRes.data || []);
     setRewards(rewardsRes.data || []);
     setUserRewards(userRewardsRes.data || []);
+    setCourses(coursesRes.data || []);
 
     const { data: allRefs } = await supabase.from("referrals").select("referrer_id").eq("referrer_role", "teacher").eq("status", "confirmed");
     if (allRefs && allRefs.length > 0) {
@@ -53,12 +67,12 @@ const TeacherReferrals = () => {
   };
 
   const copyLink = () => {
-    navigator.clipboard.writeText(referralLink);
+    navigator.clipboard.writeText(getReferralLink());
     toast({ title: "Copied!", description: "Referral link copied to clipboard." });
   };
 
   const shareWhatsApp = () => {
-    window.open(`https://wa.me/?text=${encodeURIComponent(`Join NCTC for professional computer training! Register: ${referralLink}`)}`, "_blank");
+    window.open(`https://wa.me/?text=${encodeURIComponent(`Join NCTC for professional computer training! Register: ${getReferralLink()}`)}`, "_blank");
   };
 
   const confirmedCount = referrals.filter((r) => r.status === "confirmed").length;
@@ -80,8 +94,14 @@ const TeacherReferrals = () => {
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><Share2 className="w-5 h-5" /> Your Referral Link</CardTitle></CardHeader>
           <CardContent className="space-y-4">
+            <Select value={selectedCourse} onValueChange={setSelectedCourse}>
+              <SelectTrigger><SelectValue placeholder="Select course to refer (optional)" /></SelectTrigger>
+              <SelectContent>
+                {courses.map((c) => (<SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>))}
+              </SelectContent>
+            </Select>
             <div className="flex gap-2">
-              <Input value={referralLink} readOnly className="font-mono text-sm" />
+              <Input value={getReferralLink()} readOnly className="font-mono text-sm" />
               <Button onClick={copyLink} variant="outline"><Copy className="w-4 h-4" /></Button>
             </div>
             <Badge variant="outline" className="font-mono text-lg px-4 py-1">{referralCode}</Badge>
@@ -101,6 +121,7 @@ const TeacherReferrals = () => {
                   <div key={reward.id} className={`rounded-xl border p-4 ${isUnlocked ? "border-primary/50 bg-primary/5" : "opacity-60"}`}>
                     {reward.image_url && <img src={reward.image_url} alt={reward.title} className="w-full h-32 object-cover rounded-lg mb-3" />}
                     <h4 className="font-semibold">{reward.title}</h4>
+                    <Badge variant="outline" className="text-xs mt-1">{reward.reward_type}</Badge>
                     {reward.description && <p className="text-xs text-muted-foreground mt-1">{reward.description}</p>}
                     <div className="flex items-center justify-between mt-3">
                       <span className="text-xs text-muted-foreground">{reward.condition_count} referrals</span>
