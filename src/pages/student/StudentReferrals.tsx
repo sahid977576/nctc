@@ -6,8 +6,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Copy, Users, Gift, Share2, Lock, Unlock, CheckCircle2, ExternalLink } from "lucide-react";
+
+const BASE_URL = "https://nctc.in.net";
 
 const StudentReferrals = () => {
   const { profile } = useAuth();
@@ -17,9 +20,18 @@ const StudentReferrals = () => {
   const [rewards, setRewards] = useState<any[]>([]);
   const [userRewards, setUserRewards] = useState<any[]>([]);
   const [settings, setSettings] = useState<any>({});
+  const [courses, setCourses] = useState<any[]>([]);
+  const [selectedCourse, setSelectedCourse] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const referralLink = `https://www.nctc.in.net/register?ref=${referralCode}`;
+  const getReferralLink = () => {
+    let link = `${BASE_URL}/register?ref=${referralCode}`;
+    if (selectedCourse) {
+      const course = courses.find((c) => c.id === selectedCourse);
+      if (course) link += `&course=${encodeURIComponent(course.title)}`;
+    }
+    return link;
+  };
 
   useEffect(() => {
     if (profile?.id) fetchData();
@@ -27,17 +39,19 @@ const StudentReferrals = () => {
 
   const fetchData = async () => {
     setLoading(true);
-    const [profileRes, referralsRes, rewardsRes, userRewardsRes, settingsRes] = await Promise.all([
+    const [profileRes, referralsRes, rewardsRes, userRewardsRes, settingsRes, coursesRes] = await Promise.all([
       supabase.from("profiles").select("referral_code").eq("id", profile!.id).single(),
       supabase.from("referrals").select("*, referred:referred_user_id(full_name, email, created_at)").eq("referrer_id", profile!.id),
       supabase.from("referral_rewards").select("*").eq("is_active", true).or("target_role.eq.all,target_role.eq.student"),
       supabase.from("user_referral_rewards").select("*, reward:reward_id(title, description, image_url, condition_count)").eq("user_id", profile!.id),
       supabase.from("referral_settings").select("*"),
+      supabase.from("courses").select("id, title").eq("is_active", true),
     ]);
     setReferralCode(profileRes.data?.referral_code || "");
     setReferrals(referralsRes.data || []);
     setRewards(rewardsRes.data || []);
     setUserRewards(userRewardsRes.data || []);
+    setCourses(coursesRes.data || []);
     const s: any = {};
     (settingsRes.data || []).forEach((r: any) => { s[r.setting_key] = r.setting_value; });
     setSettings(s);
@@ -45,16 +59,16 @@ const StudentReferrals = () => {
   };
 
   const copyLink = () => {
-    navigator.clipboard.writeText(referralLink);
+    navigator.clipboard.writeText(getReferralLink());
     toast({ title: "Copied!", description: "Referral link copied to clipboard." });
   };
 
   const shareWhatsApp = () => {
-    window.open(`https://wa.me/?text=${encodeURIComponent(`Join NCTC and start your computer education! Register here: ${referralLink}`)}`, "_blank");
+    window.open(`https://wa.me/?text=${encodeURIComponent(`Join NCTC and start your computer education! Register here: ${getReferralLink()}`)}`, "_blank");
   };
 
   const shareFacebook = () => {
-    window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(referralLink)}`, "_blank");
+    window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(getReferralLink())}`, "_blank");
   };
 
   const confirmedCount = referrals.filter((r) => r.status === "confirmed").length;
@@ -89,11 +103,17 @@ const StudentReferrals = () => {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Share2 className="w-5 h-5" /> Your Referral Link</CardTitle>
-            <CardDescription>Share this link with friends to earn rewards</CardDescription>
+            <CardDescription>Select a course and share the link with friends</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <Select value={selectedCourse} onValueChange={setSelectedCourse}>
+              <SelectTrigger><SelectValue placeholder="Select course to refer (optional)" /></SelectTrigger>
+              <SelectContent>
+                {courses.map((c) => (<SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>))}
+              </SelectContent>
+            </Select>
             <div className="flex gap-2">
-              <Input value={referralLink} readOnly className="font-mono text-sm" />
+              <Input value={getReferralLink()} readOnly className="font-mono text-sm" />
               <Button onClick={copyLink} variant="outline"><Copy className="w-4 h-4" /></Button>
             </div>
             <div className="flex items-center gap-3">
@@ -122,6 +142,9 @@ const StudentReferrals = () => {
                   <div key={reward.id} className={`relative rounded-xl border p-4 transition-all ${isUnlocked ? "border-primary/50 bg-primary/5" : "border-border opacity-60"}`}>
                     {reward.image_url && <img src={reward.image_url} alt={reward.title} className="w-full h-32 object-cover rounded-lg mb-3" />}
                     <h4 className="font-semibold">{reward.title}</h4>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Badge variant="outline" className="text-xs">{reward.reward_type}</Badge>
+                    </div>
                     {reward.description && <p className="text-xs text-muted-foreground mt-1">{reward.description}</p>}
                     <div className="flex items-center justify-between mt-3">
                       <span className="text-xs text-muted-foreground">{reward.condition_count} referral{reward.condition_count > 1 ? "s" : ""} needed</span>
