@@ -258,16 +258,8 @@ const AdminReferrals = () => {
                   </TableHeader>
                   <TableBody>
                     {courses.map((course) => {
-                      const existing = commissions.find((c) => c.course_id === course.id);
-                      const [localVal, setLocalVal] = useState(existing?.commission_amount?.toString() || "0");
-                      return (
-                        <TableRow key={course.id}>
-                          <TableCell className="font-medium">{course.title}</TableCell>
-                          <TableCell>₹{course.price?.toLocaleString()}</TableCell>
-                          <TableCell><Input type="number" className="w-28" value={localVal} onChange={(e) => setLocalVal(e.target.value)} /></TableCell>
-                          <TableCell><Button size="sm" variant="outline" onClick={() => saveCommission(course.id, localVal)}>Save</Button></TableCell>
-                        </TableRow>
-                      );
+                      const existing = commissions.find((c: any) => c.course_id === course.id);
+                      return <CommissionRow key={course.id} course={course} existing={existing} onSave={saveCommission} />;
                     })}
                   </TableBody>
                 </Table>
