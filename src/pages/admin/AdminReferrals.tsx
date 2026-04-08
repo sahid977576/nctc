@@ -1,6 +1,19 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+
+const CommissionRow = ({ course, existing, onSave }: { course: any; existing: any; onSave: (courseId: string, amount: string) => void }) => {
+  const [localVal, setLocalVal] = useState(existing?.commission_amount?.toString() || "0");
+  useEffect(() => { setLocalVal(existing?.commission_amount?.toString() || "0"); }, [existing]);
+  return (
+    <TableRow>
+      <TableCell className="font-medium">{course.title}</TableCell>
+      <TableCell>₹{course.price?.toLocaleString()}</TableCell>
+      <TableCell><Input type="number" className="w-28" value={localVal} onChange={(e) => setLocalVal(e.target.value)} /></TableCell>
+      <TableCell><Button size="sm" variant="outline" onClick={() => onSave(course.id, localVal)}>Save</Button></TableCell>
+    </TableRow>
+  );
+};
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
