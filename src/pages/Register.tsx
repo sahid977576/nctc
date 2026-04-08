@@ -41,6 +41,14 @@ const Register = () => {
   // Get URL params
   const courseParam = searchParams.get("course");
   const refParam = searchParams.get("ref");
+  const nameParam = searchParams.get("name");
+
+  // Auto-fill name from URL
+  useEffect(() => {
+    if (nameParam) {
+      setFormData((prev) => ({ ...prev, fullName: nameParam }));
+    }
+  }, [nameParam]);
 
   useEffect(() => {
     const fetchCourses = async () => {
@@ -195,7 +203,7 @@ const Register = () => {
           "@type": "WebPage",
           "name": "NCTC Student Registration",
           "description": "Register for professional computer courses at NCTC.",
-          "url": "https://www.nctc.in.net/register",
+          "url": "https://nctc.in.net/register",
         }}
       />
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-student-bg via-background to-student-primary/5 p-4 py-12">
