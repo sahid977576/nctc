@@ -14,6 +14,7 @@ import SEOHead from "@/components/SEOHead";
 interface Course {
   id: string;
   title: string;
+  slug: string;
   price: number;
   offer_price: number | null;
 }
@@ -52,14 +53,18 @@ const Register = () => {
 
   useEffect(() => {
     const fetchCourses = async () => {
-      const { data } = await supabase.from("courses").select("id, title, price, offer_price").eq("is_active", true);
+      const { data } = await supabase.from("courses").select("id, title, slug, price, offer_price").eq("is_active", true);
       if (data) {
         setCourses(data);
-        // Auto-select course from URL param
+        // Auto-select course from URL param (supports slug, title match, and UUID)
         if (courseParam) {
-          const matched = data.find(
-            (c) => c.title.toUpperCase() === courseParam.toUpperCase() ||
-                   c.title.toUpperCase().includes(courseParam.toUpperCase())
+          const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(courseParam);
+          const matched = data.find((c) => 
+            isUUID 
+              ? c.id === courseParam
+              : c.slug?.toLowerCase() === courseParam.toLowerCase() ||
+                c.title.toUpperCase() === courseParam.toUpperCase() ||
+                c.title.toUpperCase().includes(courseParam.toUpperCase())
           );
           if (matched) {
             setFormData((prev) => ({ ...prev, course: matched.id }));
