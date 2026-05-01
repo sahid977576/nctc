@@ -33,6 +33,7 @@ import AdminMessages from "./pages/admin/AdminMessages";
 import AdminTeacherDocuments from "./pages/admin/AdminTeacherDocuments";
 import AdminMyDocuments from "./pages/admin/AdminMyDocuments";
 import AdminSupportTickets from "./pages/admin/AdminSupportTickets";
+import AdminSendEmail from "./pages/admin/AdminSendEmail";
 // Student pages
 import StudentDashboard from "./pages/student/StudentDashboard";
 import StudentCourses from "./pages/student/StudentCourses";
