@@ -18,6 +18,7 @@ import { BookOpen, Plus, Eye, Edit, Trash2, Percent, Tag } from "lucide-react";
 interface Course {
   id: string;
   title: string;
+  slug: string;
   description: string | null;
   duration_months: number;
   price: number;
@@ -38,6 +39,7 @@ const AdminCourses = () => {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [form, setForm] = useState({
     title: "",
+    slug: "",
     description: "",
     duration_months: 6,
     price: 0,
@@ -56,7 +58,11 @@ const AdminCourses = () => {
   };
 
   const resetForm = () => {
-    setForm({ title: "", description: "", duration_months: 6, price: 0, offer_price: null, is_active: true });
+    setForm({ title: "", slug: "", description: "", duration_months: 6, price: 0, offer_price: null, is_active: true });
+  };
+
+  const generateSlug = (title: string) => {
+    return title.split('(')[0].trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   };
 
   const getDiscountPercentage = (price: number, offerPrice: number | null) => {
@@ -71,8 +77,10 @@ const AdminCourses = () => {
     }
     
     try {
+      const slug = form.slug || generateSlug(form.title);
       const { error } = await supabase.from("courses").insert({
         title: form.title,
+        slug,
         description: form.description || null,
         duration_months: form.duration_months,
         price: form.price,
@@ -100,6 +108,7 @@ const AdminCourses = () => {
     setSelectedCourse(course);
     setForm({
       title: course.title,
+      slug: course.slug || "",
       description: course.description || "",
       duration_months: course.duration_months,
       price: course.price,
@@ -113,10 +122,12 @@ const AdminCourses = () => {
     if (!selectedCourse) return;
     
     try {
+      const slug = form.slug || generateSlug(form.title);
       const { error } = await supabase
         .from("courses")
         .update({
           title: form.title,
+          slug,
           description: form.description || null,
           duration_months: form.duration_months,
           price: form.price,
@@ -176,7 +187,12 @@ const AdminCourses = () => {
               <div className="space-y-4 py-4">
                 <div className="space-y-2">
                   <Label>Title *</Label>
-                  <Input value={form.title} onChange={(e) => setForm(prev => ({ ...prev, title: e.target.value }))} placeholder="e.g., Full Stack Development" />
+                  <Input value={form.title} onChange={(e) => setForm(prev => ({ ...prev, title: e.target.value, slug: prev.slug || generateSlug(e.target.value) }))} placeholder="e.g., Full Stack Development" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Slug (URL identifier)</Label>
+                  <Input value={form.slug} onChange={(e) => setForm(prev => ({ ...prev, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') }))} placeholder="e.g., dca, adca, web-design" />
+                  <p className="text-xs text-muted-foreground">Used in URLs like /register?course=dca. Auto-generated from title if empty.</p>
                 </div>
                 <div className="space-y-2">
                   <Label>Description</Label>
@@ -353,6 +369,10 @@ const AdminCourses = () => {
               <div className="space-y-2">
                 <Label>Title *</Label>
                 <Input value={form.title} onChange={(e) => setForm(prev => ({ ...prev, title: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Slug (URL identifier)</Label>
+                <Input value={form.slug} onChange={(e) => setForm(prev => ({ ...prev, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') }))} placeholder="e.g., dca" />
               </div>
               <div className="space-y-2">
                 <Label>Description</Label>

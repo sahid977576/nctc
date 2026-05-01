@@ -33,6 +33,7 @@ import AdminMessages from "./pages/admin/AdminMessages";
 import AdminTeacherDocuments from "./pages/admin/AdminTeacherDocuments";
 import AdminMyDocuments from "./pages/admin/AdminMyDocuments";
 import AdminSupportTickets from "./pages/admin/AdminSupportTickets";
+import AdminSendEmail from "./pages/admin/AdminSendEmail";
 // Student pages
 import StudentDashboard from "./pages/student/StudentDashboard";
 import StudentCourses from "./pages/student/StudentCourses";
@@ -138,6 +139,7 @@ const App = () => (
             <Route path="/admin/teacher-documents" element={<AdminTeacherDocuments />} />
             <Route path="/admin/my-documents" element={<AdminMyDocuments />} />
             <Route path="/admin/support-tickets" element={<AdminSupportTickets />} />
+            <Route path="/admin/send-email" element={<AdminSendEmail />} />
             <Route path="/admin/referrals" element={<AdminReferrals />} />
             <Route path="/admin/login-activity" element={<AdminLoginActivity />} />
             {/* Student Routes */}
