@@ -371,6 +371,10 @@ const AdminCourses = () => {
                 <Input value={form.title} onChange={(e) => setForm(prev => ({ ...prev, title: e.target.value }))} />
               </div>
               <div className="space-y-2">
+                <Label>Slug (URL identifier)</Label>
+                <Input value={form.slug} onChange={(e) => setForm(prev => ({ ...prev, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') }))} placeholder="e.g., dca" />
+              </div>
+              <div className="space-y-2">
                 <Label>Description</Label>
                 <Textarea value={form.description} onChange={(e) => setForm(prev => ({ ...prev, description: e.target.value }))} />
               </div>
