@@ -28,7 +28,7 @@ const StudentReferrals = () => {
     let link = `${BASE_URL}/register?ref=${referralCode}`;
     if (selectedCourse) {
       const course = courses.find((c) => c.id === selectedCourse);
-      if (course) link += `&course=${encodeURIComponent(course.title)}`;
+      if (course) link += `&course=${encodeURIComponent(course.slug || course.title)}`;
     }
     return link;
   };
@@ -45,7 +45,7 @@ const StudentReferrals = () => {
       supabase.from("referral_rewards").select("*").eq("is_active", true).or("target_role.eq.all,target_role.eq.student"),
       supabase.from("user_referral_rewards").select("*, reward:reward_id(title, description, image_url, condition_count)").eq("user_id", profile!.id),
       supabase.from("referral_settings").select("*"),
-      supabase.from("courses").select("id, title").eq("is_active", true),
+      supabase.from("courses").select("id, title, slug").eq("is_active", true),
     ]);
     setReferralCode(profileRes.data?.referral_code || "");
     setReferrals(referralsRes.data || []);
