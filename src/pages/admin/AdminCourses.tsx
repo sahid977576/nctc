@@ -187,7 +187,12 @@ const AdminCourses = () => {
               <div className="space-y-4 py-4">
                 <div className="space-y-2">
                   <Label>Title *</Label>
-                  <Input value={form.title} onChange={(e) => setForm(prev => ({ ...prev, title: e.target.value }))} placeholder="e.g., Full Stack Development" />
+                  <Input value={form.title} onChange={(e) => setForm(prev => ({ ...prev, title: e.target.value, slug: prev.slug || generateSlug(e.target.value) }))} placeholder="e.g., Full Stack Development" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Slug (URL identifier)</Label>
+                  <Input value={form.slug} onChange={(e) => setForm(prev => ({ ...prev, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') }))} placeholder="e.g., dca, adca, web-design" />
+                  <p className="text-xs text-muted-foreground">Used in URLs like /register?course=dca. Auto-generated from title if empty.</p>
                 </div>
                 <div className="space-y-2">
                   <Label>Description</Label>
