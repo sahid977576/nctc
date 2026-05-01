@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_email_logs: {
+        Row: {
+          created_at: string
+          failed_count: number
+          id: string
+          message: string
+          recipient_type: string
+          recipients: Json
+          sender_id: string
+          sent_count: number
+          status: string
+          subject: string
+        }
+        Insert: {
+          created_at?: string
+          failed_count?: number
+          id?: string
+          message: string
+          recipient_type?: string
+          recipients?: Json
+          sender_id: string
+          sent_count?: number
+          status?: string
+          subject: string
+        }
+        Update: {
+          created_at?: string
+          failed_count?: number
+          id?: string
+          message?: string
+          recipient_type?: string
+          recipients?: Json
+          sender_id?: string
+          sent_count?: number
+          status?: string
+          subject?: string
+        }
+        Relationships: []
+      }
       banners: {
         Row: {
           animation_duration_ms: number
@@ -310,6 +349,7 @@ export type Database = {
           is_active: boolean
           offer_price: number | null
           price: number
+          slug: string
           teacher_id: string | null
           title: string
           updated_at: string
@@ -322,6 +362,7 @@ export type Database = {
           is_active?: boolean
           offer_price?: number | null
           price?: number
+          slug: string
           teacher_id?: string | null
           title: string
           updated_at?: string
@@ -334,6 +375,7 @@ export type Database = {
           is_active?: boolean
           offer_price?: number | null
           price?: number
+          slug?: string
           teacher_id?: string | null
           title?: string
           updated_at?: string
