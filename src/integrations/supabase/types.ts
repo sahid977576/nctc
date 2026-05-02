@@ -254,6 +254,36 @@ export type Database = {
           },
         ]
       }
+      co_admin_permissions: {
+        Row: {
+          can_access: boolean
+          can_edit: boolean
+          created_at: string
+          id: string
+          section_key: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          can_access?: boolean
+          can_edit?: boolean
+          created_at?: string
+          id?: string
+          section_key: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          can_access?: boolean
+          can_edit?: boolean
+          created_at?: string
+          id?: string
+          section_key?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       contact_submissions: {
         Row: {
           created_at: string
@@ -1814,6 +1844,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      student_documents: {
+        Row: {
+          created_at: string
+          document_type: string
+          file_name: string
+          file_url: string
+          id: string
+          profile_id: string
+          rejection_reason: string | null
+          status: string
+          updated_at: string
+          uploaded_at: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          document_type: string
+          file_name: string
+          file_url: string
+          id?: string
+          profile_id: string
+          rejection_reason?: string | null
+          status?: string
+          updated_at?: string
+          uploaded_at?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          document_type?: string
+          file_name?: string
+          file_url?: string
+          id?: string
+          profile_id?: string
+          rejection_reason?: string | null
+          status?: string
+          updated_at?: string
+          uploaded_at?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: []
       }
       student_progress: {
         Row: {
