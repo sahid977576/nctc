@@ -83,6 +83,10 @@ import StudentReferrals from "./pages/student/StudentReferrals";
 import TeacherReferrals from "./pages/teacher/TeacherReferrals";
 import AdminReferrals from "./pages/admin/AdminReferrals";
 import AdminLoginActivity from "./pages/admin/AdminLoginActivity";
+import AdminCoAdmins from "./pages/admin/AdminCoAdmins";
+import CoAdminDashboard from "./pages/coadmin/CoAdminDashboard";
+import CoAdminSendEmail from "./pages/coadmin/CoAdminSendEmail";
+import TeacherSendEmail from "./pages/teacher/TeacherSendEmail";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
