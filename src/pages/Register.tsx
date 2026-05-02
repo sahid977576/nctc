@@ -37,6 +37,12 @@ const Register = () => {
   const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
   const [referralValid, setReferralValid] = useState<boolean | null>(null);
   const [referrerName, setReferrerName] = useState("");
+  const [documents, setDocuments] = useState<Record<string, File | null>>({
+    aadhaar_card: null,
+    madhyamik_admit: null,
+    madhyamik_marksheet: null,
+    passport_photo: null,
+  });
   const { toast } = useToast();
 
   // Get URL params
