@@ -65,6 +65,7 @@ const navigationItems = {
     { icon: Monitor, label: "Login Activity", href: "/admin/login-activity" },
     { icon: ImageIcon, label: "Avatars", href: "/admin/avatars" },
     { icon: FileText, label: "Footer & Contact", href: "/admin/footer-settings" },
+    { icon: Shield, label: "Co-Admins", href: "/admin/co-admins" },
     { icon: Settings, label: "Settings", href: "/admin/settings" },
   ],
   teacher: [
