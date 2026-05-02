@@ -140,6 +140,14 @@ const Register = () => {
       return;
     }
 
+    // Check required documents
+    const requiredDocs = ["aadhaar_card", "madhyamik_admit", "madhyamik_marksheet", "passport_photo"];
+    const missingDocs = requiredDocs.filter(d => !documents[d]);
+    if (missingDocs.length > 0) {
+      toast({ title: "Documents Required", description: "Please upload all required documents.", variant: "destructive" });
+      return;
+    }
+
     setIsLoading(true);
 
     try {
@@ -158,6 +166,36 @@ const Register = () => {
       const data = response.data;
       if (data.error) throw new Error(data.error);
 
+      // Upload documents after successful registration
+      // Sign in first to get auth token for storage upload
+      const { error: loginErr } = await supabase.auth.signInWithPassword({
+        email: formData.email,
+        password: formData.password,
+      });
+
+      if (!loginErr) {
+        const userId = (await supabase.auth.getUser()).data.user?.id;
+        if (userId && data.profileId) {
+          for (const [docType, file] of Object.entries(documents)) {
+            if (file) {
+              const ext = file.name.split('.').pop();
+              const path = `${userId}/${docType}.${ext}`;
+              const { error: uploadError } = await supabase.storage.from("student-documents").upload(path, file, { upsert: true });
+              if (!uploadError) {
+                const { data: urlData } = supabase.storage.from("student-documents").getPublicUrl(path);
+                await supabase.from("student_documents").insert({
+                  profile_id: data.profileId,
+                  document_type: docType,
+                  file_url: urlData.publicUrl,
+                  file_name: file.name,
+                  status: "pending",
+                });
+              }
+            }
+          }
+        }
+      }
+
       if (data.isFreeEnrollment) {
         toast({
           title: "Registration Successful! 🎉",
@@ -165,23 +203,18 @@ const Register = () => {
         });
         setTimeout(() => navigate("/login"), 3000);
       } else {
-        const { error: loginError } = await supabase.auth.signInWithPassword({
-          email: formData.email,
-          password: formData.password,
-        });
-
-        if (loginError) {
-          toast({
-            title: "Registration Successful! 🎉",
-            description: `Your Roll Number is ${data.rollNumber}. Please login and complete payment.`,
-          });
-          setTimeout(() => navigate("/login"), 3000);
-        } else {
+        if (!loginErr) {
           toast({
             title: "Registration Successful! 🎉",
             description: `Your Roll Number is ${data.rollNumber}. Redirecting to complete payment...`,
           });
           setTimeout(() => navigate("/student/courses"), 1500);
+        } else {
+          toast({
+            title: "Registration Successful! 🎉",
+            description: `Your Roll Number is ${data.rollNumber}. Please login and complete payment.`,
+          });
+          setTimeout(() => navigate("/login"), 3000);
         }
       }
     } catch (error: any) {
