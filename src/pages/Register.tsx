@@ -392,6 +392,53 @@ const Register = () => {
                   </div>
                 </div>
 
+                {/* Required Documents Upload */}
+                <div className="space-y-3 border rounded-xl p-4 bg-muted/30">
+                  <Label className="flex items-center gap-2 text-base font-semibold">
+                    <FileText className="w-5 h-5" /> Required Documents *
+                  </Label>
+                  <p className="text-xs text-muted-foreground">Upload clear scanned copies or photos (JPG, PNG, PDF — max 5MB each)</p>
+                  {[
+                    { key: "aadhaar_card", label: "Aadhaar Card" },
+                    { key: "madhyamik_admit", label: "Madhyamik Admit Card" },
+                    { key: "madhyamik_marksheet", label: "Madhyamik Marksheet" },
+                    { key: "passport_photo", label: "Passport Size Photo" },
+                  ].map(doc => (
+                    <div key={doc.key} className="flex items-center gap-3">
+                      <div className="flex-1">
+                        <Label htmlFor={`doc-${doc.key}`} className="text-sm cursor-pointer">
+                          {doc.label}
+                          {documents[doc.key] && (
+                            <span className="ml-2 text-xs text-green-600">✓ {documents[doc.key]!.name}</span>
+                          )}
+                        </Label>
+                      </div>
+                      <label htmlFor={`doc-${doc.key}`} className="cursor-pointer">
+                        <div className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border bg-background hover:bg-accent transition-colors">
+                          <Upload className="w-3 h-3" />
+                          {documents[doc.key] ? "Change" : "Upload"}
+                        </div>
+                        <input
+                          id={`doc-${doc.key}`}
+                          type="file"
+                          className="hidden"
+                          accept=".jpg,.jpeg,.png,.pdf"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              if (file.size > 5 * 1024 * 1024) {
+                                toast({ title: "File too large", description: "Max 5MB per document", variant: "destructive" });
+                                return;
+                              }
+                              setDocuments(prev => ({ ...prev, [doc.key]: file }));
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </div>
+
                 <div className="flex justify-center">
                   <ReCaptcha onVerify={setRecaptchaToken} />
                 </div>
