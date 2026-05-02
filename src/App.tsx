@@ -146,6 +146,10 @@ const App = () => (
             <Route path="/admin/send-email" element={<AdminSendEmail />} />
             <Route path="/admin/referrals" element={<AdminReferrals />} />
             <Route path="/admin/login-activity" element={<AdminLoginActivity />} />
+            <Route path="/admin/co-admins" element={<AdminCoAdmins />} />
+            {/* Co-Admin Routes */}
+            <Route path="/coadmin" element={<CoAdminDashboard />} />
+            <Route path="/coadmin/send-email" element={<CoAdminSendEmail />} />
             {/* Student Routes */}
             <Route path="/student" element={<StudentDashboard />} />
             <Route path="/student/courses" element={<StudentCourses />} />
