@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { GraduationCap, Eye, EyeOff, ArrowRight, User, Mail, Phone, Lock, BookOpen, Users, CheckCircle2 } from "lucide-react";
+import { GraduationCap, Eye, EyeOff, ArrowRight, User, Mail, Phone, Lock, BookOpen, Users, CheckCircle2, Upload, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import ReCaptcha from "@/components/auth/ReCaptcha";
@@ -37,6 +37,12 @@ const Register = () => {
   const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
   const [referralValid, setReferralValid] = useState<boolean | null>(null);
   const [referrerName, setReferrerName] = useState("");
+  const [documents, setDocuments] = useState<Record<string, File | null>>({
+    aadhaar_card: null,
+    madhyamik_admit: null,
+    madhyamik_marksheet: null,
+    passport_photo: null,
+  });
   const { toast } = useToast();
 
   // Get URL params
@@ -134,6 +140,14 @@ const Register = () => {
       return;
     }
 
+    // Check required documents
+    const requiredDocs = ["aadhaar_card", "madhyamik_admit", "madhyamik_marksheet", "passport_photo"];
+    const missingDocs = requiredDocs.filter(d => !documents[d]);
+    if (missingDocs.length > 0) {
+      toast({ title: "Documents Required", description: "Please upload all required documents.", variant: "destructive" });
+      return;
+    }
+
     setIsLoading(true);
 
     try {
@@ -152,6 +166,36 @@ const Register = () => {
       const data = response.data;
       if (data.error) throw new Error(data.error);
 
+      // Upload documents after successful registration
+      // Sign in first to get auth token for storage upload
+      const { error: loginErr } = await supabase.auth.signInWithPassword({
+        email: formData.email,
+        password: formData.password,
+      });
+
+      if (!loginErr) {
+        const userId = (await supabase.auth.getUser()).data.user?.id;
+        if (userId && data.profileId) {
+          for (const [docType, file] of Object.entries(documents)) {
+            if (file) {
+              const ext = file.name.split('.').pop();
+              const path = `${userId}/${docType}.${ext}`;
+              const { error: uploadError } = await supabase.storage.from("student-documents").upload(path, file, { upsert: true });
+              if (!uploadError) {
+                const { data: urlData } = supabase.storage.from("student-documents").getPublicUrl(path);
+                await supabase.from("student_documents").insert({
+                  profile_id: data.profileId,
+                  document_type: docType,
+                  file_url: urlData.publicUrl,
+                  file_name: file.name,
+                  status: "pending",
+                });
+              }
+            }
+          }
+        }
+      }
+
       if (data.isFreeEnrollment) {
         toast({
           title: "Registration Successful! 🎉",
@@ -159,23 +203,18 @@ const Register = () => {
         });
         setTimeout(() => navigate("/login"), 3000);
       } else {
-        const { error: loginError } = await supabase.auth.signInWithPassword({
-          email: formData.email,
-          password: formData.password,
-        });
-
-        if (loginError) {
-          toast({
-            title: "Registration Successful! 🎉",
-            description: `Your Roll Number is ${data.rollNumber}. Please login and complete payment.`,
-          });
-          setTimeout(() => navigate("/login"), 3000);
-        } else {
+        if (!loginErr) {
           toast({
             title: "Registration Successful! 🎉",
             description: `Your Roll Number is ${data.rollNumber}. Redirecting to complete payment...`,
           });
           setTimeout(() => navigate("/student/courses"), 1500);
+        } else {
+          toast({
+            title: "Registration Successful! 🎉",
+            description: `Your Roll Number is ${data.rollNumber}. Please login and complete payment.`,
+          });
+          setTimeout(() => navigate("/login"), 3000);
         }
       }
     } catch (error: any) {
@@ -351,6 +390,53 @@ const Register = () => {
                       <Input id="confirmPassword" type={showPassword ? "text" : "password"} placeholder="Confirm password" value={formData.confirmPassword} onChange={(e) => handleChange("confirmPassword", e.target.value)} className="pl-10 h-12" required minLength={6} />
                     </div>
                   </div>
+                </div>
+
+                {/* Required Documents Upload */}
+                <div className="space-y-3 border rounded-xl p-4 bg-muted/30">
+                  <Label className="flex items-center gap-2 text-base font-semibold">
+                    <FileText className="w-5 h-5" /> Required Documents *
+                  </Label>
+                  <p className="text-xs text-muted-foreground">Upload clear scanned copies or photos (JPG, PNG, PDF — max 5MB each)</p>
+                  {[
+                    { key: "aadhaar_card", label: "Aadhaar Card" },
+                    { key: "madhyamik_admit", label: "Madhyamik Admit Card" },
+                    { key: "madhyamik_marksheet", label: "Madhyamik Marksheet" },
+                    { key: "passport_photo", label: "Passport Size Photo" },
+                  ].map(doc => (
+                    <div key={doc.key} className="flex items-center gap-3">
+                      <div className="flex-1">
+                        <Label htmlFor={`doc-${doc.key}`} className="text-sm cursor-pointer">
+                          {doc.label}
+                          {documents[doc.key] && (
+                            <span className="ml-2 text-xs text-green-600">✓ {documents[doc.key]!.name}</span>
+                          )}
+                        </Label>
+                      </div>
+                      <label htmlFor={`doc-${doc.key}`} className="cursor-pointer">
+                        <div className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border bg-background hover:bg-accent transition-colors">
+                          <Upload className="w-3 h-3" />
+                          {documents[doc.key] ? "Change" : "Upload"}
+                        </div>
+                        <input
+                          id={`doc-${doc.key}`}
+                          type="file"
+                          className="hidden"
+                          accept=".jpg,.jpeg,.png,.pdf"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              if (file.size > 5 * 1024 * 1024) {
+                                toast({ title: "File too large", description: "Max 5MB per document", variant: "destructive" });
+                                return;
+                              }
+                              setDocuments(prev => ({ ...prev, [doc.key]: file }));
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="flex justify-center">

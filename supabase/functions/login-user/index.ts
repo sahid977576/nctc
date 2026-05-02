@@ -424,7 +424,7 @@ Deno.serve(async (req) => {
         session: signInData.session,
         user: signInData.user,
         role,
-        redirectTo: role === "admin" ? "/admin" : role === "teacher" ? "/teacher" : "/student",
+        redirectTo: role === "admin" ? "/admin" : role === "co_admin" ? "/coadmin" : role === "teacher" ? "/teacher" : "/student",
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );

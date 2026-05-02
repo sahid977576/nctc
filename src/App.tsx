@@ -83,6 +83,10 @@ import StudentReferrals from "./pages/student/StudentReferrals";
 import TeacherReferrals from "./pages/teacher/TeacherReferrals";
 import AdminReferrals from "./pages/admin/AdminReferrals";
 import AdminLoginActivity from "./pages/admin/AdminLoginActivity";
+import AdminCoAdmins from "./pages/admin/AdminCoAdmins";
+import CoAdminDashboard from "./pages/coadmin/CoAdminDashboard";
+import CoAdminSendEmail from "./pages/coadmin/CoAdminSendEmail";
+import TeacherSendEmail from "./pages/teacher/TeacherSendEmail";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -142,6 +146,10 @@ const App = () => (
             <Route path="/admin/send-email" element={<AdminSendEmail />} />
             <Route path="/admin/referrals" element={<AdminReferrals />} />
             <Route path="/admin/login-activity" element={<AdminLoginActivity />} />
+            <Route path="/admin/co-admins" element={<AdminCoAdmins />} />
+            {/* Co-Admin Routes */}
+            <Route path="/coadmin" element={<CoAdminDashboard />} />
+            <Route path="/coadmin/send-email" element={<CoAdminSendEmail />} />
             {/* Student Routes */}
             <Route path="/student" element={<StudentDashboard />} />
             <Route path="/student/courses" element={<StudentCourses />} />
@@ -178,6 +186,7 @@ const App = () => (
             <Route path="/teacher/messages" element={<TeacherMessages />} />
             <Route path="/teacher/documents" element={<TeacherDocuments />} />
             <Route path="/teacher/referrals" element={<TeacherReferrals />} />
+            <Route path="/teacher/send-email" element={<TeacherSendEmail />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

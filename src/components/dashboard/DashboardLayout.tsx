@@ -29,7 +29,8 @@ import {
   MessageSquare,
   Brain,
   Mail,
-  Monitor
+  Monitor,
+  Shield
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -65,6 +66,7 @@ const navigationItems = {
     { icon: Monitor, label: "Login Activity", href: "/admin/login-activity" },
     { icon: ImageIcon, label: "Avatars", href: "/admin/avatars" },
     { icon: FileText, label: "Footer & Contact", href: "/admin/footer-settings" },
+    { icon: Shield, label: "Co-Admins", href: "/admin/co-admins" },
     { icon: Settings, label: "Settings", href: "/admin/settings" },
   ],
   teacher: [
@@ -77,6 +79,7 @@ const navigationItems = {
     { icon: MessageSquare, label: "Messages", href: "/teacher/messages" },
     { icon: Users, label: "Students", href: "/teacher/students" },
     { icon: FileText, label: "My Documents", href: "/teacher/documents" },
+    { icon: Mail, label: "Send Email", href: "/teacher/send-email" },
     { icon: Users, label: "Refer Students", href: "/teacher/referrals" },
     { icon: UserCircle, label: "Profile", href: "/teacher/profile" },
   ],

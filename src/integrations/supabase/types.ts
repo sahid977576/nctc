@@ -254,6 +254,36 @@ export type Database = {
           },
         ]
       }
+      co_admin_permissions: {
+        Row: {
+          can_access: boolean
+          can_edit: boolean
+          created_at: string
+          id: string
+          section_key: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          can_access?: boolean
+          can_edit?: boolean
+          created_at?: string
+          id?: string
+          section_key: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          can_access?: boolean
+          can_edit?: boolean
+          created_at?: string
+          id?: string
+          section_key?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       contact_submissions: {
         Row: {
           created_at: string
@@ -1815,6 +1845,51 @@ export type Database = {
           },
         ]
       }
+      student_documents: {
+        Row: {
+          created_at: string
+          document_type: string
+          file_name: string
+          file_url: string
+          id: string
+          profile_id: string
+          rejection_reason: string | null
+          status: string
+          updated_at: string
+          uploaded_at: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          document_type: string
+          file_name: string
+          file_url: string
+          id?: string
+          profile_id: string
+          rejection_reason?: string | null
+          status?: string
+          updated_at?: string
+          uploaded_at?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          document_type?: string
+          file_name?: string
+          file_url?: string
+          id?: string
+          profile_id?: string
+          rejection_reason?: string | null
+          status?: string
+          updated_at?: string
+          uploaded_at?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: []
+      }
       student_progress: {
         Row: {
           completed: boolean
@@ -2175,7 +2250,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "teacher" | "student"
+      app_role: "admin" | "teacher" | "student" | "co_admin"
       certificate_status: "pending" | "issued" | "revoked"
       enrollment_status: "pending_payment" | "active" | "completed" | "dropped"
       exam_status: "draft" | "published" | "closed"
@@ -2308,7 +2383,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "teacher", "student"],
+      app_role: ["admin", "teacher", "student", "co_admin"],
       certificate_status: ["pending", "issued", "revoked"],
       enrollment_status: ["pending_payment", "active", "completed", "dropped"],
       exam_status: ["draft", "published", "closed"],
