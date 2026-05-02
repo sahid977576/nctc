@@ -29,7 +29,8 @@ import {
   MessageSquare,
   Brain,
   Mail,
-  Monitor
+  Monitor,
+  Shield
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
