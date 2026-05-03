@@ -138,11 +138,17 @@ const themeClasses = {
 };
 
 const DashboardLayout = ({ children, role, userName, userSubtitle, panelLabel, customNavItems }: DashboardLayoutProps) => {
+  const { isOverridden } = useLayoutOverride();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const theme = themeClasses[role];
   const navItems = customNavItems || navigationItems[role];
   const displayPanelLabel = panelLabel || `${role} Panel`;
+
+  // If layout is overridden by CoAdminPageWrapper, just render children
+  if (isOverridden) {
+    return <>{children}</>;
+  }
 
   return (
     <div className="min-h-screen flex bg-background">
