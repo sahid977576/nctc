@@ -39,6 +39,7 @@ interface DashboardLayoutProps {
   role: "admin" | "teacher" | "student";
   userName: string;
   userSubtitle?: string;
+  filterNav?: (href: string) => boolean;
 }
 
 const navigationItems = {
