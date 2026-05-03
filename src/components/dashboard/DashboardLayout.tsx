@@ -1,7 +1,5 @@
-import { ReactNode, useState, useEffect } from "react";
+import { ReactNode, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { PushNotificationToggle } from "@/components/notifications/PushNotificationToggle";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
@@ -36,12 +34,19 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+interface NavItem {
+  icon: any;
+  label: string;
+  href: string;
+}
+
 interface DashboardLayoutProps {
   children: ReactNode;
   role: "admin" | "teacher" | "student";
   userName: string;
   userSubtitle?: string;
-  filterNav?: (href: string) => boolean;
+  panelLabel?: string;
+  customNavItems?: NavItem[];
 }
 
 const navigationItems = {
@@ -131,11 +136,12 @@ const themeClasses = {
   },
 };
 
-const DashboardLayout = ({ children, role, userName, userSubtitle, filterNav }: DashboardLayoutProps) => {
+const DashboardLayout = ({ children, role, userName, userSubtitle, panelLabel, customNavItems }: DashboardLayoutProps) => {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const theme = themeClasses[role];
-  const navItems = filterNav ? navigationItems[role].filter(item => filterNav(item.href)) : navigationItems[role];
+  const navItems = customNavItems || navigationItems[role];
+  const displayPanelLabel = panelLabel || `${role} Panel`;
 
   return (
     <div className="min-h-screen flex bg-background">
@@ -165,7 +171,7 @@ const DashboardLayout = ({ children, role, userName, userSubtitle, filterNav }: 
               <span className={cn("font-display font-bold text-lg", theme.sidebarText)}>
                 NCTC
               </span>
-              <p className="text-xs text-white/60 capitalize">{role} Panel</p>
+              <p className="text-xs text-white/60 capitalize">{displayPanelLabel}</p>
             </div>
           </Link>
         </div>
@@ -232,7 +238,7 @@ const DashboardLayout = ({ children, role, userName, userSubtitle, filterNav }: 
 
           <div className="hidden lg:block">
             <h1 className="font-display font-bold text-xl capitalize">
-              {role} Dashboard
+              {panelLabel || `${role} Dashboard`}
             </h1>
           </div>
 
