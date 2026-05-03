@@ -84,10 +84,31 @@ import TeacherReferrals from "./pages/teacher/TeacherReferrals";
 import AdminReferrals from "./pages/admin/AdminReferrals";
 import AdminLoginActivity from "./pages/admin/AdminLoginActivity";
 import AdminCoAdmins from "./pages/admin/AdminCoAdmins";
-import CoAdminDashboard from "./pages/coadmin/CoAdminDashboard";
-import CoAdminSendEmail from "./pages/coadmin/CoAdminSendEmail";
 import TeacherSendEmail from "./pages/teacher/TeacherSendEmail";
 import NotFound from "./pages/NotFound";
+// Co-Admin pages
+import CoAdminDashboard from "./pages/coadmin/CoAdminDashboard";
+import CoAdminSendEmail from "./pages/coadmin/CoAdminSendEmail";
+import CoAdminStudents from "./pages/coadmin/sections/CoAdminStudents";
+import CoAdminCourses from "./pages/coadmin/sections/CoAdminCourses";
+import CoAdminTeachers from "./pages/coadmin/sections/CoAdminTeachers";
+import CoAdminExams from "./pages/coadmin/sections/CoAdminExams";
+import CoAdminPerformance from "./pages/coadmin/sections/CoAdminPerformance";
+import CoAdminCertificates from "./pages/coadmin/sections/CoAdminCertificates";
+import CoAdminCertTemplates from "./pages/coadmin/sections/CoAdminCertTemplates";
+import CoAdminIDCardTemplates from "./pages/coadmin/sections/CoAdminIDCardTemplates";
+import CoAdminTeacherDocs from "./pages/coadmin/sections/CoAdminTeacherDocs";
+import CoAdminPayments from "./pages/coadmin/sections/CoAdminPayments";
+import CoAdminLiveClasses from "./pages/coadmin/sections/CoAdminLiveClasses";
+import CoAdminMessages from "./pages/coadmin/sections/CoAdminMessages";
+import CoAdminBanners from "./pages/coadmin/sections/CoAdminBanners";
+import CoAdminNoticeboard from "./pages/coadmin/sections/CoAdminNoticeboard";
+import CoAdminContactSubmissions from "./pages/coadmin/sections/CoAdminContactSubmissions";
+import CoAdminSupportTickets from "./pages/coadmin/sections/CoAdminSupportTickets";
+import CoAdminReferrals from "./pages/coadmin/sections/CoAdminReferrals";
+import CoAdminLoginActivity from "./pages/coadmin/sections/CoAdminLoginActivity";
+import CoAdminSettings from "./pages/coadmin/sections/CoAdminSettings";
+import AdminFooterSettings from "./pages/admin/AdminFooterSettings";
 
 const queryClient = new QueryClient();
 
@@ -147,9 +168,29 @@ const App = () => (
             <Route path="/admin/referrals" element={<AdminReferrals />} />
             <Route path="/admin/login-activity" element={<AdminLoginActivity />} />
             <Route path="/admin/co-admins" element={<AdminCoAdmins />} />
+            <Route path="/admin/footer-settings" element={<AdminFooterSettings />} />
             {/* Co-Admin Routes */}
             <Route path="/coadmin" element={<CoAdminDashboard />} />
+            <Route path="/coadmin/students" element={<CoAdminStudents />} />
+            <Route path="/coadmin/courses" element={<CoAdminCourses />} />
+            <Route path="/coadmin/teachers" element={<CoAdminTeachers />} />
+            <Route path="/coadmin/exams" element={<CoAdminExams />} />
+            <Route path="/coadmin/student-performance" element={<CoAdminPerformance />} />
+            <Route path="/coadmin/certificates" element={<CoAdminCertificates />} />
+            <Route path="/coadmin/certificates/templates" element={<CoAdminCertTemplates />} />
+            <Route path="/coadmin/id-cards/templates" element={<CoAdminIDCardTemplates />} />
+            <Route path="/coadmin/teacher-documents" element={<CoAdminTeacherDocs />} />
+            <Route path="/coadmin/payments" element={<CoAdminPayments />} />
+            <Route path="/coadmin/live-classes" element={<CoAdminLiveClasses />} />
+            <Route path="/coadmin/messages" element={<CoAdminMessages />} />
+            <Route path="/coadmin/banners" element={<CoAdminBanners />} />
+            <Route path="/coadmin/noticeboard" element={<CoAdminNoticeboard />} />
+            <Route path="/coadmin/contact-submissions" element={<CoAdminContactSubmissions />} />
+            <Route path="/coadmin/support-tickets" element={<CoAdminSupportTickets />} />
             <Route path="/coadmin/send-email" element={<CoAdminSendEmail />} />
+            <Route path="/coadmin/referrals" element={<CoAdminReferrals />} />
+            <Route path="/coadmin/login-activity" element={<CoAdminLoginActivity />} />
+            <Route path="/coadmin/settings" element={<CoAdminSettings />} />
             {/* Student Routes */}
             <Route path="/student" element={<StudentDashboard />} />
             <Route path="/student/courses" element={<StudentCourses />} />

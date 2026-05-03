@@ -176,7 +176,7 @@ const AdminSupportTickets = () => {
     highPriority: tickets.filter(t => t.priority === "high" || t.priority === "urgent").length,
   };
 
-  if (!user || role !== "admin") return null;
+  if (!user || (role !== "admin" && role !== "co_admin")) return null;
 
   return (
     <DashboardLayout role="admin" userName={profile?.full_name || ""} userSubtitle="Administrator">
