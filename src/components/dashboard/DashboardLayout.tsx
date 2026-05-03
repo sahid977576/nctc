@@ -1,5 +1,6 @@
 import { ReactNode, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useLayoutOverride } from "@/contexts/LayoutOverrideContext";
 import { Button } from "@/components/ui/button";
 import { PushNotificationToggle } from "@/components/notifications/PushNotificationToggle";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
