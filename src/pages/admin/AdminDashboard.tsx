@@ -73,7 +73,7 @@ const AdminDashboard = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (!authLoading && (!profile || role !== "admin")) {
+    if (!authLoading && (!profile || (role !== "admin" && role !== "co_admin"))) {
       navigate("/login");
       return;
     }
