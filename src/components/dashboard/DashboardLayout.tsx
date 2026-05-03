@@ -1,5 +1,7 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { PushNotificationToggle } from "@/components/notifications/PushNotificationToggle";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
@@ -39,6 +41,7 @@ interface DashboardLayoutProps {
   role: "admin" | "teacher" | "student";
   userName: string;
   userSubtitle?: string;
+  filterNav?: (href: string) => boolean;
 }
 
 const navigationItems = {
@@ -128,11 +131,11 @@ const themeClasses = {
   },
 };
 
-const DashboardLayout = ({ children, role, userName, userSubtitle }: DashboardLayoutProps) => {
+const DashboardLayout = ({ children, role, userName, userSubtitle, filterNav }: DashboardLayoutProps) => {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const theme = themeClasses[role];
-  const navItems = navigationItems[role];
+  const navItems = filterNav ? navigationItems[role].filter(item => filterNav(item.href)) : navigationItems[role];
 
   return (
     <div className="min-h-screen flex bg-background">
