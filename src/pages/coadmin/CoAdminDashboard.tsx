@@ -1,132 +1,113 @@
-import { useState, useEffect } from "react";
-import { useAuth } from "@/hooks/useAuth";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import DashboardLayout from "@/components/dashboard/DashboardLayout";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Loader2, Shield, Lock } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-
-const SECTION_ROUTES: Record<string, string> = {
-  dashboard: "/admin",
-  students: "/admin/students",
-  courses: "/admin/courses",
-  teachers: "/admin/teachers",
-  exams: "/admin/exams",
-  performance: "/admin/student-performance",
-  certificates: "/admin/certificates",
-  cert_templates: "/admin/certificates/templates",
-  id_card_templates: "/admin/id-cards/templates",
-  teacher_docs: "/admin/teacher-documents",
-  payments: "/admin/payments",
-  live_classes: "/admin/live-classes",
-  messages: "/admin/messages",
-  banners: "/admin/banners",
-  noticeboard: "/admin/noticeboard",
-  contact_messages: "/admin/contact-submissions",
-  support_tickets: "/admin/support-tickets",
-  send_email: "/coadmin/send-email",
-  referrals: "/admin/referrals",
-  login_activity: "/admin/login-activity",
-  settings: "/admin/settings",
-};
-
-const SECTION_LABELS: Record<string, string> = {
-  dashboard: "Dashboard", students: "Students", courses: "Courses", teachers: "Teachers",
-  exams: "Exams", performance: "Performance", certificates: "Certificates",
-  cert_templates: "Cert. Templates", id_card_templates: "ID Card Templates",
-  teacher_docs: "Teacher Docs", payments: "Payments (View Only)", live_classes: "Live Classes",
-  messages: "Messages", banners: "Banners", noticeboard: "Noticeboard",
-  contact_messages: "Contact Messages", support_tickets: "Support Tickets",
-  send_email: "Send Email", referrals: "Referrals", login_activity: "Login Activity",
-  settings: "Settings",
-};
+import CoAdminPageWrapper from "@/components/coadmin/CoAdminPageWrapper";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Loader2, Users, BookOpen, IndianRupee, Video, Award, TrendingUp } from "lucide-react";
+import { 
+  RecentRegistrationsWidget, 
+  PendingPaymentsWidget, 
+  UpcomingLiveClassesWidget,
+  QuickStatsWidget 
+} from "@/components/admin/DashboardWidgets";
 
 const CoAdminDashboard = () => {
-  const { user, profile } = useAuth();
-  const navigate = useNavigate();
-  const { toast } = useToast();
-  const [permissions, setPermissions] = useState<Record<string, { can_access: boolean; can_edit: boolean }>>({});
-  const [loading, setLoading] = useState(true);
+  const { profile } = useAuth();
+  const [stats, setStats] = useState({
+    totalStudents: 0,
+    activeCourses: 0,
+    totalRevenue: 0,
+    totalTeachers: 0,
+    issuedCertificates: 0,
+    scheduledClasses: 0,
+  });
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (user) fetchPermissions();
-  }, [user]);
+    fetchStats();
+  }, []);
 
-  const fetchPermissions = async () => {
-    const { data } = await supabase.from("co_admin_permissions").select("*").eq("user_id", user!.id);
-    const perms: Record<string, { can_access: boolean; can_edit: boolean }> = {};
-    (data || []).forEach(p => {
-      perms[p.section_key] = { can_access: p.can_access, can_edit: p.can_edit };
-    });
-    setPermissions(perms);
-    setLoading(false);
-  };
+  const fetchStats = async () => {
+    try {
+      const [studentsRes, coursesRes, teachersRes, certsRes, classesRes] = await Promise.all([
+        supabase.from("profiles").select("id", { count: "exact", head: true }).in("user_id", 
+          (await supabase.from("user_roles").select("user_id").eq("role", "student")).data?.map(r => r.user_id) || []
+        ),
+        supabase.from("courses").select("id", { count: "exact", head: true }).eq("is_active", true),
+        supabase.from("profiles").select("id", { count: "exact", head: true }).in("user_id",
+          (await supabase.from("user_roles").select("user_id").eq("role", "teacher")).data?.map(r => r.user_id) || []
+        ),
+        supabase.from("certificates").select("id", { count: "exact", head: true }).eq("status", "issued"),
+        supabase.from("live_classes").select("id", { count: "exact", head: true }).eq("status", "scheduled"),
+      ]);
 
-  const handleNavigate = (sectionKey: string) => {
-    const perm = permissions[sectionKey];
-    if (!perm?.can_access && sectionKey !== "support_tickets") {
-      toast({ title: "Access Denied", description: "You need admin permission to access this section.", variant: "destructive" });
-      return;
+      setStats({
+        totalStudents: studentsRes.count || 0,
+        activeCourses: coursesRes.count || 0,
+        totalRevenue: 0,
+        totalTeachers: teachersRes.count || 0,
+        issuedCertificates: certsRes.count || 0,
+        scheduledClasses: classesRes.count || 0,
+      });
+    } catch (error) {
+      console.error("Error fetching stats:", error);
+    } finally {
+      setIsLoading(false);
     }
-    navigate(SECTION_ROUTES[sectionKey] || "/coadmin");
   };
 
-  if (loading) {
-    return (
-      <DashboardLayout role="admin" userName={profile?.full_name || "Co-Admin"} userSubtitle="Co-Admin">
-        <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin" /></div>
-      </DashboardLayout>
-    );
-  }
-
-  const accessibleSections = Object.keys(SECTION_LABELS).filter(k => k === "support_tickets" || permissions[k]?.can_access);
-  const restrictedSections = Object.keys(SECTION_LABELS).filter(k => k !== "support_tickets" && !permissions[k]?.can_access);
+  const statCards = [
+    { title: "Total Students", value: stats.totalStudents, icon: Users, color: "bg-blue-500/10 text-blue-500" },
+    { title: "Active Courses", value: stats.activeCourses, icon: BookOpen, color: "bg-emerald-500/10 text-emerald-500" },
+    { title: "Teachers", value: stats.totalTeachers, icon: Users, color: "bg-purple-500/10 text-purple-500" },
+    { title: "Certificates Issued", value: stats.issuedCertificates, icon: Award, color: "bg-amber-500/10 text-amber-500" },
+    { title: "Scheduled Classes", value: stats.scheduledClasses, icon: Video, color: "bg-cyan-500/10 text-cyan-500" },
+  ];
 
   return (
-    <DashboardLayout role="admin" userName={profile?.full_name || "Co-Admin"} userSubtitle="Co-Admin Panel">
+    <CoAdminPageWrapper sectionKey="dashboard">
       <div className="space-y-6">
         <div>
-          <h1 className="text-xl sm:text-2xl font-display font-bold flex items-center gap-2">
-            <Shield className="w-6 h-6" /> Co-Admin Dashboard
-          </h1>
-          <p className="text-sm text-muted-foreground">You have access to {accessibleSections.length} sections</p>
+          <h1 className="font-display text-2xl font-bold">Welcome, {profile?.full_name || "Co-Admin"}!</h1>
+          <p className="text-muted-foreground">Here's an overview of NCTC today.</p>
         </div>
 
-        <div>
-          <h2 className="text-lg font-semibold mb-3">Accessible Sections</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {accessibleSections.map(key => (
-              <Card key={key} className="cursor-pointer hover:border-primary/50 transition-colors" onClick={() => handleNavigate(key)}>
-                <CardContent className="p-4 text-center">
-                  <p className="font-medium text-sm">{SECTION_LABELS[key]}</p>
-                  {permissions[key]?.can_edit && <Badge variant="outline" className="mt-1 text-xs">Edit</Badge>}
-                  {key === "payments" && <Badge variant="secondary" className="mt-1 text-xs">View Only</Badge>}
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-
-        {restrictedSections.length > 0 && (
-          <div>
-            <h2 className="text-lg font-semibold mb-3 text-muted-foreground">Restricted Sections</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-              {restrictedSections.map(key => (
-                <Card key={key} className="opacity-50 cursor-not-allowed">
-                  <CardContent className="p-4 text-center">
-                    <Lock className="w-4 h-4 mx-auto mb-1 text-muted-foreground" />
-                    <p className="font-medium text-sm text-muted-foreground">{SECTION_LABELS[key]}</p>
-                    <p className="text-xs text-muted-foreground">Permission Required</p>
+        {isLoading ? (
+          <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin" /></div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+              {statCards.map((stat) => (
+                <Card key={stat.title}>
+                  <CardContent className="p-4">
+                    <div className="flex items-center gap-3">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${stat.color}`}>
+                        <stat.icon className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm text-muted-foreground">{stat.title}</p>
+                        <p className="text-xl font-bold">{stat.value}</p>
+                      </div>
+                    </div>
                   </CardContent>
                 </Card>
               ))}
             </div>
-          </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <RecentRegistrationsWidget />
+              <PendingPaymentsWidget />
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <UpcomingLiveClassesWidget />
+              <QuickStatsWidget />
+            </div>
+          </>
         )}
       </div>
-    </DashboardLayout>
+    </CoAdminPageWrapper>
   );
 };
 
