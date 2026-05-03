@@ -129,11 +129,11 @@ const themeClasses = {
   },
 };
 
-const DashboardLayout = ({ children, role, userName, userSubtitle }: DashboardLayoutProps) => {
+const DashboardLayout = ({ children, role, userName, userSubtitle, filterNav }: DashboardLayoutProps) => {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const theme = themeClasses[role];
-  const navItems = navigationItems[role];
+  const navItems = filterNav ? navigationItems[role].filter(item => filterNav(item.href)) : navigationItems[role];
 
   return (
     <div className="min-h-screen flex bg-background">
