@@ -2,6 +2,7 @@ import { useState, useEffect, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { LayoutOverrideContext } from "@/contexts/LayoutOverrideContext";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Loader2 } from "lucide-react";
 import {
@@ -10,7 +11,6 @@ import {
   ImageIcon, Bell, Mail, Monitor, Settings
 } from "lucide-react";
 
-// Map section_key -> nav item config (with /coadmin prefix)
 const ALL_COADMIN_NAV_ITEMS: { sectionKey: string; icon: any; label: string; href: string }[] = [
   { sectionKey: "dashboard", icon: LayoutDashboard, label: "Dashboard", href: "/coadmin" },
   { sectionKey: "students", icon: Users, label: "Students", href: "/coadmin/students" },
@@ -37,7 +37,7 @@ const ALL_COADMIN_NAV_ITEMS: { sectionKey: string; icon: any; label: string; hre
 
 interface CoAdminPageWrapperProps {
   children: ReactNode;
-  sectionKey: string; // The permission section_key this page belongs to
+  sectionKey: string;
 }
 
 const CoAdminPageWrapper = ({ children, sectionKey }: CoAdminPageWrapperProps) => {
@@ -72,14 +72,18 @@ const CoAdminPageWrapper = ({ children, sectionKey }: CoAdminPageWrapperProps) =
     );
   }
 
-  // Check if user has access to this section (support_tickets always accessible)
+  // Check access (support_tickets always accessible)
   const hasAccess = sectionKey === "support_tickets" || permissions[sectionKey]?.can_access;
   if (!hasAccess) {
-    navigate("/coadmin");
+    // Find first accessible section to redirect to
+    const firstAccessible = ALL_COADMIN_NAV_ITEMS.find(
+      item => item.sectionKey === "support_tickets" || permissions[item.sectionKey]?.can_access
+    );
+    navigate(firstAccessible?.href || "/coadmin");
     return null;
   }
 
-  // Build filtered nav items - only show sections the co-admin can access
+  // Build filtered nav - only show permitted sections
   const filteredNavItems = ALL_COADMIN_NAV_ITEMS.filter(item => {
     if (item.sectionKey === "support_tickets") return true;
     return permissions[item.sectionKey]?.can_access;
@@ -93,7 +97,10 @@ const CoAdminPageWrapper = ({ children, sectionKey }: CoAdminPageWrapperProps) =
       panelLabel="Co-Admin Panel"
       customNavItems={filteredNavItems}
     >
-      {children}
+      {/* Provide override context so nested admin components' DashboardLayout renders only children */}
+      <LayoutOverrideContext.Provider value={{ isOverridden: true }}>
+        {children}
+      </LayoutOverrideContext.Provider>
     </DashboardLayout>
   );
 };
