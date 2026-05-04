@@ -331,25 +331,21 @@ export const generateMarksheetPDF = async (data: MarksheetData) => {
     yPos += feedbackLines.length * 5;
   }
 
-  // Footer Section
-  const footerY = pageHeight - 55;
+  // Footer Section - Director name (digital signature)
+  const footerY = pageHeight - 38;
 
-  // Signature
-  if (signatureDataUrl) {
-    const sigWidth = 40;
-    const sigHeight = 15;
-    doc.addImage(signatureDataUrl, "PNG", pageWidth - 60, footerY - 10, sigWidth, sigHeight);
-  }
-  
+  // Digital director name instead of signature image
   doc.setDrawColor(150, 150, 150);
   doc.setLineWidth(0.3);
-  doc.line(pageWidth - 70, footerY + 10, pageWidth - 20, footerY + 10);
-  doc.setTextColor(0, 0, 0);
-  doc.setFontSize(9);
+  doc.line(pageWidth - 70, footerY, pageWidth - 20, footerY);
+  doc.setTextColor(...primaryRgb);
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "bold");
+  doc.text(template.signature_title, pageWidth - 45, footerY + 5, { align: "center" });
+  doc.setFontSize(6);
   doc.setFont("helvetica", "normal");
-  doc.text(template.signature_title, pageWidth - 45, footerY + 16, { align: "center" });
-  doc.setFontSize(7);
-  doc.text("NCTC", pageWidth - 45, footerY + 21, { align: "center" });
+  doc.setTextColor(100, 100, 100);
+  doc.text("NCTC", pageWidth - 45, footerY + 9, { align: "center" });
 
   // Footer text
   doc.setFontSize(7);
