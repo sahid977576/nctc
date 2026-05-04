@@ -99,21 +99,7 @@ export const generateMarksheetPDF = async (data: MarksheetData) => {
     console.error("Failed to generate QR code:", err);
   }
 
-  // Load signature image
-  let signatureDataUrl = "";
-  if (template.signature_image_url) {
-    try {
-      const response = await fetch(template.signature_image_url);
-      const blob = await response.blob();
-      signatureDataUrl = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.readAsDataURL(blob);
-      });
-    } catch (err) {
-      console.error("Failed to load signature:", err);
-    }
-  }
+  // Signature image no longer used - director name rendered digitally
 
   // Background
   doc.setFillColor(255, 255, 255);
