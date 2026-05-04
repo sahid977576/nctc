@@ -79,6 +79,7 @@ import Term from "./pages/term";
 import Refund from "./pages/refund";
 import Cancelletion from "./pages/cancelletion";
 import TicketStatus from "./pages/TicketStatus";
+import PublicResults from "./pages/PublicResults";
 import StudentReferrals from "./pages/student/StudentReferrals";
 import TeacherReferrals from "./pages/teacher/TeacherReferrals";
 import AdminReferrals from "./pages/admin/AdminReferrals";
@@ -141,6 +142,7 @@ const App = () => (
             <Route path="/refund" element={<Refund />} />
             <Route path="/cancelletion" element={<Cancelletion />} />
             <Route path="/ticket-status" element={<TicketStatus />} />
+            <Route path="/results" element={<PublicResults />} />
             {/* Admin Routes */}
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/students" element={<AdminStudents />} />
