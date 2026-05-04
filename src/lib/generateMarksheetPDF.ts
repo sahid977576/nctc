@@ -99,8 +99,6 @@ export const generateMarksheetPDF = async (data: MarksheetData) => {
     console.error("Failed to generate QR code:", err);
   }
 
-  // Signature image no longer used - director name rendered digitally
-
   // Background
   doc.setFillColor(255, 255, 255);
   doc.rect(0, 0, pageWidth, pageHeight, "F");
@@ -317,26 +315,10 @@ export const generateMarksheetPDF = async (data: MarksheetData) => {
     yPos += feedbackLines.length * 5;
   }
 
-  // Footer Section - Director name (digital signature)
-  const footerY = pageHeight - 38;
-
-  // Digital director name instead of signature image
-  doc.setDrawColor(150, 150, 150);
-  doc.setLineWidth(0.3);
-  doc.line(pageWidth - 70, footerY, pageWidth - 20, footerY);
-  doc.setTextColor(...primaryRgb);
-  doc.setFontSize(8);
-  doc.setFont("helvetica", "bold");
-  doc.text(template.signature_title, pageWidth - 45, footerY + 5, { align: "center" });
-  doc.setFontSize(6);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(100, 100, 100);
-  doc.text("NCTC", pageWidth - 45, footerY + 9, { align: "center" });
-
   // Footer text
   doc.setFontSize(7);
   doc.setTextColor(120, 120, 120);
-  doc.text("This is a computer-generated marksheet and is valid without physical signature.", pageWidth / 2, pageHeight - 18, { align: "center" });
+  doc.text("This is a computer-generated marksheet.", pageWidth / 2, pageHeight - 18, { align: "center" });
   doc.text(`Generated on: ${format(new Date(), "MMMM d, yyyy 'at' h:mm a")}`, pageWidth / 2, pageHeight - 13, { align: "center" });
 
   // Save PDF
