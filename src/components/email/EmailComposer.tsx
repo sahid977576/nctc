@@ -38,7 +38,10 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
   const [logs, setLogs] = useState<any[]>([]);
   const [logsLoading, setLogsLoading] = useState(true);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
-
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiHtmlMode, setAiHtmlMode] = useState(false);
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [showAiPanel, setShowAiPanel] = useState(false);
   useEffect(() => { fetchLogs(); }, []);
 
   const fetchLogs = async () => {
