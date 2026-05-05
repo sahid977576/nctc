@@ -107,7 +107,29 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
     setAttachments(prev => prev.filter((_, i) => i !== index));
   };
 
-  const formatFileSize = (bytes: number) => {
+  const handleAiGenerate = async () => {
+    if (!aiPrompt.trim()) {
+      toast({ title: "Please describe what you want the email to say", variant: "destructive" });
+      return;
+    }
+    setAiGenerating(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-email-writer", {
+        body: { prompt: aiPrompt.trim(), format: aiHtmlMode ? "html" : "text" },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      if (data?.content) {
+        setMessage(data.content);
+        toast({ title: "✨ Email content generated!", description: "Review and edit as needed before sending." });
+      }
+    } catch (err: any) {
+      toast({ title: "AI generation failed", description: err.message, variant: "destructive" });
+    } finally {
+      setAiGenerating(false);
+    }
+  };
+
     if (bytes < 1024) return bytes + " B";
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
     return (bytes / (1024 * 1024)).toFixed(1) + " MB";
