@@ -11,7 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Mail, Send, Eye, Clock, CheckCircle2, XCircle, Loader2, X, Paperclip, FileIcon } from "lucide-react";
+import { Mail, Send, Eye, Clock, CheckCircle2, XCircle, Loader2, X, Paperclip, FileIcon, Sparkles, Wand2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 
 interface Attachment {
   name: string;
@@ -37,7 +38,10 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
   const [logs, setLogs] = useState<any[]>([]);
   const [logsLoading, setLogsLoading] = useState(true);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
-
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiHtmlMode, setAiHtmlMode] = useState(false);
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [showAiPanel, setShowAiPanel] = useState(false);
   useEffect(() => { fetchLogs(); }, []);
 
   const fetchLogs = async () => {
@@ -101,6 +105,29 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
 
   const removeAttachment = (index: number) => {
     setAttachments(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleAiGenerate = async () => {
+    if (!aiPrompt.trim()) {
+      toast({ title: "Please describe what you want the email to say", variant: "destructive" });
+      return;
+    }
+    setAiGenerating(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-email-writer", {
+        body: { prompt: aiPrompt.trim(), format: aiHtmlMode ? "html" : "text" },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      if (data?.content) {
+        setMessage(data.content);
+        toast({ title: "✨ Email content generated!", description: "Review and edit as needed before sending." });
+      }
+    } catch (err: any) {
+      toast({ title: "AI generation failed", description: err.message, variant: "destructive" });
+    } finally {
+      setAiGenerating(false);
+    }
   };
 
   const formatFileSize = (bytes: number) => {
@@ -235,7 +262,48 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
                 <p className="text-xs text-muted-foreground">Use basic HTML tags for formatting.</p>
               </div>
 
-              {/* Attachments */}
+              {/* AI Email Writer */}
+              <div className="space-y-3 p-4 rounded-xl border border-primary/20 bg-primary/5">
+                <button
+                  type="button"
+                  onClick={() => setShowAiPanel(p => !p)}
+                  className="flex items-center gap-2 text-sm font-semibold text-primary hover:underline w-full"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  ✨ AI Email Writer
+                  <span className="text-xs text-muted-foreground ml-auto">{showAiPanel ? "Hide" : "Expand"}</span>
+                </button>
+                {showAiPanel && (
+                  <div className="space-y-3 pt-2">
+                    <Textarea
+                      value={aiPrompt}
+                      onChange={(e) => setAiPrompt(e.target.value)}
+                      placeholder="Describe what you want... e.g. 'Write a welcome email for new students joining DCA course with fee details and schedule'"
+                      className="min-h-[80px]"
+                    />
+                    <div className="flex items-center justify-between flex-wrap gap-3">
+                      <div className="flex items-center gap-2">
+                        <Switch checked={aiHtmlMode} onCheckedChange={setAiHtmlMode} id="ai-html-mode" />
+                        <Label htmlFor="ai-html-mode" className="text-sm cursor-pointer">
+                          Generate as HTML design
+                        </Label>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={handleAiGenerate}
+                        disabled={aiGenerating || !aiPrompt.trim()}
+                        className="gap-2"
+                      >
+                        {aiGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
+                        {aiGenerating ? "Generating..." : "Generate Email"}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">AI will generate the email body. Toggle HTML mode for rich designed emails with colors and formatting.</p>
+                  </div>
+                )}
+              </div>
+
               <div className="space-y-2">
                 <Label>Attachments <span className="text-muted-foreground text-xs">(Optional, max 20MB total)</span></Label>
                 <input type="file" ref={fileInputRef} className="hidden" multiple onChange={handleFileSelect} accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.jpg,.jpeg,.png,.txt,.zip" />
