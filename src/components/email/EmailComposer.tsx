@@ -11,7 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Mail, Send, Eye, Clock, CheckCircle2, XCircle, Loader2, X, Paperclip, FileIcon } from "lucide-react";
+import { Mail, Send, Eye, Clock, CheckCircle2, XCircle, Loader2, X, Paperclip, FileIcon, Sparkles, Wand2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 
 interface Attachment {
   name: string;
