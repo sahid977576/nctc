@@ -62,3 +62,6 @@ verify_jwt = false
 
 [functions.send-ticket-response]
 verify_jwt = false
+
+[functions.ai-email-writer]
+verify_jwt = false
