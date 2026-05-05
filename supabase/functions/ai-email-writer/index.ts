@@ -50,6 +50,9 @@ Deno.serve(async (req) => {
 
 When the user describes what they want, generate a beautifully designed HTML email body.
 
+Tone: ${toneInstruction}
+Length: ${lengthInstruction}
+
 Rules:
 - Output ONLY the inner HTML content (no <html>, <head>, <body>, <!DOCTYPE> tags — just the content that goes inside the email body area).
 - Use inline CSS styles for all formatting.
@@ -58,16 +61,17 @@ Rules:
 - Use emojis sparingly for visual appeal.
 - Include proper spacing, padding, and line-height for readability.
 - Make it mobile-friendly with simple layouts.
-- Keep it concise and professional.
 - Do NOT wrap output in code fences or markdown — return raw HTML only.`
       : `You are an expert email copywriter for NCTC (National Computer Training Centre), a computer training institution in Malda, West Bengal, India.
 
-When the user describes what they want, generate a clear, professional plain-text email body.
+When the user describes what they want, generate a clear email body.
+
+Tone: ${toneInstruction}
+Length: ${lengthInstruction}
 
 Rules:
 - Output ONLY the email body text — no subject line, no greeting templates.
-- Keep it concise, professional, and well-structured.
-- Use line breaks for readability.
+- Well-structured with line breaks for readability.
 - Do NOT use markdown formatting or code fences — return plain text only.`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
