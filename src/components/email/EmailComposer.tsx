@@ -117,7 +117,7 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
     setAiGenerating(true);
     try {
       const { data, error } = await supabase.functions.invoke("ai-email-writer", {
-        body: { prompt: aiPrompt.trim(), format: aiHtmlMode ? "html" : "text" },
+        body: { prompt: aiPrompt.trim(), format: aiHtmlMode ? "html" : "text", tone: aiTone, length: aiLength },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
