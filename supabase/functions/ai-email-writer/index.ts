@@ -9,7 +9,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { prompt, format } = await req.json();
+    const { prompt, format, tone, length } = await req.json();
 
     if (!prompt || typeof prompt !== "string" || prompt.trim().length < 3) {
       return new Response(
@@ -28,10 +28,30 @@ Deno.serve(async (req) => {
 
     const wantHtml = format === "html";
 
+    const toneMap: Record<string, string> = {
+      professional: "Use a professional, polished tone.",
+      formal: "Use a formal, respectful, and structured tone.",
+      friendly: "Use a warm, friendly, and approachable tone.",
+      casual: "Use a casual, conversational tone.",
+      urgent: "Use an urgent, action-oriented tone that conveys importance.",
+      motivational: "Use an inspiring, motivational, and encouraging tone.",
+    };
+    const lengthMap: Record<string, string> = {
+      short: "Keep it very brief — 2-3 sentences maximum.",
+      medium: "Write about one paragraph (4-6 sentences).",
+      long: "Write a detailed, comprehensive email with multiple paragraphs.",
+    };
+
+    const toneInstruction = toneMap[tone || "professional"] || toneMap.professional;
+    const lengthInstruction = lengthMap[length || "medium"] || lengthMap.medium;
+
     const systemPrompt = wantHtml
       ? `You are an expert email copywriter for NCTC (National Computer Training Centre), a computer training institution in Malda, West Bengal, India.
 
 When the user describes what they want, generate a beautifully designed HTML email body.
+
+Tone: ${toneInstruction}
+Length: ${lengthInstruction}
 
 Rules:
 - Output ONLY the inner HTML content (no <html>, <head>, <body>, <!DOCTYPE> tags — just the content that goes inside the email body area).
@@ -41,16 +61,17 @@ Rules:
 - Use emojis sparingly for visual appeal.
 - Include proper spacing, padding, and line-height for readability.
 - Make it mobile-friendly with simple layouts.
-- Keep it concise and professional.
 - Do NOT wrap output in code fences or markdown — return raw HTML only.`
       : `You are an expert email copywriter for NCTC (National Computer Training Centre), a computer training institution in Malda, West Bengal, India.
 
-When the user describes what they want, generate a clear, professional plain-text email body.
+When the user describes what they want, generate a clear email body.
+
+Tone: ${toneInstruction}
+Length: ${lengthInstruction}
 
 Rules:
 - Output ONLY the email body text — no subject line, no greeting templates.
-- Keep it concise, professional, and well-structured.
-- Use line breaks for readability.
+- Well-structured with line breaks for readability.
 - Do NOT use markdown formatting or code fences — return plain text only.`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {

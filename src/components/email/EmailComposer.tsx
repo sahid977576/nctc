@@ -42,6 +42,8 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
   const [aiHtmlMode, setAiHtmlMode] = useState(false);
   const [aiGenerating, setAiGenerating] = useState(false);
   const [showAiPanel, setShowAiPanel] = useState(false);
+  const [aiTone, setAiTone] = useState("professional");
+  const [aiLength, setAiLength] = useState("medium");
   useEffect(() => { fetchLogs(); }, []);
 
   const fetchLogs = async () => {
@@ -115,7 +117,7 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
     setAiGenerating(true);
     try {
       const { data, error } = await supabase.functions.invoke("ai-email-writer", {
-        body: { prompt: aiPrompt.trim(), format: aiHtmlMode ? "html" : "text" },
+        body: { prompt: aiPrompt.trim(), format: aiHtmlMode ? "html" : "text", tone: aiTone, length: aiLength },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
@@ -281,13 +283,41 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
                       placeholder="Describe what you want... e.g. 'Write a welcome email for new students joining DCA course with fee details and schedule'"
                       className="min-h-[80px]"
                     />
-                    <div className="flex items-center justify-between flex-wrap gap-3">
-                      <div className="flex items-center gap-2">
-                        <Switch checked={aiHtmlMode} onCheckedChange={setAiHtmlMode} id="ai-html-mode" />
-                        <Label htmlFor="ai-html-mode" className="text-sm cursor-pointer">
-                          Generate as HTML design
-                        </Label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Tone</Label>
+                        <Select value={aiTone} onValueChange={setAiTone}>
+                          <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="professional">Professional</SelectItem>
+                            <SelectItem value="formal">Formal</SelectItem>
+                            <SelectItem value="friendly">Friendly</SelectItem>
+                            <SelectItem value="casual">Casual</SelectItem>
+                            <SelectItem value="urgent">Urgent</SelectItem>
+                            <SelectItem value="motivational">Motivational</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Length</Label>
+                        <Select value={aiLength} onValueChange={setAiLength}>
+                          <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="short">Short (2-3 lines)</SelectItem>
+                            <SelectItem value="medium">Medium (1 paragraph)</SelectItem>
+                            <SelectItem value="long">Long (detailed)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Format</Label>
+                        <div className="flex items-center gap-2 h-9 pt-1">
+                          <Switch checked={aiHtmlMode} onCheckedChange={setAiHtmlMode} id="ai-html-mode" />
+                          <Label htmlFor="ai-html-mode" className="text-xs cursor-pointer">HTML design</Label>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end">
                       <Button
                         type="button"
                         variant="secondary"
@@ -299,7 +329,7 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
                         {aiGenerating ? "Generating..." : "Generate Email"}
                       </Button>
                     </div>
-                    <p className="text-xs text-muted-foreground">AI will generate the email body. Toggle HTML mode for rich designed emails with colors and formatting.</p>
+                    <p className="text-xs text-muted-foreground">AI generates the email body based on your prompt, tone, and length preferences.</p>
                   </div>
                 )}
               </div>
