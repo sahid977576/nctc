@@ -42,6 +42,8 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
   const [aiHtmlMode, setAiHtmlMode] = useState(false);
   const [aiGenerating, setAiGenerating] = useState(false);
   const [showAiPanel, setShowAiPanel] = useState(false);
+  const [aiTone, setAiTone] = useState("professional");
+  const [aiLength, setAiLength] = useState("medium");
   useEffect(() => { fetchLogs(); }, []);
 
   const fetchLogs = async () => {
