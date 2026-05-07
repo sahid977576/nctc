@@ -317,6 +317,24 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
                         </div>
                       </div>
                     </div>
+                    {/* Live preview summary */}
+                    {aiPrompt.trim() && (
+                      <div className="rounded-lg border border-border bg-muted/50 p-3 space-y-1.5">
+                        <p className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                          <Eye className="w-3.5 h-3.5 text-primary" /> Generation Preview
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <Badge variant="secondary" className="text-xs capitalize">{aiTone}</Badge>
+                          <Badge variant="outline" className="text-xs">
+                            {aiLength === "short" ? "~50-120 chars · 2-3 lines" : aiLength === "medium" ? "~200-500 chars · 5-8 lines" : "~600-1500 chars · 12-25 lines"}
+                          </Badge>
+                          <Badge variant="outline" className="text-xs">{aiHtmlMode ? "HTML styled" : "Plain text"}</Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground line-clamp-2">
+                          <span className="font-medium">Prompt:</span> {aiPrompt.trim()}
+                        </p>
+                      </div>
+                    )}
                     <div className="flex items-center justify-end">
                       <Button
                         type="button"
@@ -329,7 +347,6 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
                         {aiGenerating ? "Generating..." : "Generate Email"}
                       </Button>
                     </div>
-                    <p className="text-xs text-muted-foreground">AI generates the email body based on your prompt, tone, and length preferences.</p>
                   </div>
                 )}
               </div>
