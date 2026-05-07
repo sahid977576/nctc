@@ -19,7 +19,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 
 // DOMPurify config: allow safe inline styles, block scripts/iframes
-const PURIFY_CONFIG: DOMPurify.Config = {
+const PURIFY_CONFIG = {
   ALLOWED_TAGS: [
     "div", "span", "p", "br", "b", "i", "u", "em", "strong", "a", "img",
     "table", "thead", "tbody", "tr", "td", "th", "ul", "ol", "li",
@@ -67,9 +67,8 @@ function sanitizeStyle(style: string): string {
 
 function sanitizeHTML(html: string): string {
   // First pass: DOMPurify
-  let clean = DOMPurify.sanitize(html, PURIFY_CONFIG);
-  // Second pass: sanitize inline styles
-  clean = clean.replace(/style="([^"]*)"/gi, (_, styleVal) => {
+  let clean = DOMPurify.sanitize(html, PURIFY_CONFIG) as string;
+  clean = clean.replace(/style="([^"]*)"/gi, (_, styleVal: string) => {
     return `style="${sanitizeStyle(styleVal)}"`;
   });
   return clean;
