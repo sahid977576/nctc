@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
+import DOMPurify from "dompurify";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,12 +12,71 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Mail, Send, Eye, Clock, CheckCircle2, XCircle, Loader2, X, Paperclip, FileIcon, Sparkles, Wand2 } from "lucide-react";
+import {
+  Mail, Send, Eye, Clock, CheckCircle2, XCircle, Loader2, X, Paperclip,
+  FileIcon, Sparkles, Wand2, Save, FolderOpen, Trash2, ChevronDown, ChevronUp,
+} from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+
+// DOMPurify config: allow safe inline styles, block scripts/iframes
+const PURIFY_CONFIG = {
+  ALLOWED_TAGS: [
+    "div", "span", "p", "br", "b", "i", "u", "em", "strong", "a", "img",
+    "table", "thead", "tbody", "tr", "td", "th", "ul", "ol", "li",
+    "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "hr", "pre", "code",
+    "sup", "sub", "s", "small", "big",
+  ],
+  ALLOWED_ATTR: [
+    "style", "href", "target", "src", "alt", "width", "height", "class",
+    "cellpadding", "cellspacing", "border", "align", "valign", "colspan", "rowspan",
+  ],
+  ALLOW_DATA_ATTR: false,
+  ADD_ATTR: ["target"],
+  FORBID_TAGS: ["script", "iframe", "object", "embed", "form", "input", "textarea", "select", "button"],
+};
+
+// Sanitize CSS: only allow safe properties
+const SAFE_CSS_PROPS = new Set([
+  "color", "background", "background-color", "background-image", "background-size",
+  "font-size", "font-weight", "font-family", "font-style", "text-align", "text-decoration",
+  "text-transform", "letter-spacing", "line-height", "word-spacing",
+  "margin", "margin-top", "margin-bottom", "margin-left", "margin-right",
+  "padding", "padding-top", "padding-bottom", "padding-left", "padding-right",
+  "border", "border-top", "border-bottom", "border-left", "border-right",
+  "border-color", "border-width", "border-style", "border-radius", "border-collapse",
+  "border-spacing", "width", "max-width", "min-width", "height", "max-height", "min-height",
+  "display", "vertical-align", "overflow", "white-space", "list-style", "list-style-type",
+  "box-shadow", "opacity",
+]);
+
+function sanitizeStyle(style: string): string {
+  return style
+    .split(";")
+    .map(s => s.trim())
+    .filter(s => {
+      const colonIdx = s.indexOf(":");
+      if (colonIdx < 0) return false;
+      const prop = s.slice(0, colonIdx).trim().toLowerCase();
+      const val = s.slice(colonIdx + 1).trim().toLowerCase();
+      // Block position/expression tricks
+      if (val.includes("expression") || val.includes("javascript") || val.includes("url(") && !val.includes("linear-gradient")) return false;
+      return SAFE_CSS_PROPS.has(prop);
+    })
+    .join("; ");
+}
+
+function sanitizeHTML(html: string): string {
+  // First pass: DOMPurify
+  let clean = DOMPurify.sanitize(html, PURIFY_CONFIG) as string;
+  clean = clean.replace(/style="([^"]*)"/gi, (_, styleVal: string) => {
+    return `style="${sanitizeStyle(styleVal)}"`;
+  });
+  return clean;
+}
 
 interface Attachment {
   name: string;
-  content: string; // base64
+  content: string;
   contentType: string;
   size: number;
 }
@@ -44,7 +104,17 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
   const [showAiPanel, setShowAiPanel] = useState(false);
   const [aiTone, setAiTone] = useState("professional");
   const [aiLength, setAiLength] = useState("medium");
-  useEffect(() => { fetchLogs(); }, []);
+
+  // Drafts
+  const [drafts, setDrafts] = useState<any[]>([]);
+  const [draftsLoading, setDraftsLoading] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [currentDraftId, setCurrentDraftId] = useState<string | null>(null);
+
+  // Expanded sent email
+  const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
+
+  useEffect(() => { fetchLogs(); fetchDrafts(); }, []);
 
   const fetchLogs = async () => {
     const { data } = await supabase
@@ -54,6 +124,66 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
       .limit(50);
     if (data) setLogs(data);
     setLogsLoading(false);
+  };
+
+  const fetchDrafts = async () => {
+    setDraftsLoading(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setDraftsLoading(false); return; }
+    const { data } = await supabase
+      .from("email_drafts")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("updated_at", { ascending: false });
+    if (data) setDrafts(data);
+    setDraftsLoading(false);
+  };
+
+  const saveDraft = async () => {
+    setSavingDraft(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      const draftData = {
+        user_id: user.id,
+        subject,
+        message,
+        recipient_type: recipientType,
+        custom_emails: customEmails,
+        sender_role: senderRole,
+      };
+
+      if (currentDraftId) {
+        await supabase.from("email_drafts").update(draftData).eq("id", currentDraftId);
+        toast({ title: "Draft updated!" });
+      } else {
+        const { data } = await supabase.from("email_drafts").insert(draftData).select("id").single();
+        if (data) setCurrentDraftId(data.id);
+        toast({ title: "Draft saved!" });
+      }
+      fetchDrafts();
+    } catch (err: any) {
+      toast({ title: "Failed to save draft", description: err.message, variant: "destructive" });
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const loadDraft = (draft: any) => {
+    setSubject(draft.subject || "");
+    setMessage(draft.message || "");
+    setRecipientType(draft.recipient_type || "students");
+    setCustomEmails(Array.isArray(draft.custom_emails) ? draft.custom_emails : []);
+    setCurrentDraftId(draft.id);
+    toast({ title: "Draft loaded" });
+  };
+
+  const deleteDraft = async (id: string) => {
+    await supabase.from("email_drafts").delete().eq("id", id);
+    if (currentDraftId === id) setCurrentDraftId(null);
+    fetchDrafts();
+    toast({ title: "Draft deleted" });
   };
 
   const addCustomEmail = () => {
@@ -73,47 +203,26 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
-    
-    const maxSize = 10 * 1024 * 1024; // 10MB per file
-    const maxTotal = 20 * 1024 * 1024; // 20MB total
-    
+    const maxSize = 10 * 1024 * 1024;
+    const maxTotal = 20 * 1024 * 1024;
     const currentTotal = attachments.reduce((sum, a) => sum + a.size, 0);
-    
     for (const file of Array.from(files)) {
-      if (file.size > maxSize) {
-        toast({ title: `${file.name} exceeds 10MB limit`, variant: "destructive" });
-        continue;
-      }
-      if (currentTotal + file.size > maxTotal) {
-        toast({ title: "Total attachment size exceeds 20MB", variant: "destructive" });
-        break;
-      }
-      
+      if (file.size > maxSize) { toast({ title: `${file.name} exceeds 10MB limit`, variant: "destructive" }); continue; }
+      if (currentTotal + file.size > maxTotal) { toast({ title: "Total attachment size exceeds 20MB", variant: "destructive" }); break; }
       const reader = new FileReader();
       reader.onload = () => {
         const base64 = (reader.result as string).split(",")[1];
-        setAttachments(prev => [...prev, {
-          name: file.name,
-          content: base64,
-          contentType: file.type || "application/octet-stream",
-          size: file.size,
-        }]);
+        setAttachments(prev => [...prev, { name: file.name, content: base64, contentType: file.type || "application/octet-stream", size: file.size }]);
       };
       reader.readAsDataURL(file);
     }
-    
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const removeAttachment = (index: number) => {
-    setAttachments(prev => prev.filter((_, i) => i !== index));
-  };
+  const removeAttachment = (index: number) => setAttachments(prev => prev.filter((_, i) => i !== index));
 
   const handleAiGenerate = async () => {
-    if (!aiPrompt.trim()) {
-      toast({ title: "Please describe what you want the email to say", variant: "destructive" });
-      return;
-    }
+    if (!aiPrompt.trim()) { toast({ title: "Please describe what you want the email to say", variant: "destructive" }); return; }
     setAiGenerating(true);
     try {
       const { data, error } = await supabase.functions.invoke("ai-email-writer", {
@@ -144,23 +253,15 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
     if (recipientType === "custom" && customEmails.length === 0) {
       toast({ title: "Add at least one recipient email", variant: "destructive" }); return;
     }
-
     setIsSending(true);
     try {
       const { data, error } = await supabase.functions.invoke("send-admin-email", {
-        body: {
-          subject, message, recipientType, customEmails,
-          attachments: attachments.map(a => ({ name: a.name, content: a.content, contentType: a.contentType })),
-        },
+        body: { subject, message, recipientType, customEmails, attachments: attachments.map(a => ({ name: a.name, content: a.content, contentType: a.contentType })) },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-
       toast({ title: "Emails sent!", description: `Sent: ${data.sentCount} | Failed: ${data.failedCount}` });
-      setSubject("");
-      setMessage("");
-      setCustomEmails([]);
-      setAttachments([]);
+      setSubject(""); setMessage(""); setCustomEmails([]); setAttachments([]); setCurrentDraftId(null);
       fetchLogs();
     } catch (error: any) {
       toast({ title: "Failed to send emails", description: error.message, variant: "destructive" });
@@ -169,17 +270,17 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
     }
   };
 
-  const previewHTML = `
+  const buildPreviewHTML = (subj: string, msg: string) => `
     <div style="font-family:'Segoe UI',sans-serif;max-width:600px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(30,58,95,0.12);border-left:5px solid #1e3a5f;border-right:5px solid #2d5a87;">
       <div style="background:linear-gradient(135deg,#1e3a5f 0%,#2d5a87 50%,#3b7dd8 100%);padding:28px 24px;text-align:center;">
         <h1 style="color:#fff;margin:0;font-size:26px;letter-spacing:2px;font-weight:800;">NCTC</h1>
         <p style="color:#c9a227;margin:6px 0 0;font-size:13px;font-weight:600;">National Computer Training Centre</p>
       </div>
       <div style="background:linear-gradient(135deg,#2563eb,#1d4ed8);padding:16px 24px;text-align:center;">
-        <h2 style="color:#fff;margin:0;font-size:18px;font-weight:700;">${subject || "Subject Preview"}</h2>
+        <h2 style="color:#fff;margin:0;font-size:18px;font-weight:700;">${DOMPurify.sanitize(subj || "Subject Preview", { ALLOWED_TAGS: [] })}</h2>
       </div>
       <div style="padding:28px 28px 32px;">
-        <div style="color:#374151;font-size:15px;line-height:1.8;">${message || "<em>Your message will appear here...</em>"}</div>
+        <div style="color:#374151;font-size:15px;line-height:1.8;">${sanitizeHTML(msg || "<em>Your message will appear here...</em>")}</div>
       </div>
       <div style="background:linear-gradient(135deg,#1e3a5f,#162d4a);padding:24px 20px;text-align:center;">
         <p style="color:#c9a227;margin:0 0 6px;font-size:15px;font-weight:700;">National Computer Training Centre</p>
@@ -190,6 +291,8 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
         </div>
       </div>
     </div>`;
+
+  const sanitizedPreview = useMemo(() => buildPreviewHTML(subject, message), [subject, message]);
 
   const audienceOptions = senderRole === "teacher"
     ? [{ value: "students", label: "My Students" }, { value: "custom", label: "Custom Emails" }]
@@ -212,6 +315,7 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
       <Tabs defaultValue="compose" className="w-full">
         <TabsList>
           <TabsTrigger value="compose">Compose</TabsTrigger>
+          <TabsTrigger value="drafts">Drafts ({drafts.length})</TabsTrigger>
           <TabsTrigger value="history">Sent History</TabsTrigger>
         </TabsList>
 
@@ -266,23 +370,13 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
 
               {/* AI Email Writer */}
               <div className="space-y-3 p-4 rounded-xl border border-primary/20 bg-primary/5">
-                <button
-                  type="button"
-                  onClick={() => setShowAiPanel(p => !p)}
-                  className="flex items-center gap-2 text-sm font-semibold text-primary hover:underline w-full"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  ✨ AI Email Writer
+                <button type="button" onClick={() => setShowAiPanel(p => !p)} className="flex items-center gap-2 text-sm font-semibold text-primary hover:underline w-full">
+                  <Sparkles className="w-4 h-4" /> ✨ AI Email Writer
                   <span className="text-xs text-muted-foreground ml-auto">{showAiPanel ? "Hide" : "Expand"}</span>
                 </button>
                 {showAiPanel && (
                   <div className="space-y-3 pt-2">
-                    <Textarea
-                      value={aiPrompt}
-                      onChange={(e) => setAiPrompt(e.target.value)}
-                      placeholder="Describe what you want... e.g. 'Write a welcome email for new students joining DCA course with fee details and schedule'"
-                      className="min-h-[80px]"
-                    />
+                    <Textarea value={aiPrompt} onChange={(e) => setAiPrompt(e.target.value)} placeholder="Describe what you want... e.g. 'Write a welcome email for new students joining DCA course'" className="min-h-[80px]" />
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="space-y-1">
                         <Label className="text-xs">Tone</Label>
@@ -317,7 +411,6 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
                         </div>
                       </div>
                     </div>
-                    {/* Live preview summary */}
                     {aiPrompt.trim() && (
                       <div className="rounded-lg border border-border bg-muted/50 p-3 space-y-1.5">
                         <p className="text-xs font-medium text-foreground flex items-center gap-1.5">
@@ -336,13 +429,7 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
                       </div>
                     )}
                     <div className="flex items-center justify-end">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={handleAiGenerate}
-                        disabled={aiGenerating || !aiPrompt.trim()}
-                        className="gap-2"
-                      >
+                      <Button type="button" variant="secondary" onClick={handleAiGenerate} disabled={aiGenerating || !aiPrompt.trim()} className="gap-2">
                         {aiGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
                         {aiGenerating ? "Generating..." : "Generate Email"}
                       </Button>
@@ -375,6 +462,10 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
                 <Button variant="outline" onClick={() => setShowPreview(true)} disabled={!subject && !message}>
                   <Eye className="w-4 h-4 mr-2" /> Preview
                 </Button>
+                <Button variant="outline" onClick={saveDraft} disabled={savingDraft || (!subject && !message)}>
+                  {savingDraft ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                  {currentDraftId ? "Update Draft" : "Save Draft"}
+                </Button>
                 <Button onClick={handleSend} disabled={isSending}>
                   {isSending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
                   {isSending ? "Sending..." : "Send Email"}
@@ -384,6 +475,43 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
           </Card>
         </TabsContent>
 
+        {/* Drafts Tab */}
+        <TabsContent value="drafts">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><FolderOpen className="w-5 h-5" /> Saved Drafts</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {draftsLoading ? (
+                <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+              ) : drafts.length === 0 ? (
+                <p className="text-center text-muted-foreground py-8">No drafts saved yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {drafts.map((draft) => (
+                    <div key={draft.id} className="flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-muted/30 transition-colors">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium truncate">{draft.subject || "(No subject)"}</p>
+                        <p className="text-xs text-muted-foreground truncate">{draft.message?.slice(0, 80) || "(No message)"}</p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {new Date(draft.updated_at).toLocaleDateString("en-IN", { dateStyle: "medium" })} · <Badge variant="outline" className="text-[10px] capitalize">{draft.recipient_type}</Badge>
+                        </p>
+                      </div>
+                      <Button size="sm" variant="outline" onClick={() => loadDraft(draft)}>
+                        <FolderOpen className="w-3.5 h-3.5 mr-1" /> Load
+                      </Button>
+                      <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => deleteDraft(draft.id)}>
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* History Tab with expandable preview */}
         <TabsContent value="history">
           <Card>
             <CardHeader>
@@ -395,43 +523,58 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
               ) : logs.length === 0 ? (
                 <p className="text-center text-muted-foreground py-8">No emails sent yet.</p>
               ) : (
-                <div className="overflow-x-auto -mx-4 sm:mx-0">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Subject</TableHead>
-                        <TableHead>Audience</TableHead>
-                        <TableHead>Sent</TableHead>
-                        <TableHead>Failed</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Date</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {logs.map((log) => (
-                        <TableRow key={log.id}>
-                          <TableCell className="font-medium max-w-[200px] truncate">{log.subject}</TableCell>
-                          <TableCell><Badge variant="outline" className="capitalize">{log.recipient_type}</Badge></TableCell>
-                          <TableCell className="text-green-600">{log.sent_count}</TableCell>
-                          <TableCell className="text-destructive">{log.failed_count}</TableCell>
-                          <TableCell>
-                            <Badge className={
-                              log.status === "sent" ? "bg-green-500/10 text-green-600 border-green-500/20" :
-                              log.status === "failed" ? "bg-red-500/10 text-red-600 border-red-500/20" :
-                              "bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
-                            }>
-                              {log.status === "sent" && <CheckCircle2 className="w-3 h-3 mr-1" />}
-                              {log.status === "failed" && <XCircle className="w-3 h-3 mr-1" />}
-                              {log.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                            {new Date(log.created_at).toLocaleDateString("en-IN", { dateStyle: "medium" })}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                <div className="space-y-2">
+                  {logs.map((log) => {
+                    const isExpanded = expandedLogId === log.id;
+                    return (
+                      <div key={log.id} className="border rounded-lg overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
+                          className="w-full flex items-center gap-3 p-3 text-left hover:bg-muted/30 transition-colors"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium truncate text-sm">{log.subject}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {new Date(log.created_at).toLocaleDateString("en-IN", { dateStyle: "medium" })} · <span className="capitalize">{log.recipient_type}</span> · Sent: {log.sent_count}{log.failed_count > 0 && ` · Failed: ${log.failed_count}`}
+                            </p>
+                          </div>
+                          <Badge className={
+                            log.status === "sent" ? "bg-green-500/10 text-green-600 border-green-500/20" :
+                            log.status === "failed" ? "bg-red-500/10 text-red-600 border-red-500/20" :
+                            "bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+                          }>
+                            {log.status === "sent" && <CheckCircle2 className="w-3 h-3 mr-1" />}
+                            {log.status === "failed" && <XCircle className="w-3 h-3 mr-1" />}
+                            {log.status}
+                          </Badge>
+                          {isExpanded ? <ChevronUp className="w-4 h-4 text-muted-foreground shrink-0" /> : <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />}
+                        </button>
+                        {isExpanded && (
+                          <div className="border-t p-4 space-y-3 bg-muted/10">
+                            <div>
+                              <p className="text-xs font-medium text-muted-foreground mb-1">Recipients ({Array.isArray(log.recipients) ? log.recipients.length : 0})</p>
+                              <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
+                                {(Array.isArray(log.recipients) ? log.recipients : []).slice(0, 20).map((r: string, i: number) => (
+                                  <Badge key={i} variant="outline" className="text-[10px]">{r}</Badge>
+                                ))}
+                                {Array.isArray(log.recipients) && log.recipients.length > 20 && (
+                                  <Badge variant="secondary" className="text-[10px]">+{log.recipients.length - 20} more</Badge>
+                                )}
+                              </div>
+                            </div>
+                            <div>
+                              <p className="text-xs font-medium text-muted-foreground mb-2">Email Preview</p>
+                              <div
+                                className="rounded-lg border bg-background p-4 overflow-auto max-h-[400px]"
+                                dangerouslySetInnerHTML={{ __html: sanitizeHTML(buildPreviewHTML(log.subject, log.message)) }}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </CardContent>
@@ -442,7 +585,7 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
       <Dialog open={showPreview} onOpenChange={setShowPreview}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Email Preview</DialogTitle></DialogHeader>
-          <div dangerouslySetInnerHTML={{ __html: previewHTML }} />
+          <div dangerouslySetInnerHTML={{ __html: sanitizedPreview }} />
           {attachments.length > 0 && (
             <div className="mt-4 p-3 rounded-lg border bg-muted/30">
               <p className="text-sm font-medium mb-2">📎 Attachments ({attachments.length})</p>

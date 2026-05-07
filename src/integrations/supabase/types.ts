@@ -545,6 +545,42 @@ export type Database = {
         }
         Relationships: []
       }
+      email_drafts: {
+        Row: {
+          created_at: string
+          custom_emails: Json
+          id: string
+          message: string
+          recipient_type: string
+          sender_role: string
+          subject: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          custom_emails?: Json
+          id?: string
+          message?: string
+          recipient_type?: string
+          sender_role?: string
+          subject?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          custom_emails?: Json
+          id?: string
+          message?: string
+          recipient_type?: string
+          sender_role?: string
+          subject?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       enrollments: {
         Row: {
           course_id: string
