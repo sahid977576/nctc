@@ -90,7 +90,7 @@ const Courses = () => {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <SEOHead
-        title="Computer Courses - NCTC | DCA, ADCA, Tally, Web Design & More"
+        title="Computer Courses - NCTC | DCA, ADCA, Tally & Web Design"
         description="Explore professional computer courses at NCTC. DCA, ADCA, Tally Prime, Web Design, Full Stack Development with certification. Affordable fees, expert trainers."
         keywords="computer courses, DCA course, ADCA course, Tally course, web design course, full stack development, computer training, IT courses near me, NCTC courses"
         canonicalPath="/courses"

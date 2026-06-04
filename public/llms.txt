@@ -1,0 +1,30 @@
+# NCTC – National Computer Training Centre
+
+> NCTC is an ISO-certified computer training institute in India offering professional courses (DCA, ADCA, Tally, Web Design, Full Stack Development) with industry-recognized certification and placement support.
+
+## Pages
+
+- [Home](/): Overview of NCTC, courses, and admissions.
+- [About](/about): Institute history, mission, faculty, and achievements.
+- [Courses](/courses): Full catalog of computer training courses with fees and duration.
+- [Contact](/contact): Address, phone, email, and inquiry form.
+- [Results](/results): Public exam results and marksheet lookup.
+- [Verify](/verify): Unified portal to verify certificates, marksheets, and student/staff IDs.
+- [Verify Certificate](/verify-certificate): Verify a NCTC certificate by ID or QR.
+- [Verify Marksheet](/verify-marksheet): Verify a NCTC marksheet (NCTC-MS-YYYY-XXXXX).
+- [Verify Student](/verify-student): Verify a student ID card.
+- [Verify Teacher](/verify-teacher): Verify a teacher employee ID.
+- [Verify Admin](/verify-admin): Verify an admin employee ID.
+- [Ticket Status](/ticket-status): Check the status of a support ticket.
+
+## Policies
+
+- [Privacy Policy](/privecy): How NCTC collects, uses, and protects data.
+- [Terms of Service](/term): Terms governing use of NCTC services.
+- [Refund Policy](/refund): Refund rules after registration.
+- [Cancellation Policy](/cancelletion): Cancellation rules after registration.
+
+## Optional
+
+- [Login](/login): Student, teacher, and admin login.
+- [Register](/register): New student registration.
