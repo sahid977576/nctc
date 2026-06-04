@@ -115,7 +115,7 @@ const About = () => {
     <div className="min-h-screen flex flex-col bg-background">
       <SEOHead
         title="About Us - NCTC | National Computer Training Centre"
-        description="Learn about NCTC - National Computer Training Centre. 500+ students trained, 10+ expert teachers, and 15+ professional computer courses. Your gateway to IT success."
+        description="Learn about NCTC: 500+ students trained, 10+ expert teachers, 15+ professional computer courses. Your gateway to IT success."
         keywords="about NCTC, computer training institute, IT training center, computer education, NCTC history, computer courses institute"
         canonicalPath="/about"
         jsonLd={aboutJsonLd}
