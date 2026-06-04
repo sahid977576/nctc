@@ -17,7 +17,7 @@ const SEOHead = ({
   ogImage = "https://storage.googleapis.com/gpt-engineer-file-uploads/FxU32Hzx53TxJjIY7HQx71hTwp93/social-images/social-1768063273257-1000121819.png",
   jsonLd
 }: SEOHeadProps) => {
-  const baseUrl = "https://nctc.lovable.app";
+  const baseUrl = "https://nctc.in.net";
   const fullUrl = canonicalPath ? `${baseUrl}${canonicalPath}` : baseUrl;
 
   useEffect(() => {
