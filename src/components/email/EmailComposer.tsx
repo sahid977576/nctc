@@ -15,7 +15,6 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Mail, Send, Eye, Clock, CheckCircle2, XCircle, Loader2, X, Paperclip,
   FileIcon, Sparkles, Wand2, Save, FolderOpen, Trash2, ChevronDown, ChevronUp,
-  SendCheck,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 
@@ -514,7 +513,7 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
                   {isSending ? "Sending..." : "Send Email"}
                 </Button>
                 <Button type="button" variant="secondary" onClick={handleTestEmail} disabled={isTestingEmail}>
-                  {isTestingEmail ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <SendCheck className="w-4 h-4 mr-2" />}
+                  {isTestingEmail ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
                   {isTestingEmail ? "Checking..." : "Send Test Email"}
                 </Button>
               </div>
