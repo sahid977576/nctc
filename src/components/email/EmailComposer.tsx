@@ -94,6 +94,13 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
   const [customEmails, setCustomEmails] = useState<string[]>([]);
   const [emailInput, setEmailInput] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [isTestingEmail, setIsTestingEmail] = useState(false);
+  const [testEmailStatus, setTestEmailStatus] = useState<{
+    kind: "success" | "error";
+    message: string;
+    recipient?: string;
+    messageId?: string;
+  } | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [logs, setLogs] = useState<any[]>([]);
   const [logsLoading, setLogsLoading] = useState(true);
@@ -267,6 +274,41 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
       toast({ title: "Failed to send emails", description: error.message, variant: "destructive" });
     } finally {
       setIsSending(false);
+    }
+  };
+
+  const handleTestEmail = async () => {
+    setIsTestingEmail(true);
+    setTestEmailStatus(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("send-test-email");
+      if (error) {
+        let details = error.message;
+        try {
+          const context = (error as { context?: Response }).context;
+          if (context) {
+            const body = await context.json() as { error?: string; details?: string };
+            details = body.details || body.error || details;
+          }
+        } catch {
+          // Keep the function error message when the response is not JSON.
+        }
+        throw new Error(details);
+      }
+      if (data?.error) throw new Error(data.details || data.error);
+      setTestEmailStatus({
+        kind: "success",
+        message: data?.statusMessage || "Brevo accepted the test email for delivery.",
+        recipient: data?.recipient,
+        messageId: data?.messageId,
+      });
+      toast({ title: "Test email accepted", description: `Sent to ${data?.recipient || "your account email"}.` });
+    } catch (error: any) {
+      const message = error?.message || "Could not send the test email.";
+      setTestEmailStatus({ kind: "error", message });
+      toast({ title: "Test email failed", description: message, variant: "destructive" });
+    } finally {
+      setIsTestingEmail(false);
     }
   };
 
@@ -470,7 +512,23 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
                   {isSending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
                   {isSending ? "Sending..." : "Send Email"}
                 </Button>
+                <Button type="button" variant="secondary" onClick={handleTestEmail} disabled={isTestingEmail}>
+                  {isTestingEmail ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
+                  {isTestingEmail ? "Checking..." : "Send Test Email"}
+                </Button>
               </div>
+              {testEmailStatus && (
+                <div className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${testEmailStatus.kind === "success" ? "border-primary/30 bg-primary/5" : "border-destructive/30 bg-destructive/5"}`}>
+                  {testEmailStatus.kind === "success" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />}
+                  <div className="min-w-0">
+                    <p className="font-medium">{testEmailStatus.kind === "success" ? "Brevo delivery check passed" : "Brevo delivery check failed"}</p>
+                    <p className="text-muted-foreground">{testEmailStatus.message}</p>
+                    {testEmailStatus.kind === "success" && testEmailStatus.messageId && (
+                      <p className="mt-1 break-all text-xs text-muted-foreground">Message ID: {testEmailStatus.messageId}</p>
+                    )}
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
