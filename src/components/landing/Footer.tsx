@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { GraduationCap, Facebook, Twitter, Instagram, Linkedin, Mail, Phone, MapPin, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
 
 interface InstituteInfo {
   name: string;
@@ -21,6 +24,7 @@ interface SocialLinks {
 }
 
 const Footer = () => {
+  const { toast } = useToast();
   const [instituteInfo, setInstituteInfo] = useState<InstituteInfo>({
     name: "National Computer Training Centre",
     email: "sahidaktar468@gmail.com",
@@ -37,6 +41,31 @@ const Footer = () => {
     instagram: "",
     linkedin: "",
   });
+  const [subscriberEmail, setSubscriberEmail] = useState("");
+  const [isSubscribing, setIsSubscribing] = useState(false);
+
+  const handleSubscribe = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const email = subscriberEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      toast({ title: "Enter a valid email address", variant: "destructive" });
+      return;
+    }
+
+    setIsSubscribing(true);
+    const { error } = await supabase.from("promo_subscribers").insert({ email });
+    if (error) {
+      toast({
+        title: error.code === "23505" ? "You are already subscribed" : "Subscription could not be completed",
+        description: error.code === "23505" ? "We will keep you updated with NCTC offers." : error.message,
+        variant: error.code === "23505" ? "default" : "destructive",
+      });
+    } else {
+      setSubscriberEmail("");
+      toast({ title: "You are subscribed", description: "We will send NCTC course offers and updates to your email." });
+    }
+    setIsSubscribing(false);
+  };
 
   useEffect(() => {
     const loadInstituteInfo = async () => {
@@ -96,6 +125,27 @@ const Footer = () => {
               Empowering students with cutting-edge technology skills since 2010. 
               Your gateway to a successful IT career.
             </p>
+            <div className="space-y-3 border-t border-primary-foreground/10 pt-5">
+              <div>
+                <h4 className="font-display font-bold">Get course updates</h4>
+                <p className="mt-1 text-sm text-primary-foreground/60">Receive NCTC offers and new course announcements by email.</p>
+              </div>
+              <form onSubmit={handleSubscribe} className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  type="email"
+                  value={subscriberEmail}
+                  onChange={(event) => setSubscriberEmail(event.target.value)}
+                  placeholder="Your email address"
+                  aria-label="Email address for promotional updates"
+                  required
+                  className="border-primary-foreground/20 bg-primary-foreground/10 text-primary-foreground placeholder:text-primary-foreground/50"
+                />
+                <Button type="submit" variant="secondary" disabled={isSubscribing} className="shrink-0">
+                  {isSubscribing ? "Joining..." : "Subscribe"}
+                </Button>
+              </form>
+              <p className="text-xs text-primary-foreground/50">You can ask us to stop promotional emails at any time.</p>
+            </div>
             <div className="flex gap-4">
               {[
                 { Icon: Facebook, url: socialLinks.facebook, label: "Facebook" },

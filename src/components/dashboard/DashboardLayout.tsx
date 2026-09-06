@@ -71,6 +71,7 @@ const navigationItems = {
     { icon: Mail, label: "Contact Messages", href: "/admin/contact-submissions" },
     { icon: MessageSquare, label: "Support Tickets", href: "/admin/support-tickets" },
     { icon: Mail, label: "Send Email", href: "/admin/send-email" },
+     { icon: Users, label: "Promo Subscribers", href: "/admin/promo-subscribers" },
     { icon: Users, label: "Referrals", href: "/admin/referrals" },
     { icon: Monitor, label: "Login Activity", href: "/admin/login-activity" },
     { icon: ImageIcon, label: "Avatars", href: "/admin/avatars" },

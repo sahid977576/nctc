@@ -98,6 +98,13 @@ Deno.serve(async (req) => {
 
     if (recipientType === "custom" && customEmails?.length) {
       recipients = customEmails.map((e: string) => ({ email: e.trim(), name: e.trim() }));
+    } else if (recipientType === "subscribers") {
+      const { data: subscribers, error: subscriberError } = await supabase
+        .from("promo_subscribers")
+        .select("email")
+        .eq("is_active", true);
+      if (subscriberError) throw subscriberError;
+      recipients = (subscribers || []).map((subscriber) => ({ email: subscriber.email, name: "" }));
     } else {
       let roleFilter: string[] = [];
       if (recipientType === "students") roleFilter = ["student"];

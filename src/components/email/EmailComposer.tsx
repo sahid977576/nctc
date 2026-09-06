@@ -342,6 +342,7 @@ const EmailComposer = ({ senderRole }: EmailComposerProps) => {
         { value: "students", label: "All Students" },
         { value: "teachers", label: "All Teachers" },
         { value: "all", label: "All Users" },
+        { value: "subscribers", label: "Promotional Subscribers" },
         { value: "custom", label: "Custom Emails" },
       ];
 
