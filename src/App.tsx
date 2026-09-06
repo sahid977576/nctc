@@ -110,6 +110,7 @@ import CoAdminReferrals from "./pages/coadmin/sections/CoAdminReferrals";
 import CoAdminLoginActivity from "./pages/coadmin/sections/CoAdminLoginActivity";
 import CoAdminSettings from "./pages/coadmin/sections/CoAdminSettings";
 import AdminFooterSettings from "./pages/admin/AdminFooterSettings";
+import AdminPromoSubscribers from "./pages/admin/AdminPromoSubscribers";
 
 const queryClient = new QueryClient();
 
@@ -171,6 +172,7 @@ const App = () => (
             <Route path="/admin/login-activity" element={<AdminLoginActivity />} />
             <Route path="/admin/co-admins" element={<AdminCoAdmins />} />
             <Route path="/admin/footer-settings" element={<AdminFooterSettings />} />
+            <Route path="/admin/promo-subscribers" element={<AdminPromoSubscribers />} />
             {/* Co-Admin Routes */}
             <Route path="/coadmin" element={<CoAdminDashboard />} />
             <Route path="/coadmin/students" element={<CoAdminStudents />} />
